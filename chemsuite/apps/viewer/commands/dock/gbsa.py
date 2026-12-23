@@ -90,9 +90,10 @@ def problem(ctx: ViewerContext, protein: str) -> str:
     record = macromolecule_workspace(ctx).prepared(protein)
     if record is None:
         return f"Prepare {protein} first: MM/GBSA needs a force field over the whole complex"
-    if not record.matches(store.as_structure(asset.payload)):
+    s = store.as_structure(asset.payload)
+    if not record.matches(s):
         return f"{protein} was edited after it was prepared: prepare it again"
-    return ""
+    return parts.left_out_problem(asset.meta, s, protein)
 
 
 def ligand_of(pose: Pose) -> Chem.Mol:

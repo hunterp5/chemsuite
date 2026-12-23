@@ -151,4 +151,28 @@ def present(session: WorkbenchSession, name: str) -> list[str]:
 
 def set_visible(session: WorkbenchSession, name: str, visible: bool) -> None:
     """Show or hide every structure of the group *name*."""
-    session.set_visible_many(present(session, name), visible)
+    from . import visibility
+
+    visibility.set_structures_shown(session, present(session, name), visible)
+
+
+def included_state(session: WorkbenchSession, name: str) -> int:
+    """Whether every structure of the group *name* is included in calculations, some are, or
+    none (:data:`~.parts.ALL`, :data:`~.parts.SOME`, :data:`~.parts.NONE`)."""
+    from . import parts
+
+    states = {parts.included_state(session, p, parts.whole(session, p))
+              for p in present(session, name)}  # fmt: skip
+    if len(states) == 1:
+        return states.pop()
+    return parts.SOME if states else parts.ALL
+
+
+def set_included(session: WorkbenchSession, name: str, on: bool) -> bool:
+    """Include every structure of the group *name* in calculations, or leave them all out, in
+    one undoable step."""
+    from . import parts
+
+    members = present(session, name)
+    changes = {p: parts.whole(session, p) for p in members}
+    return parts.set_included_many(session, changes, on, f"group {name}")

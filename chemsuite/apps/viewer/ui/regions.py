@@ -17,9 +17,10 @@
 domain its regions (FAMILY_PLAN, F2).
 
 The regions are the document's (:class:`~chemsuite.apps.viewer.workspace.regions.
-FamilyRegions`). A row's swatch, not a tick box, says whether its color is on the protein's
-ribbon (filled) or not (outlined), since a tick in this list means shown or included; clicking it
-switches the color. The swatches are read back from the ribbon whenever the look changes, so
+FamilyRegions`). A row's swatch, at its left, says whether its color is on the protein's
+ribbon (filled) or not (outlined); clicking it switches the color. It carries no eye and no
+activity mark, since it stands for a color rather than for atoms to draw or to calculate on.
+The swatches are read back from the ribbon whenever the look changes, so
 coloring by a scheme over a region empties its swatch. A domain's swatch stands for all its
 regions, half filled when only some show.
 
@@ -47,7 +48,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.viewer.workspace.regions import FamilyRegions, KeptDomain, KeptRegion, Record
 
-from . import eyes
+from . import activity, eyes
 
 if TYPE_CHECKING:
     from .tree import StructureTree
@@ -303,8 +304,9 @@ def place_of(item: QTreeWidgetItem) -> Place | None:
 
 
 class RowDelegate(QStyledItemDelegate):
-    """Draws a row's eye at its right (:mod:`.eyes`), and an annotation's residues in gray
-    beside its name where there is room."""
+    """Draws a row's eye at its right (:mod:`.eyes`) with its activity mark beside it
+    (:mod:`.activity`), and an annotation's residues in gray beside its name where there is
+    room."""
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         super().paint(painter, option, index)
@@ -316,6 +318,10 @@ class RowDelegate(QStyledItemDelegate):
         kept = eyes.room() if isinstance(state, int) else 4
         if isinstance(state, int):
             eyes.paint(painter, option.rect, int(state), opt.palette, chosen)
+        mark = index.data(activity.ACTIVE)
+        if isinstance(mark, int):
+            activity.paint(painter, option.rect, int(mark), opt.palette, chosen)
+            kept += activity.room()
         residues = index.data(RESIDUES)
         if not residues:
             return
@@ -344,6 +350,10 @@ class RowDelegate(QStyledItemDelegate):
     def on_eye(self, tree: StructureTree, index, where: QPoint) -> bool:
         """Whether *where* (in the viewport) is on the row's eye, if it has one."""
         return index.data(eyes.EYE) is not None and eyes.at(tree, index, where)
+
+    def on_activity(self, tree: StructureTree, index, where: QPoint) -> bool:
+        """Whether *where* (in the viewport) is on the row's activity mark, if it has one."""
+        return index.data(activity.ACTIVE) is not None and activity.at(tree, index, where)
 
     def on_swatch(self, tree: StructureTree, index, where: QPoint) -> bool:
         """Whether *where* (in the viewport) is on the row's swatch, or just beside it."""

@@ -14,17 +14,17 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The proteins list's parts: each included in calculations or left out, renamed, duplicated
-or deleted on its own."""
+"""The proteins list's parts: each included in calculations or left out (its activity mark),
+renamed, duplicated or deleted on its own."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
-from PySide6.QtCore import Qt
 
 from chemsuite.apps.viewer.structure import parts
 from chemsuite.apps.viewer.structure.model import LIGAND, WATER
+from chemsuite.apps.viewer.ui import activity
 from chemsuite.apps.viewer.ui.tree import DELETE, DUPLICATE, RENAME
 from chemsuite.core.assets import AssetStore
 
@@ -60,13 +60,13 @@ def _menu(panel, row) -> dict[str, bool]:
     return {a.text(): a.isEnabled() for a in panel.tree.menu_for(row).actions() if a.text()}
 
 
-def test_unticking_a_part_leaves_it_out_and_an_undo_brings_it_back(panel, table, qtbot) -> None:
+def test_leaving_a_part_out_and_an_undo_brings_it_back(panel, table, qtbot) -> None:
     session = panel.session
     shown = session.display("1ATP")
     waters = shown.structure.atom_kind == WATER
     row = _row(panel, "Waters (103)")
-    assert row.checkState(0) == Qt.CheckState.Checked
-    row.setCheckState(0, Qt.CheckState.Unchecked)
+    assert activity.state_of(row) == activity.ALL
+    panel.tree.press_activity(row)
     qtbot.waitUntil(lambda: session.display("1ATP").excluded.any())
     shown = session.display("1ATP")
     assert np.array_equal(shown.excluded, waters)
@@ -78,20 +78,20 @@ def test_unticking_a_part_leaves_it_out_and_an_undo_brings_it_back(panel, table,
     asset = table.assets["1ATP"]
     assert asset.payload is shown.structure  # the structure itself is unchanged
     assert np.array_equal(parts.excluded(asset.meta, shown.structure), waters)
-    assert _row(panel, "Waters (103)").checkState(0) == Qt.CheckState.Unchecked
+    assert activity.state_of(_row(panel, "Waters (103)")) == activity.NONE
     table.undo()
     assert not session.display("1ATP").excluded.any()
-    assert _row(panel, "Waters (103)").checkState(0) == Qt.CheckState.Checked
+    assert activity.state_of(_row(panel, "Waters (103)")) == activity.ALL
 
 
 def test_a_parts_menu_acts_on_the_part(panel) -> None:
     assert _menu(panel, _row(panel, "ATP E355")) == {
-        "Show": False, "Hide": True,
+        "Show": False, "Hide": True, "Include": False, "Leave Out": True,
         "Rename…": True, "Duplicate": True, "Delete": True}  # fmt: skip
     assert _menu(panel, _row(panel, "Waters (103)"))["Rename…"] is False
     top = panel.tree.topLevelItem(0)
-    assert set(_menu(panel, top)) == {"Show", "Hide", "Rename…", "Duplicate", "Delete…",
-                                      "Group"}  # the protein's  # fmt: skip
+    assert set(_menu(panel, top)) == {"Show", "Hide", "Include", "Leave Out", "Rename…",
+                                      "Duplicate", "Delete…", "Group"}  # the protein's  # fmt: skip
 
 
 def test_duplicating_a_ligand_adds_one_copy_in_its_chain(panel, table) -> None:
@@ -160,8 +160,8 @@ def test_a_reopened_document_keeps_its_parts_left_out(qtbot, monkeypatch) -> Non
     session = widget.session
     shown = session.display("1ATP")
     assert np.array_equal(shown.excluded, waters)
-    assert _row(widget, "Waters (103)").checkState(0) == Qt.CheckState.Unchecked
+    assert activity.state_of(_row(widget, "Waters (103)")) == activity.NONE
     session.select_text("resn ATP")
-    _row(widget, "Waters (103)").setCheckState(0, Qt.CheckState.Checked)
+    widget.tree.press_activity(_row(widget, "Waters (103)"))
     qtbot.waitUntil(lambda: not session.display("1ATP").excluded.any())
     assert session.display("1ATP") is shown and shown.selected.any()

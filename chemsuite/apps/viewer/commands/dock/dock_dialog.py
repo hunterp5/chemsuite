@@ -47,7 +47,13 @@ from chemsuite.core.mols import named_structures
 from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, Segmented, ToolDialog, inline
 
 from ..context import ViewerContext
-from ..prepare.prepare_dialog import included_of, proteins, shown_protein, structure_of
+from ..prepare.prepare_dialog import (
+    included_of,
+    left_out_problem,
+    proteins,
+    shown_protein,
+    structure_of,
+)
 from ..row_scope import LinkedRowsChoice
 from ..structures import ccd
 from ..viewer_ligands import mol_in, refs_in
@@ -436,8 +442,11 @@ class DockDialog(ToolDialog):
         trouble = self.ligand_problem()
         if trouble:
             return trouble
-        trouble = dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
+        protein = self.protein.currentData()
+        trouble = dock.docking_problem(structure_of(self.ctx, protein))
         if trouble:
+            return trouble
+        if isinstance(protein, str) and (trouble := left_out_problem(self.ctx, protein)):
             return trouble
         if self.box() is None:
             source = dict(SOURCES)[self.source.value()]
@@ -465,8 +474,11 @@ class DockDialog(ToolDialog):
             return ""
         if self.protein.count() == 0:
             return "There are no proteins in this document"
-        trouble = dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
+        protein = self.protein.currentData()
+        trouble = dock.docking_problem(structure_of(self.ctx, protein))
         if trouble:
+            return trouble
+        if isinstance(protein, str) and (trouble := left_out_problem(self.ctx, protein)):
             return trouble
         if scope == EVERYTHING:
             trouble = self.ligand_problem()
@@ -666,9 +678,13 @@ class RescoreDialog(ToolDialog):
                 return "There are no rows to score"
         elif not self._kept():
             return "This protein has no docked poses: dock into it first (Simulation ▸ Dock…)"
+        protein = self.protein.currentData()
         if self._mmgbsa():
-            return gbsa.problem(self.ctx, self.protein.currentData())
-        return dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
+            return gbsa.problem(self.ctx, protein)
+        trouble = dock.docking_problem(structure_of(self.ctx, protein))
+        if trouble or not isinstance(protein, str):
+            return trouble
+        return left_out_problem(self.ctx, protein)
 
     def verb(self) -> str:
         if self._from_table():

@@ -14,8 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The eyes in the structures list: every row shown or hidden on its own, apart from the tick
-box that includes a part in calculations, and kept with the document."""
+"""The eyes in the structures list: every row shown or hidden on its own, apart from the mark
+beside the eye that includes a row in calculations, and kept with the document."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QMouseEvent
 
 from chemsuite.apps.viewer.structure import parts as structure_parts
-from chemsuite.apps.viewer.ui import eyes
+from chemsuite.apps.viewer.ui import activity, eyes
 from chemsuite.core.assets import AssetStore
 
 from .test_protein_ui import add_protein
@@ -66,12 +66,12 @@ def test_a_parts_eye_hides_it_without_touching_what_is_included(panel, table) ->
     row = _row(panel, "ATP E355")
     ligand = _atoms(panel, "resn ATP")
     assert eyes.state_of(row) == eyes.ALL
-    assert row.checkState(0) == Qt.CheckState.Checked
+    assert activity.state_of(row) == activity.ALL
 
     panel.tree.press_eye(row)
     assert eyes.state_of(_row(panel, "ATP E355")) == eyes.NONE
     assert not session.display("1ATP").active[ligand].any()
-    assert _row(panel, "ATP E355").checkState(0) == Qt.CheckState.Checked  # still included
+    assert activity.state_of(_row(panel, "ATP E355")) == activity.ALL  # still included
     asset = table.assets["1ATP"]
     assert not structure_parts.excluded(asset.meta, session.display("1ATP").structure).any()
 
@@ -84,7 +84,7 @@ def test_a_part_left_out_of_calculations_keeps_its_eye_open(panel, qtbot) -> Non
     session = panel.session
     row = _row(panel, "Chain I (20)")
     chain = _atoms(panel, "chain I and polymer")
-    row.setCheckState(0, Qt.CheckState.Unchecked)
+    panel.tree.set_active(row, False)
     qtbot.waitUntil(lambda: session.display("1ATP").excluded.any())
     row = _row(panel, "Chain I (20)")
     assert eyes.state_of(row) == eyes.ALL  # left out, and still drawn
@@ -94,7 +94,7 @@ def test_a_part_left_out_of_calculations_keeps_its_eye_open(panel, qtbot) -> Non
 def test_a_structures_eye_shows_and_hides_it(panel) -> None:
     top = panel.tree.topLevelItem(0)
     assert eyes.state_of(top) == eyes.ALL
-    assert not (top.flags() & Qt.ItemFlag.ItemIsUserCheckable)  # a structure has no box
+    assert not (top.flags() & Qt.ItemFlag.ItemIsUserCheckable)  # its own controls, no box
     panel.tree.press_eye(top)
     assert not panel.session.display("1ATP").visible
     assert eyes.state_of(panel.tree.topLevelItem(0)) == eyes.NONE
@@ -141,3 +141,32 @@ def test_what_is_hidden_is_saved_with_the_document(panel, table, qtbot) -> None:
     shown = again.session.display("1ATP")
     assert not shown.active[ligand].any()
     assert shown.included[ligand].all()
+
+
+def test_hiding_a_structure_closes_its_parts_eyes_and_opens_them_as_they_were(panel) -> None:
+    tree = panel.tree
+    tree.press_eye(_row(panel, "ATP E355"))  # one part hidden by hand first
+    top = tree.topLevelItem(0)
+    assert eyes.state_of(top) == eyes.SOME  # half: some of it is drawn
+
+    tree.press_eye(top)  # half, so a click draws the rest; a second hides the structure
+    assert eyes.state_of(tree.topLevelItem(0)) == eyes.ALL
+    tree.press_eye(tree.topLevelItem(0))
+    assert eyes.state_of(tree.topLevelItem(0)) == eyes.NONE
+    assert eyes.state_of(_row(panel, "Chain E (336)")) == eyes.NONE  # every part with it
+
+    tree.press_eye(tree.topLevelItem(0))
+    assert eyes.state_of(_row(panel, "Chain E (336)")) == eyes.ALL
+    assert eyes.state_of(_row(panel, "ATP E355")) == eyes.ALL
+
+
+def test_showing_a_part_of_a_hidden_structure_shows_that_part_alone(panel, qtbot) -> None:
+    tree = panel.tree
+    tree.press_eye(tree.topLevelItem(0))
+    assert not panel.session.display("1ATP").visible
+
+    tree.press_eye(_row(panel, "ATP E355"))
+    assert panel.session.display("1ATP").visible
+    assert eyes.state_of(_row(panel, "ATP E355")) == eyes.ALL
+    assert eyes.state_of(_row(panel, "Chain E (336)")) == eyes.NONE
+    assert eyes.state_of(tree.topLevelItem(0)) == eyes.SOME

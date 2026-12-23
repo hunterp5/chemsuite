@@ -16,6 +16,10 @@
 
 """Showing and hiding a part of a protein: what the eyes in the structures list do.
 
+A structure's eye is over its parts': hiding it takes them all off the screen, and showing it
+again brings back exactly the ones that were drawn (:func:`set_structure_shown`). Drawing a
+part of a hidden structure brings the structure back with that part alone.
+
 This is the drawing alone. Whether a part is *included* in Prepare, Minimize and Dock is
 :mod:`.parts`, an undoable edit of the document; hiding is a look, like showing a structure
 or coloring it, so it is saved with the document but is no undo step. A hidden atom is not
@@ -24,6 +28,8 @@ still reads it (:attr:`~.display.Display.included`).
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -35,14 +41,57 @@ NONE, SOME, ALL = 0, 1, 2
 
 def shown_state(session: WorkbenchSession, protein: str, atoms: np.ndarray) -> int:
     """Whether all of *atoms* is drawn, some of it, or none (:data:`ALL`, :data:`SOME`,
-    :data:`NONE`); ALL for no atoms at all."""
+    :data:`NONE`); ALL for no atoms at all. A part of a hidden structure is drawn in nothing:
+    the structure's eye is over its parts'."""
     shown = session.display(protein)
     if shown is None or not atoms.any():
         return ALL
+    if not shown.visible:
+        return NONE
     drawn = shown.shown_atoms()[atoms & shown.located]
     if not len(drawn) or not drawn.any():
         return NONE
     return ALL if drawn.all() else SOME
+
+
+def structure_state(session: WorkbenchSession, protein: str) -> int:
+    """Whether the whole structure is drawn, some of it, or none. A structure hidden is NONE
+    whatever its parts hold, which they keep for when it is shown again; one shown with a part
+    hidden by hand is SOME. A part drawn in no style (a file's waters) does not make it SOME:
+    only hiding by hand does."""
+    shown = session.display(protein)
+    if shown is None:
+        return ALL
+    if not shown.visible:
+        return NONE
+    located = shown.located
+    if not (located & ~shown.hidden).any():
+        return NONE
+    return SOME if (located & shown.hidden).any() else ALL
+
+
+def set_structure_shown(session: WorkbenchSession, protein: str, on: bool) -> bool:
+    """Draw the structure *protein* (*on*) or hide it; False when nothing changed.
+
+    Hiding it takes its parts off the screen without touching what each part holds, so
+    showing it again brings back exactly what was drawn. Showing one that is drawn in part
+    (its eye half open) draws the rest, as a part's eye does."""
+    return set_structures_shown(session, [protein], on)
+
+
+def set_structures_shown(session: WorkbenchSession, proteins: Sequence[str], on: bool) -> bool:
+    """:func:`set_structure_shown` for several structures, the listeners told once (a group's
+    eye)."""
+    changed = False
+    for protein in proteins:
+        shown = session.display(protein)
+        if shown is None:
+            continue
+        if on and shown.visible and shown.hidden.any():  # half drawn: the rest comes back
+            changed |= set_shown(session, protein, shown.hidden.copy(), True)
+        changed |= shown.visible != on
+    session.set_visible_many(list(proteins), on)
+    return changed
 
 
 def set_shown(
@@ -56,6 +105,13 @@ def set_shown(
     mask = np.asarray(atoms, dtype=bool)
     if hydrogens:
         mask = mask | _hydrogens_of(session, protein, mask)
+    if on and not shown.visible:
+        # a part drawn under a hidden structure: the structure comes back with that part
+        # alone, since what it held is what the user has just said they do not want to see
+        shown.set_hidden(shown.located & ~mask)
+        shown.unhide(mask)
+        session.set_visible(protein, True)
+        return True
     changed = shown.unhide(mask) if on else shown.hide(mask)
     if changed:
         session.touched()

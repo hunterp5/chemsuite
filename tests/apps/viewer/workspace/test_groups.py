@@ -93,3 +93,28 @@ def test_a_deleted_structure_keeps_its_place_and_a_copy_joins_its_group(session)
     assert session.groups.members("Proteases") == ["1CRN", "1CRN-p", "2CRN"]
     session.copy_look("2CRN", "2CRN-copy")
     assert session.groups.group_of("2CRN-copy") == "Proteases"
+
+
+def test_a_groups_controls_act_on_every_structure_in_it(session) -> None:
+    """Hiding a group hides its structures, and leaving it out is one undoable step over all
+    of them."""
+    from chemsuite.apps.viewer.workspace import parts, visibility
+
+    groups.make(session, "Crambins", ["1CRN", "2CRN"])
+    groups.set_visible(session, "Crambins", False)
+    assert [d.visible for d in session.displays] == [True, False, False]
+    groups.set_visible(session, "Crambins", True)
+    assert all(d.visible for d in session.displays)
+
+    assert groups.included_state(session, "Crambins") == parts.ALL
+    assert groups.set_included(session, "Crambins", False)
+    assert groups.included_state(session, "Crambins") == parts.NONE
+    assert not session.display("1CRN").included.any()
+    assert not session.display("2CRN").included.any()
+    assert session.display("1ATP").included.any()  # not in the group
+    assert visibility.structure_state(session, "1CRN") == visibility.ALL  # still drawn
+    assert session.store.undo() == "Exclude group Crambins"  # one step for both
+    assert groups.included_state(session, "Crambins") == parts.ALL
+
+    parts.set_included(session, "1CRN", parts.whole(session, "1CRN"), False, "1CRN")
+    assert groups.included_state(session, "Crambins") == parts.SOME

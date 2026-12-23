@@ -19,10 +19,12 @@ deleted or duplicated: each one undoable step of the document.
 
 A part is the atoms a selection expression picks in the whole structure, alternate locations
 and excluded atoms included, so an excluded part can still be included, deleted or copied.
+A structure itself, and a group of structures, are left out the same way: every atom of each.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 
 import numpy as np
@@ -34,6 +36,9 @@ from chemsuite.core.assets import PutAsset
 
 from .session import WorkbenchSession
 
+#: how much of a part is included in calculations
+NONE, SOME, ALL = 0, 1, 2
+
 
 def atoms_of(session: WorkbenchSession, protein: str, expression: str) -> np.ndarray:
     """The atoms of *protein* that *expression* picks (none when there is no such protein)."""
@@ -41,6 +46,14 @@ def atoms_of(session: WorkbenchSession, protein: str, expression: str) -> np.nda
     if shown is None:
         return np.zeros(0, dtype=bool)
     return select(shown.structure, expression, model=shown.model)
+
+
+def whole(session: WorkbenchSession, protein: str) -> np.ndarray:
+    """Every atom of *protein*: what a structure's own mark stands for."""
+    shown = session.display(protein)
+    if shown is None:
+        return np.zeros(0, dtype=bool)
+    return np.ones(shown.structure.n_atoms, dtype=bool)
 
 
 def included_share(session: WorkbenchSession, protein: str, atoms: np.ndarray) -> float:
@@ -51,22 +64,41 @@ def included_share(session: WorkbenchSession, protein: str, atoms: np.ndarray) -
     return 1.0 - float(shown.excluded[atoms].mean())
 
 
+def included_state(session: WorkbenchSession, protein: str, atoms: np.ndarray) -> int:
+    """Whether all of *atoms* is included, some of it, or none (:data:`ALL`, :data:`SOME`,
+    :data:`NONE`)."""
+    share = included_share(session, protein, atoms)
+    return ALL if share == 1 else NONE if share == 0 else SOME
+
+
 def set_included(
     session: WorkbenchSession, protein: str, atoms: np.ndarray, on: bool, what: str
 ) -> bool:
     """Include *atoms* of *protein* in calculations (*on*) or leave them out; False when
     nothing changed."""
-    asset, shown = session.store.assets.get(protein), session.display(protein)
-    if asset is None or shown is None or not atoms.any():
+    return set_included_many(session, {protein: atoms}, on, what)
+
+
+def set_included_many(
+    session: WorkbenchSession, changes: Mapping[str, np.ndarray], on: bool, what: str
+) -> bool:
+    """Include the atoms of each protein of *changes* (*on*) or leave them out, in one
+    undoable step; False when nothing changed."""
+    ops = []
+    for protein, atoms in changes.items():
+        asset, shown = session.store.assets.get(protein), session.display(protein)
+        if asset is None or shown is None or not atoms.any():
+            continue
+        s = shown.structure
+        before = parts.excluded(asset.meta, s)
+        after = before & ~atoms if on else before | atoms
+        if np.array_equal(before, after):
+            continue
+        meta = parts.with_excluded(asset.meta, s, after)
+        ops.append(PutAsset(protein, asset, replace(asset, meta=meta)))
+    if not ops:
         return False
-    s = shown.structure
-    before = parts.excluded(asset.meta, s)
-    after = before & ~atoms if on else before | atoms
-    if np.array_equal(before, after):
-        return False
-    meta = parts.with_excluded(asset.meta, s, after)
-    label = f"{'Include' if on else 'Exclude'} {what}"
-    session.store.edit(label, [PutAsset(protein, asset, replace(asset, meta=meta))])
+    session.store.edit(f"{'Include' if on else 'Exclude'} {what}", ops)
     return True
 
 

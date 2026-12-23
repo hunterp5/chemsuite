@@ -150,3 +150,12 @@ def test_a_chain_left_out_whole_comes_back_as_its_own_chain(kinase) -> None:
     sub = parts.included(s, left_out)
     assert "I" not in sub.chain_name.tolist()
     _same(parts.restore(sub, s, left_out), s)
+
+
+def test_a_structure_with_every_part_left_out_is_refused(lysozyme) -> None:
+    s = lysozyme
+    assert not parts.left_out_problem({}, s, "3HTB")
+    some = parts.with_excluded({}, s, s.atom_kind == WATER)
+    assert not parts.left_out_problem(some, s, "3HTB")
+    every = parts.with_excluded({}, s, np.ones(s.n_atoms, bool))
+    assert parts.left_out_problem(every, s, "3HTB").startswith("Every part of 3HTB is left out")

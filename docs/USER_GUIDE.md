@@ -2551,17 +2551,26 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
     groups' colors); the focus, saved selections, groups, residue groups, labels and measurements are not brought back.
   - Saving writes a temporary file first, so a save that fails leaves the old file as it was.
 - **Showing and including are two different things.** Every row of the structures list — a
-  group, a structure, a chain, a ligand, Ions, Waters, Additives, Glycans — has an **eye** at
-  its right that shows or hides it in the 3D view, and every *part* row also has a **box** at
-  its left that includes it in Prepare, Minimize and Dock or leaves it out. Hiding a chain to
-  see the pocket therefore never changes what a calculation reads, and leaving the waters out
-  of docking does not take them off the screen. Click an eye to show or hide; an eye half open
-  means only some of that part is drawn, and clicking it draws the rest. **Show** and **Hide**
-  in the row's right-click menu do the same. What is hidden is saved with the session, as
-  colors and styles are, and is not an undo step; leaving a part out is an undoable edit.
+  group, a structure, a chain, a ligand, Ions, Waters, Additives, Glycans — carries two
+  controls at its right: an **eye** that shows or hides it in the 3D view, and a **mark**
+  beside the eye that includes it in Prepare, Minimize and Dock or leaves it out. Hiding a
+  chain to see the pocket therefore never changes what a calculation reads, and leaving the
+  waters out of docking does not take them off the screen. Click an eye to show or hide; an
+  eye half open means only some of that row is drawn, and clicking it draws the rest. Click a
+  mark to include or leave out; a half-filled mark means only some of the row is included, and
+  clicking it includes the rest. **Show**, **Hide**, **Include** and **Leave Out** in the
+  row's right-click menu do the same. What is hidden is saved with the session, as colors and
+  styles are, and is not an undo step; leaving something out is an undoable edit.
   Hidden atoms are not clicked on in the view, the **Select** menu's picks pass over them, and
   they draw no interactions or labels. A file's waters are not drawn when it opens, so their
   eye starts shut; opening it draws them as balls and sticks.
+- **A structure's controls are over its parts'.** Hiding a structure takes every part of it
+  off the screen, and showing it again brings back exactly the parts that were drawn, so
+  waters you had hidden stay hidden. Opening the eye of a part of a hidden structure brings
+  the structure back with that part alone, which is the quick way to see one ligand. Its mark
+  works the same way: leaving a structure out leaves all of it out, and including one part
+  then leaves the rest out, so the mark is half filled. A group's eye and mark act on every
+  structure in it, as one undo step for the mark.
 - **The structures list:** right-click a structure for **Rename…** (the name shown; the ID the
   table's rows link to stays), **Duplicate** (a copy, `name-copy`, looking the same and keeping
   its preparation record) and **Delete…** (or press Delete). When ligand rows in the table name
@@ -2575,7 +2584,8 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
   out. You can also drag a structure: dropped on a group, or on a structure or part in one, it
   moves into that group; dropped on a structure in no group, or on empty space, it leaves its
   group. A structure is in one group at most. A group's eye shows or hides all its structures
-  (half open when only some are shown, and a click then shows them all); clicking the row
+  (half open when only some are shown, and a click then shows them all), and its mark includes
+  or leaves out all of them in one undo step; clicking the row
   selects them all, and double-clicking also frames them. Right-click a group for
   **Rename…** and **Ungroup**, which leaves its
   structures in the list. A duplicate, or a copy made by Prepare or Minimize, joins its
@@ -2618,11 +2628,14 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
   protomer Prepare chose, charges and all (ATP's phosphates copy as
   `[O-]`, not `O`). A ligand with no such form to read — one bonded to the protein, or an
   unprepared one — copies as its heavy-atom structure instead.
-- **Including and leaving out parts:** each chain, ligand and group has a box. Untick it to
+- **Including and leaving out parts:** each structure, group, chain, ligand and group of ions,
+  waters, additives or glycans has a mark beside its eye. Click it to
   leave that part out of calculations: Prepare, Minimize and Dock run without it. It stays in
   the structure and stays on the screen — its name is grayed in the list to say it is left out
-  — and ticking the box brings it back into the work. To take it off the screen as well, shut
-  its eye. A box is half-ticked when only some of the part is left out. Prepare and
+  — and clicking the mark again brings it back into the work. To take it off the screen as
+  well, shut its eye. A mark is half filled when only some of what it stands for is left out.
+  A calculation on a structure with every part left out is refused, saying so under the
+  dialog's fields. Prepare and
   Minimize carry
   a part left out into their results (**X-prep**, **X-min**, or the protein prepared in place)
   exactly as it was, with no hydrogens added and not moved, and still left out; their report
@@ -2714,8 +2727,8 @@ pocket and interactions, and the ligand of the file it stands in for faded besid
 comparison. Editing the current row's ligand updates the pose at once. The pose is not saved
 with the viewer; making the row current brings it back.
 
-**The viewer.** The structures list (an eye at the right of every row shows or hides it, a
-part's box at the left includes it in calculations; click a chain or ligand to select it)
+**The viewer.** The structures list (at the right of every row an eye shows or hides it and a
+mark beside the eye includes it in calculations; click a chain or ligand to select it)
 beside the 3D view, the gap
 between them dragged to resize as every gap in the window is. Clicking the **Structures** header
 hides the list and gives its width to the 3D view; a click anywhere on the thin strip left at the

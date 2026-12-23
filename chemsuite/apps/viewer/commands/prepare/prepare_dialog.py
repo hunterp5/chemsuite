@@ -124,7 +124,8 @@ class PrepareDialog(ToolDialog):
     def problem(self) -> str:
         if self.protein.count() == 0:
             return "There are no proteins in this document"
-        return ""
+        protein = self.protein.currentData()
+        return left_out_problem(self.ctx, protein) if isinstance(protein, str) else ""
 
     def minimize_settings(self) -> MinimizeSettings | None:
         """The minimization to run after the preparation, or None."""
@@ -187,6 +188,15 @@ def structure_of(ctx: ViewerContext, protein: str) -> Structure | None:
     if asset is None or asset.kind != KIND:
         return None
     return store.as_structure(asset.payload)
+
+
+def left_out_problem(ctx: ViewerContext, protein: str) -> str:
+    """Why a calculation cannot read *protein*, or ``""``: every part of it is left out of
+    calculations (its mark in the structures list, or every part's)."""
+    asset = ctx.store.assets.get(protein)
+    if asset is None or asset.kind != KIND:
+        return ""
+    return parts.left_out_problem(asset.meta, store.as_structure(asset.payload), protein)
 
 
 def included_of(ctx: ViewerContext, protein: str) -> Structure | None:

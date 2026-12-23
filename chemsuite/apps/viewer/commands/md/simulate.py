@@ -189,6 +189,8 @@ def problem(ctx: ViewerContext, protein: str, settings: SimulateSettings) -> str
     s = store.as_structure(asset.payload)
     if not record.matches(s):
         return f"{protein} was edited after it was prepared: prepare it again"
+    if why := parts.left_out_problem(asset.meta, s, protein):
+        return why
     if why := restraints.problem(ctx, protein, parts.included(s, parts.excluded(asset.meta, s))):
         return why
     return settings.problem()

@@ -115,3 +115,69 @@ def test_leaving_a_part_out_does_not_hide_it_and_hiding_does_not_leave_it_out(se
     left_out = structure_parts.excluded(asset.meta, shown.structure)
     assert not left_out[ligand].any()  # hiding is no edit of the document
     assert session.store.undo() == "Exclude waters"  # the one step made here
+
+
+def test_hiding_a_structure_hides_its_parts_and_shows_them_as_they_were(session) -> None:
+    """A structure's eye is over its parts': while it is hidden every part reads NONE, and
+    showing it again brings back exactly what was drawn, waters and all."""
+    shown = session.display("1ATP")
+    ligand, chain = _atoms(session, "resn ATP"), _atoms(session, "chain E and polymer")
+    visibility.set_shown(session, "1ATP", ligand, False)  # one part hidden by hand
+
+    assert visibility.structure_state(session, "1ATP") == visibility.SOME
+    assert visibility.set_structure_shown(session, "1ATP", False)
+    assert visibility.structure_state(session, "1ATP") == visibility.NONE
+    assert visibility.shown_state(session, "1ATP", chain) == visibility.NONE  # its parts too
+    assert visibility.shown_state(session, "1ATP", ligand) == visibility.NONE
+
+    assert visibility.set_structure_shown(session, "1ATP", True)
+    assert shown.visible
+    assert visibility.shown_state(session, "1ATP", chain) == visibility.ALL
+    assert visibility.shown_state(session, "1ATP", ligand) == visibility.NONE  # as it was
+    assert visibility.structure_state(session, "1ATP") == visibility.SOME
+
+
+def test_showing_a_half_drawn_structure_draws_the_rest(session) -> None:
+    ligand = _atoms(session, "resn ATP")
+    visibility.set_shown(session, "1ATP", ligand, False)
+    assert visibility.set_structure_shown(session, "1ATP", True)  # half: the rest comes back
+    assert visibility.structure_state(session, "1ATP") == visibility.ALL
+    assert visibility.shown_state(session, "1ATP", ligand) == visibility.ALL
+    assert not visibility.set_structure_shown(session, "1ATP", True)
+
+
+def test_drawing_a_part_of_a_hidden_structure_brings_it_back_with_that_part_alone(session):
+    shown = session.display("1ATP")
+    ligand, chain = _atoms(session, "resn ATP"), _atoms(session, "chain E and polymer")
+    visibility.set_structure_shown(session, "1ATP", False)
+
+    assert visibility.set_shown(session, "1ATP", ligand, True)
+    assert shown.visible
+    assert visibility.shown_state(session, "1ATP", ligand) == visibility.ALL
+    assert visibility.shown_state(session, "1ATP", chain) == visibility.NONE
+    assert visibility.structure_state(session, "1ATP") == visibility.SOME
+
+
+def test_leaving_a_structure_out_leaves_every_part_out_in_one_step(session) -> None:
+    """A structure's activity mark is over its parts': all of it goes out at once, and one
+    part included again leaves the rest out."""
+    shown = session.display("1ATP")
+    waters, ligand = _atoms(session, "water"), _atoms(session, "resn ATP")
+    every = parts.whole(session, "1ATP")
+
+    assert parts.set_included(session, "1ATP", every, False, "1ATP")
+    shown = session.display("1ATP")
+    assert not shown.included.any()
+    assert parts.included_state(session, "1ATP", every) == parts.NONE
+    assert parts.included_state(session, "1ATP", waters) == parts.NONE
+    assert shown.active[ligand].all()  # left out, and still drawn and selectable
+
+    assert parts.set_included(session, "1ATP", ligand, True, "ATP E355")
+    shown = session.display("1ATP")
+    assert parts.included_state(session, "1ATP", ligand) == parts.ALL
+    assert parts.included_state(session, "1ATP", every) == parts.SOME
+    assert parts.included_state(session, "1ATP", waters) == parts.NONE
+    assert session.store.undo() == "Include ATP E355"
+    assert parts.included_state(session, "1ATP", parts.whole(session, "1ATP")) == parts.NONE
+    assert session.store.undo() == "Exclude 1ATP"
+    assert session.display("1ATP").included.any()

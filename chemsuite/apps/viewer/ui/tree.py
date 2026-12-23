@@ -16,15 +16,19 @@
 """The proteins list: each protein, its chains, its ligands, and its ions, waters and
 additives.
 
-Every one of those rows carries two controls, which are not the same thing. The **eye** at its
-right shows or hides it in the 3D view (:mod:`..workspace.visibility`); a part's **box** at its
-left includes it in Prepare, Minimize and Dock or leaves it out (:mod:`..workspace.parts`), and
-a part left out is still drawn, its name in gray. Hiding is a look, saved with the document and
-no undo step; leaving a part out is an undoable edit.
+Every one of those rows carries two controls at its right, which are not the same thing. The
+**eye** shows or hides it in the 3D view (:mod:`..workspace.visibility`); the **mark** beside
+it includes it in Prepare, Minimize and Dock or leaves it out (:mod:`..workspace.parts`,
+:mod:`.activity`), and what is left out is still drawn, its name in gray. Hiding is a look,
+saved with the document and no undo step; leaving a part out is an undoable edit.
+
+A structure's two controls are over its parts': hiding it takes them all off the screen and
+leaving it out leaves them all out, each part keeping what it held for when the structure comes
+back. Both are half when only some of what is under them is on.
 A chain searched by Structure ▸ Annotate has its family domains under it, and each domain its
 regions (:mod:`.regions`): their swatches, not boxes, put their colors on the ribbon. The
 residue groups the user makes (:mod:`.residue_groups`) are after the chains, with a swatch too.
-Proteins can be gathered into named groups (``workspace.groups``): a group's box shows or hides
+Proteins can be gathered into named groups (``workspace.groups``): a group's controls act on
 all of them.
 
 Clicking an entry selects what it stands for (Shift adds, Ctrl or Cmd toggles); a double-click
@@ -70,7 +74,7 @@ from chemsuite.apps.viewer.workspace import groups, parts, visibility
 from chemsuite.apps.viewer.workspace.regions import FamilyRegions
 from chemsuite.apps.viewer.workspace.session import ADD, SET, TOGGLE
 
-from . import eyes
+from . import activity, eyes
 from .regions import Annotations, Calls, Place, RowDelegate, place_of
 from .residue_groups import GroupRows, key_of, new_group
 from .session import SessionSignals
@@ -91,11 +95,8 @@ FOLDER = "folder"
 DRAGGED = "application/x-chemsuite-structure"
 RENAME, DUPLICATE, DELETE = "rename", "duplicate", "delete"
 INDENT = 14  # px a level: a region is three deep in a narrow column
-#: a part's tooltip: what its box does, then what its eye does
-INCLUDED_TIP = ("Ticked: included in Prepare, Minimize and Dock. Unticked: left out of them, "
-                "and its name grayed\n" + eyes.TIP)  # fmt: skip
-#: a structure's or group's tooltip, under what the structure itself says
-SHOWN_TIP = eyes.TIP
+#: what a row's two controls do, as its tooltip: the mark, then the eye
+ROW_TIP = f"{activity.TIP}\n{eyes.TIP}"
 _GROUPS = ((ION, "Ions", "ion"), (WATER, "Waters", "water"), (ADDITIVE, "Additives", "additive"),
            (GLYCAN, "Glycans", "glycan"))  # fmt: skip
 
@@ -142,7 +143,6 @@ class StructureTree(QTreeWidget):
         self._pressed: tuple[QPoint, str] | None = None  # where a protein was pressed, its id
         self._filling = False
         self._ticking = False  # applying a protein's check box: the tree already shows it
-        self.itemChanged.connect(self._item_changed)
         self.itemClicked.connect(self._item_clicked)
         self.itemDoubleClicked.connect(self._item_double_clicked)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -183,14 +183,14 @@ class StructureTree(QTreeWidget):
             folder = QTreeWidgetItem([name])
             folder.setData(0, _FOLDER_NAME, name)
             folder.setData(0, _PART, FOLDER)
-            folder.setToolTip(0, SHOWN_TIP)
+            folder.setToolTip(0, ROW_TIP)
             folder.setFlags(folder.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
             self.addTopLevelItem(folder)
             for member in groups.present(self.session, name):
                 entry = self._entry(self.session.display(member))
                 folder.addChild(entry)
                 entry.setExpanded(member in expanded)
-            self._folder_eye(folder)
+            self._folder_marks(folder)
             folder.setExpanded(name not in collapsed)
         for item in self.rows():
             if key := _fold_key(item):  # closed until the user opens it
@@ -222,22 +222,28 @@ class StructureTree(QTreeWidget):
         top = QTreeWidgetItem([shown.name])
         top.setData(0, _PROTEIN, shown.id)
         top.setData(0, _SELECTS, "all")
-        top.setData(0, eyes.EYE, eyes.ALL if shown.visible else eyes.NONE)
-        top.setFlags(top.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)  # its eye, not a box
+        top.setData(0, eyes.EYE, visibility.structure_state(self.session, shown.id))
+        top.setData(0, activity.ACTIVE,
+                    parts.included_state(self.session, shown.id, parts.whole(self.session,
+                                                                            shown.id)))  # fmt: skip
+        top.setFlags(top.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)  # its own controls
         meta = shown.structure.meta
         facts = [meta.get("title", ""), meta.get("method", "").title(),
                  f"{meta['resolution']} Å" if "resolution" in meta else "",
-                 meta.get("credit", ""), SHOWN_TIP]  # fmt: skip
+                 meta.get("credit", ""), ROW_TIP]  # fmt: skip
         top.setToolTip(0, "\n".join(f for f in facts if f))
         self._fill(top, shown.id, shown.structure)
         return top
 
-    def _folder_eye(self, folder: QTreeWidgetItem) -> None:
-        """A group's eye: open when all its proteins are shown, half when some are."""
-        shown = [self.session.display(p) for p in self._members(folder)]
-        on = [d.visible for d in shown if d is not None]
-        state = eyes.ALL if on and all(on) else eyes.SOME if any(on) else eyes.NONE
+    def _folder_marks(self, folder: QTreeWidgetItem) -> None:
+        """A group's eye, open when all its proteins are drawn and half when some are, and its
+        activity mark, read the same way."""
+        name = str(folder.data(0, _FOLDER_NAME))
+        drawn = [visibility.structure_state(self.session, p) for p in self._members(folder)]
+        state = (eyes.ALL if drawn and all(d == eyes.ALL for d in drawn)
+                 else eyes.NONE if all(d == eyes.NONE for d in drawn) else eyes.SOME)  # fmt: skip
         folder.setData(0, eyes.EYE, state)
+        folder.setData(0, activity.ACTIVE, groups.included_state(self.session, name))
 
     def rows(self) -> list[QTreeWidgetItem]:
         """Every item: groups, proteins, parts and what is annotated."""
@@ -291,7 +297,7 @@ class StructureTree(QTreeWidget):
         font.setBold(some and not every)
         item.setFont(0, font)
         item.setBackground(0, QBrush(fill) if every else QBrush())
-        left_out = _is_part(item) and item.checkState(0) == Qt.CheckState.Unchecked
+        left_out = activity.state_of(item) == activity.NONE
         gray = self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
         item.setForeground(0, QBrush(ink) if every else QBrush(gray) if left_out else QBrush())
 
@@ -347,7 +353,7 @@ class StructureTree(QTreeWidget):
                 ligand_id += "\nBond orders guessed from the geometry"
             item = self._child(top, protein, label,
                                residue_expression(structure, int(residue)), RESIDUE)  # fmt: skip
-            item.setToolTip(0, f"{ligand_id}\n{INCLUDED_TIP}")
+            item.setToolTip(0, f"{ligand_id}\n{ROW_TIP}")
         for kind, title, expression in _GROUPS:
             count = int((kinds == kind).sum())
             if count:
@@ -358,13 +364,11 @@ class StructureTree(QTreeWidget):
         item.setData(0, _PROTEIN, protein)
         item.setData(0, _SELECTS, selects)
         item.setData(0, _PART, kind)
-        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-        share = parts.included_share(self.session, protein, self._atoms(item))
-        state = (Qt.CheckState.Checked if share == 1 else Qt.CheckState.Unchecked if share == 0
-                 else Qt.CheckState.PartiallyChecked)  # fmt: skip
-        item.setCheckState(0, state)
-        item.setData(0, eyes.EYE, visibility.shown_state(self.session, protein, self._atoms(item)))
-        item.setToolTip(0, INCLUDED_TIP)
+        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
+        atoms = self._atoms(item)
+        item.setData(0, activity.ACTIVE, parts.included_state(self.session, protein, atoms))
+        item.setData(0, eyes.EYE, visibility.shown_state(self.session, protein, atoms))
+        item.setToolTip(0, ROW_TIP)
         top.addChild(item)
         return item
 
@@ -373,15 +377,28 @@ class StructureTree(QTreeWidget):
         return parts.atoms_of(self.session, str(item.data(0, _PROTEIN)),
                               str(item.data(0, _SELECTS)))  # fmt: skip
 
-    def _item_changed(self, item: QTreeWidgetItem, _column: int) -> None:
-        """A part's box was ticked: include it in calculations, or leave it out. Only parts
-        have a box; a structure and a group are shown and hidden by their eye."""
-        if self._filling or not _is_part(item):
-            return
-        # applied once Qt is out of the item's setData, since the edit reloads the tree
-        on = item.checkState(0) != Qt.CheckState.Unchecked
-        protein, atoms, what = str(item.data(0, _PROTEIN)), self._atoms(item), _name(item)
-        QTimer.singleShot(0, lambda: parts.set_included(self.session, protein, atoms, on, what))
+    # the marks: what a calculation reads
+    def press_activity(self, item: QTreeWidgetItem) -> None:
+        """*item*'s mark clicked: include what it stands for in calculations, or leave it
+        out. Half included, a click includes the rest, as the eye draws the rest."""
+        state = activity.state_of(item)
+        if state is not None:
+            self.set_active(item, state != activity.ALL)
+
+    def set_active(self, item: QTreeWidgetItem, on: bool) -> None:
+        """Include what *item* stands for in Prepare, Minimize and Dock (*on*), or leave it
+        out: one undoable step, a structure's and a group's covering everything under it."""
+        kind = _kind(item)
+        protein = str(item.data(0, _PROTEIN))
+        if kind == FOLDER:
+            groups.set_included(self.session, str(item.data(0, _FOLDER_NAME)), on)
+        elif _is_part(item):
+            parts.set_included(self.session, protein, self._atoms(item), on, _name(item))
+        elif kind == "":
+            shown = self.session.display(protein)
+            name = shown.name if shown is not None else protein
+            parts.set_included(self.session, protein, parts.whole(self.session, protein), on,
+                               name)  # fmt: skip
 
     # the eyes: what is drawn
     def refresh_eyes(self) -> None:
@@ -391,14 +408,13 @@ class StructureTree(QTreeWidget):
                 if eyes.state_of(item) is None:
                     continue
                 if _kind(item) == FOLDER:
-                    self._folder_eye(item)
+                    self._folder_marks(item)
                 elif _is_part(item):
                     item.setData(0, eyes.EYE, visibility.shown_state(
                         self.session, str(item.data(0, _PROTEIN)), self._atoms(item)))  # fmt: skip
                 else:
-                    shown = self.session.display(str(item.data(0, _PROTEIN)))
-                    on = shown is not None and shown.visible
-                    item.setData(0, eyes.EYE, eyes.ALL if on else eyes.NONE)
+                    item.setData(0, eyes.EYE, visibility.structure_state(
+                        self.session, str(item.data(0, _PROTEIN))))  # fmt: skip
         self.viewport().update()
 
     def press_eye(self, item: QTreeWidgetItem) -> None:
@@ -419,7 +435,8 @@ class StructureTree(QTreeWidget):
                 if kind == FOLDER:
                     groups.set_visible(self.session, str(item.data(0, _FOLDER_NAME)), on)
                 else:
-                    self.session.set_visible(str(item.data(0, _PROTEIN)), on)
+                    visibility.set_structure_shown(self.session, str(item.data(0, _PROTEIN)),
+                                                   on)  # fmt: skip
             finally:
                 self._ticking = False
         else:
@@ -504,15 +521,22 @@ class StructureTree(QTreeWidget):
         return menu
 
     def _eye_actions(self, menu: QMenu, item: QTreeWidgetItem) -> None:
-        """Show and Hide at the head of a row's menu, so the eye is not mouse-only."""
+        """Show, Hide, Include and Leave Out at the head of a row's menu, so neither control
+        is mouse-only."""
         state = eyes.state_of(item)
-        if state is None:
-            return
-        show = menu.addAction("Show", lambda: self.show_item(item, True))
-        show.setEnabled(state != eyes.ALL)
-        hide = menu.addAction("Hide", lambda: self.show_item(item, False))
-        hide.setEnabled(state != eyes.NONE)
-        menu.addSeparator()
+        if state is not None:
+            show = menu.addAction("Show", lambda: self.show_item(item, True))
+            show.setEnabled(state != eyes.ALL)
+            hide = menu.addAction("Hide", lambda: self.show_item(item, False))
+            hide.setEnabled(state != eyes.NONE)
+        mark = activity.state_of(item)
+        if mark is not None:
+            include = menu.addAction("Include", lambda: self.set_active(item, True))
+            include.setEnabled(mark != activity.ALL)
+            leave = menu.addAction("Leave Out", lambda: self.set_active(item, False))
+            leave.setEnabled(mark != activity.NONE)
+        if state is not None or mark is not None:
+            menu.addSeparator()
 
     def _group_menu(self, menu: QMenu, protein: str) -> None:
         """A protein's Group menu: into a new group or an existing one, with the other
@@ -587,6 +611,15 @@ class StructureTree(QTreeWidget):
             return None
         return item if self._delegate.on_eye(self, self.indexFromItem(item), where) else None
 
+    def _activity_at(self, event) -> QTreeWidgetItem | None:
+        """The row whose activity mark a left button pressed, if it did."""
+        where = event.position().toPoint()
+        item = self.itemAt(where)
+        if item is None or event.button() != Qt.MouseButton.LeftButton:
+            return None
+        index = self.indexFromItem(item)
+        return item if self._delegate.on_activity(self, index, where) else None
+
     def _swatch_at(self, event) -> QTreeWidgetItem | None:
         """The annotation or residue group whose swatch a left button pressed, if it did."""
         where = event.position().toPoint()
@@ -600,7 +633,8 @@ class StructureTree(QTreeWidget):
         return item
 
     def mouseDoubleClickEvent(self, event) -> None:
-        if self._swatch_at(event) is not None or self._eye_at(event) is not None:
+        if (self._swatch_at(event) is not None or self._eye_at(event) is not None
+                or self._activity_at(event) is not None):  # fmt: skip
             self.mousePressEvent(event)  # two quick clicks: on and off again
         else:
             super().mouseDoubleClickEvent(event)
@@ -612,6 +646,14 @@ class StructureTree(QTreeWidget):
             self._pressed = None
             # applied once Qt is out of the press, since showing a structure reloads the list
             QTimer.singleShot(0, lambda: self.press_eye(eye))
+            event.accept()
+            return
+        mark = self._activity_at(event)
+        if mark is not None:
+            self._swatch_pressed = True  # its release selects nothing either
+            self._pressed = None
+            # applied once Qt is out of the press, since the edit reloads the list
+            QTimer.singleShot(0, lambda: self.press_activity(mark))
             event.accept()
             return
         pressed = self._swatch_at(event)

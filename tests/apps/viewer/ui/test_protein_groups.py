@@ -74,7 +74,8 @@ def test_new_group_gathers_the_protein_and_those_with_atoms_selected(panel, monk
     assert folder.isExpanded() and eyes.state_of(folder) == eyes.ALL
     assert folder.child(0).childCount()  # a protein in a group keeps its chains and ligands
     # the group's menu, and the protein's
-    assert set(_actions(tree.menu_for(folder))) == {"Show", "Hide", "Rename…", "Ungroup"}
+    assert set(_actions(tree.menu_for(folder))) == {"Show", "Hide", "Include", "Leave Out",
+                                                   "Rename…", "Ungroup"}  # fmt: skip
     assert _group_menu(panel, "1ATP")["Crambins"].isEnabled()
     assert not _group_menu(panel, "1ATP")["Remove from Group"].isEnabled()  # not in a group
     assert _group_menu(panel, "1CRN")["Remove from Group"].isEnabled()

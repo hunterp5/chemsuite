@@ -164,6 +164,8 @@ def problem(ctx: ViewerContext, protein: str, settings: MinimizeSettings) -> str
     if record is None:
         return f"Prepare {protein} first"
     s = store.as_structure(asset.payload)
+    if why := parts.left_out_problem(asset.meta, s, protein):
+        return why
     return settings.problem(has_waters(parts.included(s, parts.excluded(asset.meta, s))))
 
 

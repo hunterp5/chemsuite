@@ -114,3 +114,32 @@ def test_preparing_in_place_puts_the_parts_back_where_they_were(lysozyme, qtbot)
     record = macromolecule_workspace(ctx).prepared("3HTB")
     assert record is not None and record.matches(out)
     assert "edited after it was prepared" not in minimize.problem(ctx, "3HTB", MinimizeSettings())
+
+
+def test_a_structure_left_out_whole_is_refused_by_every_calculation(
+    lysozyme, qtbot, fake, monkeypatch
+):
+    """Leaving a structure out at the top of the list leaves every part of it out, and a
+    calculation says so instead of running on nothing."""
+    from chemsuite.apps.viewer.commands.dock import gbsa
+    from chemsuite.apps.viewer.commands.md import simulate
+    from chemsuite.apps.viewer.workspace import parts as kept_parts
+
+    monkeypatch.setattr(gbsa, "ready", lambda: "")  # gbsa took its own name for it
+
+    ctx = viewer_context(lysozyme)
+    session = macromolecule_workspace(ctx).session()
+    assert not prepare_dialog.left_out_problem(ctx, "3HTB")  # parts out, but not all of it
+    wait(qtbot, prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options()))
+    assert not minimize.problem(ctx, "3HTB", MinimizeSettings())
+
+    kept_parts.set_included(session, "3HTB", kept_parts.whole(session, "3HTB"), False, "3HTB")
+    said = prepare_dialog.left_out_problem(ctx, "3HTB")
+    assert said == "Every part of 3HTB is left out of calculations: include a part first"
+    assert minimize.problem(ctx, "3HTB", MinimizeSettings()) == said
+    assert simulate.problem(ctx, "3HTB", simulate.SimulateSettings()) == said
+    assert gbsa.problem(ctx, "3HTB") == said
+
+    dialog = prepare_dialog.PrepareDialog(ctx)
+    qtbot.addWidget(dialog)
+    assert dialog.problem() == said

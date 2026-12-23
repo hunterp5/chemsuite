@@ -81,6 +81,14 @@ def with_excluded(meta: Mapping[str, str], s: Structure, mask: np.ndarray) -> di
     return out
 
 
+def left_out_problem(meta: Mapping[str, str], s: Structure, protein: str) -> str:
+    """Why a calculation cannot read *protein*: every part of it is left out. ``""`` while
+    any part is included."""
+    if not s.n_atoms or not excluded(meta, s).all():
+        return ""
+    return f"Every part of {protein} is left out of calculations: include a part first"
+
+
 def included(s: Structure, left_out: np.ndarray) -> Structure:
     """*s* without the atoms *left_out*."""
     return s.subset(~np.asarray(left_out, dtype=bool))
