@@ -19,19 +19,18 @@ status bar shows of them."""
 from __future__ import annotations
 
 import logging
-import re
 import weakref
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import shiboken6
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
 
 from chemsuite.apps.table.macros.files import questions
-from chemsuite.apps.table.macros.library import SHARED, Library, read_shared, write_shared
+from chemsuite.apps.table.macros.library import Library, read_shared
 from chemsuite.apps.table.macros.model import Macro, MacroError
 from chemsuite.apps.table.model.table import Table
 from chemsuite.core.wording import plural
@@ -43,6 +42,7 @@ from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..column_dialogs import COLUMN_TOOLS
 from ..tools import Tool
+from .manager import FILE_FILTER, ManageMacrosDialog
 from .recorder import Recorder
 from .run_dialog import RunMacroDialog, missing
 from .runner import DONE, ERROR, MacroRunner, Outcome, knows
@@ -53,7 +53,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 #: what a saved macro's command id starts with
 COMMAND = "macro."
-FILE_FILTER = f"chemsuite macros (*{SHARED})"
 #: the name of a recording its window was closed on
 KEPT = "Unfinished Recording"
 #: how long a macro's result stays in the status bar (ms)
@@ -130,6 +129,9 @@ class MacroStrip(QWidget):
 class Macros(QObject):
     """The macros of one document's window. *action* makes a registered command."""
 
+    #: the library, or whether something records or runs here
+    changed = Signal()
+
     def __init__(self, window: MainWindow, menu: QMenu, action: Callable[..., QAction]) -> None:
         super().__init__(window)
         self.window = window
@@ -147,16 +149,12 @@ class Macros(QObject):
         self._record = action("macros.record", "Start &Recording", self.toggle_recording)
         self._discard = action("macros.discard", "&Discard Recording", self.discard)
         self._continue = action("macros.continue", "&Continue", self.carry_on)
-        self._rename = action("macros.rename", "Re&name…", self.rename)
-        self._delete = action("macros.delete", "De&lete…", self.delete)
+        self._manage = action("macros.manage", "&Manage Macros…", self.manage)
         self._import = action("macros.import", "&Import…", self.import_file)
-        self._export = action("macros.export", "E&xport…", self.export_file)
         menu.addActions([self._record, self._discard, self._continue])
         menu.addSeparator()
+        menu.addActions([self._manage, self._import])
         self._end_of_saved = menu.addSeparator()
-        menu.addActions([self._rename, self._delete])
-        menu.addSeparator()
-        menu.addActions([self._import, self._export])
         menu.aboutToShow.connect(self.refresh)
         self.recorder.changed.connect(self._update)
         self.recorder.finished.connect(self._name_recording)
@@ -180,7 +178,7 @@ class Macros(QObject):
             self.runner.cancel()
         self.recorder.discard()
         if steps:
-            self._save(Macro(self._free_name(KEPT), tuple(steps)))
+            self.save(Macro(self._free_name(KEPT), tuple(steps)))
         _open.discard(self)
 
     # -- the menu --------------------------------------------------------------------------------
@@ -217,16 +215,14 @@ class Macros(QObject):
             step = stopped.outcome.step + 1
             self._continue.setText(f"&Continue “{stopped.macro.name}” from Step {step}")
         busy = recording or running
-        of_saved = (self._rename, self._delete, self._export)
-        for action in (self._continue, self._import, *of_saved, *self.saved.values()):
+        for action in (self._continue, self._import, *self.saved.values()):
             action.setEnabled(not busy)
-        if not self.saved:
-            for action in of_saved:
-                action.setEnabled(False)
+        self._manage.setEnabled(bool(self.saved) and not busy)
         if recording:
             self.strip.show_recording(self.recorder)
         elif not running:
             self.strip.show_nothing()
+        self.changed.emit()
 
     # -- recording -------------------------------------------------------------------------------
     def toggle_recording(self) -> None:
@@ -246,18 +242,18 @@ class Macros(QObject):
         left_out = f"; not recorded: {', '.join(dict.fromkeys(skipped))}" if skipped else ""
         if not steps:
             self.recorder.discard()
-            self._say(f"No steps were recorded{left_out}")
+            self.say(f"No steps were recorded{left_out}")
             return
-        name = ask.text(self.window, "Save Macro", "Name", action="Save", problem=self._taken)
+        name = ask.text(self.window, "Save Macro", "Name", action="Save", problem=self.taken)
         if name is None:
             self.recorder.resume()
             return
         self.recorder.discard()
-        if self._save(Macro(name, tuple(steps))):
-            self._say(f"Saved “{name}”: {plural(len(steps), 'step')}{left_out}")
+        if self.save(Macro(name, tuple(steps))):
+            self.say(f"Saved “{name}”: {plural(len(steps), 'step')}{left_out}")
 
     # -- the library -----------------------------------------------------------------------------
-    def _taken(self, name: str) -> str:
+    def taken(self, name: str) -> str:
         return f"There is already a macro named “{name}”." if self._has(name) else ""
 
     def _has(self, name: str) -> bool:
@@ -269,7 +265,7 @@ class Macros(QObject):
             n, free = n + 1, f"{name} ({n})"
         return free
 
-    def _save(self, macro: Macro, macro_id: str | None = None) -> bool:
+    def save(self, macro: Macro, macro_id: str | None = None) -> bool:
         try:
             library().save(macro, macro_id)
         except OSError as err:
@@ -279,58 +275,20 @@ class Macros(QObject):
         refresh_all()
         return True
 
-    def _choose(self, title: str, action: str) -> str | None:
-        """The id of the saved macro the user picks."""
-        ids = {name: macro_id for macro_id, name in self._names.items()}
-        name = ask.choose(self.window, title, "Macro", list(ids), action=action)
-        return ids.get(name) if name is not None else None
+    def saved_macros(self) -> dict[str, Macro]:
+        return library().macros()
 
-    def rename(self) -> None:
-        macro_id = self._choose("Rename Macro", "Rename…")
-        macro = library().macros().get(macro_id) if macro_id is not None else None
-        if macro is None:
-            return
+    def forget(self, macro_id: str) -> None:
+        library().delete(macro_id)
+        refresh_all()
 
-        def problem(name: str) -> str:
-            return "" if name.casefold() == macro.name.casefold() else self._taken(name)
-
-        name = ask.text(
-            self.window, "Rename Macro", "Name", macro.name, action="Rename", problem=problem
-        )
-        if name is not None:
-            self._save(macro.renamed(name), macro_id)
-
-    def delete(self) -> None:
-        macro_id = self._choose("Delete Macro", "Delete")
-        if macro_id is not None:
-            library().delete(macro_id)
-            refresh_all()
-
-    def export_file(self) -> None:
-        """One macro as a file for others, without the folders its files are in."""
-        macro_id = self._choose("Export Macro", "Export…")
-        macro = library().macros().get(macro_id) if macro_id is not None else None
-        if macro is None:
-            return
-        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", macro.name)
-        start = str(Path(self.window._start_folder()) / f"{name}{SHARED}")
-        text, _ = QFileDialog.getSaveFileName(self.window, "Export Macro", start, FILE_FILTER)
-        if not text:
-            return
-        path = Path(text)
-        if path.suffix.lower() != SHARED:
-            path = path.with_name(f"{path.name}{SHARED}")
-            replace = f"{path.name} already exists. Replace it?"
-            if path.exists() and not ask.confirm(
-                self.window, "Export Macro", replace, "Replace", risky=True
-            ):
+    def manage(self) -> None:
+        for dialog in self.window._dialogs:
+            if isinstance(dialog, ManageMacrosDialog):
+                dialog.raise_()
+                dialog.activateWindow()
                 return
-        try:
-            write_shared(path, macro)
-        except OSError as err:
-            ask.tell(self.window, "Export Macro", "The macro was not exported.", detail=str(err))
-            return
-        self._say(f"Exported “{macro.name}” to {path.name}")
+        self.window.show_dialog(ManageMacrosDialog(self))
 
     def import_file(self) -> None:
         """Add a macro from a file to the library; nothing in it is run."""
@@ -341,7 +299,7 @@ class Macros(QObject):
             return
         try:
             macro = read_shared(Path(path))
-            unknown = [step.title for step in macro.steps if not knows(step, self._tool)]
+            unknown = [step.title for step in macro.steps if not knows(step, self.find_tool)]
             if unknown:
                 raise MacroError(f"This version of chemsuite has no step “{unknown[0]}”.")
         except (OSError, MacroError) as err:
@@ -349,15 +307,15 @@ class Macros(QObject):
             ask.tell(self.window, "Import Macro", title, detail=str(err))
             return
         macro = macro.renamed(self._free_name(macro.name))
-        if self._save(macro):
-            self._say(f"Imported “{macro.name}”: {plural(len(macro.steps), 'step')}")
+        if self.save(macro):
+            self.say(f"Imported “{macro.name}”: {plural(len(macro.steps), 'step')}")
 
     # -- running ---------------------------------------------------------------------------------
     def run_saved(self, macro_id: str) -> None:
         macro = library().macros().get(macro_id)
         if macro is None:
             self.refresh()
-            self._say("That macro is no longer there")
+            self.say("That macro is no longer there")
             return
         self.run(macro)
 
@@ -376,7 +334,7 @@ class Macros(QObject):
             self.begin(macro, {})
 
     def begin(self, macro: Macro, names: Mapping[str, str], replace: Iterable[Path] = ()) -> None:
-        self._go(MacroRunner(self.window, macro, self._tool, names=names, replace=replace))
+        self._go(MacroRunner(self.window, macro, self.find_tool, names=names, replace=replace))
 
     def carry_on(self) -> None:
         """Go on with the run that stopped, at the step it stopped at."""
@@ -389,7 +347,7 @@ class Macros(QObject):
             self.runner.cancel()
 
     @staticmethod
-    def _tool(tool_id: str) -> Tool | None:
+    def find_tool(tool_id: str) -> Tool | None:
         from ..main_window import registered_tools
 
         tools = (*registered_tools(), *COLUMN_TOOLS)
@@ -426,7 +384,7 @@ class Macros(QObject):
                 self._stopped = runner
         log.info("%s%s", text, f": {outcome.problem}" if outcome.problem else "")
         self._update()
-        self._say(text)
+        self.say(text)
         if outcome.state == ERROR and not outcome.told:
             title = macro.steps[outcome.step].title
             box = ask.tell_prompt(
@@ -438,7 +396,7 @@ class Macros(QObject):
             self.problem_box = box
             box.open()
 
-    def _say(self, text: str) -> None:
+    def say(self, text: str) -> None:
         self.window.show_message(text, RESULT_MS)
 
 

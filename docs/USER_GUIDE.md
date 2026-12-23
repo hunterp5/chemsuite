@@ -208,15 +208,33 @@ Choose the macro in **Data ▸ Macros**.
 - **If it stops.** Finished steps are kept, and a message names the step that could not run and why.
   **Continue** in the same menu goes on from that step.
 
-Macros are kept for your user and listed in every window. **Rename…** and **Delete…** are in the same
-menu, and a macro can be given a shortcut in Settings, like any command.
+Macros are kept for your user and listed in every window, and a macro can be given a shortcut in
+Settings, like any command.
+
+**Changing a macro**
+
+**Manage Macros…** lists your macros and the steps of the one chosen, with the columns each step adds.
+Every change is saved as you make it.
+
+- **Turn a step off** by clearing its box, and drag steps to reorder them. A step marked ⚠ uses a
+  column that a later step makes, or one that is turned off; its tooltip names it. You can still run
+  the macro: it asks for the column first if the table has none of that name.
+- **Edit Settings…**, or a double-click, opens the step's own dialog, with **Save Step** as its button.
+  The columns do not have to be in the open table. If you rename a column the step adds, later steps
+  use it under the new name. For Append, Merge and Export it has the file and their other choices.
+  Filters, sorting and column changes have no settings to edit: delete the step, or record it again.
+- **Files…** is for tools that read or write a file. In it, and in Edit Settings of a file step,
+  **Ask each time** has the file chosen whenever the macro runs. The tool's own dialog needs a file
+  chosen before it saves.
+- **Delete Step** deletes one step; **Rename…**, **Export…** and **Delete** are for the whole macro.
+- **Run** runs the macro.
 
 **Sharing**
 
-- **Export…** writes one macro to a `.csmacro` file. It holds the steps and their settings, column
+- **Export…**, in Manage Macros, writes one macro to a `.csmacro` file. It holds the steps and their settings, column
   names included. Of the files the macro uses it keeps the names, not the folders, so each is asked
   for whenever the macro runs.
-- **Import…** adds the macro in such a file to yours. Nothing in it is run. A file that is damaged,
+- **Import…**, in Data ▸ Macros, adds the macro in such a file to yours. Nothing in it is run. A file that is damaged,
   made by a newer version, or has a step this version does not know is refused, and the files its
   steps use are always asked for.
 

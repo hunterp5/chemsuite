@@ -64,7 +64,7 @@ def file_name(path: str) -> str:
     return PureWindowsPath(path).name
 
 
-def _with_files(step: Step, paths: Mapping[str, str]) -> Step:
+def with_files(step: Step, paths: Mapping[str, str]) -> Step:
     settings = dict(step.settings)
     for key, path in paths.items():
         marked = str(settings[key]).startswith(MARK)
@@ -123,7 +123,7 @@ def answered(macro: Macro, answers: Mapping[tuple[int, str], str]) -> Macro:
     """*macro* with the paths chosen, ``{(step, setting): path}``."""
     steps = list(macro.steps)
     for (at, key), path in answers.items():
-        steps[at] = _with_files(steps[at], {key: path})
+        steps[at] = with_files(steps[at], {key: path})
     return replace(macro, steps=tuple(steps))
 
 
@@ -134,7 +134,7 @@ def without_folders(macro: Macro) -> Macro:
 
 
 def _bare(step: Step) -> Step:
-    return _with_files(step, {key: file_name(path) for key, path in files_of(step).items()})
+    return with_files(step, {key: file_name(path) for key, path in files_of(step).items()})
 
 
 def written_by(step: Step) -> Iterator[Path]:
@@ -153,6 +153,7 @@ __all__ = [
     "file_name",
     "files_of",
     "questions",
+    "with_files",
     "without_folders",
     "writes",
     "written_by",

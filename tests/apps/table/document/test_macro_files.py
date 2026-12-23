@@ -49,7 +49,7 @@ def quiet(window, qtbot) -> None:
 
 def outcome(window, qtbot, macro, **options):
     macro = Macro.from_json(macro.to_json())
-    runner = MacroRunner(window, macro, window.macros._tool, **options)
+    runner = MacroRunner(window, macro, window.macros.find_tool, **options)
     runner.start()
     qtbot.waitUntil(lambda: not runner.running, timeout=60_000)
     return runner.outcome
@@ -215,9 +215,9 @@ def test_a_macro_goes_to_a_file_and_back(recording, qtbot, monkeypatch, tmp_path
     window = recording
     formula(window, qtbot, "pIC50 * 2", "Double")
     macro = saved(window, qtbot, monkeypatch)
-    monkeypatch.setattr(ask, "choose", lambda *a, **k: "Mine")
     pick(monkeypatch, tmp_path / "shared", "getSaveFileName")
-    window.macros.export_file()
+    window.macros.manage()
+    window._dialogs[-1].export_button.click()
     path = tmp_path / "shared.csmacro"
     pick(monkeypatch, path)
     window.macros.import_file()

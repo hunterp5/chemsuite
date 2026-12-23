@@ -240,7 +240,8 @@ class MacroRunner(QObject):
             names, lost = self._made, set(step.outputs) - set(self._made)
         else:
             written = [n for n in self._workspace.table.column_names if n not in self._before]
-            names, lost = follow(step.outputs, written)
+            inputs = {name: self.names.get(name, name) for name in step.inputs}
+            names, lost = follow(step.outputs, written, step.called, inputs)
         self.names.update(names)
         self._lost = (self._lost - set(names)) | lost
         self._finish_step()

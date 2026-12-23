@@ -21,21 +21,16 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from PySide6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
-    QFileDialog,
-    QLineEdit,
-    QPushButton,
-    QWidget,
-)
+from PySide6.QtWidgets import QCheckBox, QComboBox, QWidget
 
 from chemsuite.apps.table.macros.columns import needed
-from chemsuite.apps.table.macros.files import FileQuestion, answered, file_name
+from chemsuite.apps.table.macros.files import FileQuestion, answered
 from chemsuite.apps.table.macros.model import ANY, Macro
 from chemsuite.apps.table.model.table import Table
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import ToolDialog
+
+from .file_field import FileField
 
 
 def missing(macro: Macro, table: Table) -> dict[str, str]:
@@ -72,7 +67,7 @@ class RunMacroDialog(ToolDialog):
         self.boxes: dict[str, QComboBox] = {}
         if wanted:
             self._ask_columns(table)
-        self.files = {question: QLineEdit() for question in files}
+        self.files = {question: FileField(question) for question in files}
         self.replace = QCheckBox("Replace files that exist")
         if files:
             self._ask_files()
@@ -92,17 +87,11 @@ class RunMacroDialog(ToolDialog):
     def _ask_files(self) -> None:
         section = self.section("Files")
         for question, field in self.files.items():
-            known = Path(question.path).is_absolute()
-            field.setText(question.path if known else "")
-            field.setPlaceholderText(file_name(question.path) or "Choose a file")
             field.textChanged.connect(lambda _t: self.refresh())
-            browse = QPushButton("Browse…")
-            browse.setAutoDefault(False)
-            browse.clicked.connect(lambda _c=False, q=question: self.browse(q))
             does = "write" if question.writes else "read"
             section.row(
                 f"{question.step + 1}. {question.title}",
-                inline(field, browse, stretch=0),
+                field.with_button(),
                 help=f"The file for this step to {does}.",
             )
         if any(question.writes for question in self.files):
@@ -113,25 +102,8 @@ class RunMacroDialog(ToolDialog):
             )
             self.replace.toggled.connect(lambda _on: self.refresh())
 
-    def browse(self, question: FileQuestion) -> None:
-        field = self.files[question]
-        start = field.text() or file_name(question.path)
-        if not question.writes:
-            path, _ = QFileDialog.getOpenFileName(self, question.title, start)
-        else:
-            path, _ = QFileDialog.getSaveFileName(
-                self,
-                question.title,
-                start,
-                f"*{question.suffix}",
-                options=QFileDialog.Option.DontConfirmOverwrite,  # the check box asks
-            )
-        if path:
-            typed = question.suffix and not path.lower().endswith(question.suffix)
-            field.setText(f"{path}{question.suffix}" if typed else path)
-
     def _replaced(self) -> set[Path]:
-        paths = {Path(f.text().strip()) for q, f in self.files.items() if q.writes}
+        paths = {Path(f.path()) for q, f in self.files.items() if q.writes}
         return {path for path in paths if path.exists()}
 
     def problem(self) -> str:
@@ -141,10 +113,9 @@ class RunMacroDialog(ToolDialog):
                 return f"“{name}” needs a {kind}column, and this table has none."
         if any(box.currentIndex() < 0 for box in self.boxes.values()):
             return "Choose a column for each."
-        for question, field in self.files.items():
-            problem = question.problem(field.text().strip())
-            if problem:
-                return problem
+        for field in self.files.values():
+            if field.problem():
+                return field.problem()
         existing = sorted(path.name for path in self._replaced())
         if existing and not self.replace.isChecked():
             verb = "exists" if len(existing) == 1 else "exist"
@@ -155,7 +126,7 @@ class RunMacroDialog(ToolDialog):
         return f"Run {plural(sum(step.enabled for step in self.macro.steps), 'Step')}"
 
     def run(self):
-        chosen = {(q.step, q.key): field.text().strip() for q, field in self.files.items()}
+        chosen = {(q.step, q.key): field.path() for q, field in self.files.items()}
         names = {name: box.currentText() for name, box in self.boxes.items()}
         self._start(answered(self.macro, chosen), names, self._replaced())
 

@@ -204,17 +204,14 @@ def test_a_run_that_stops_says_why_and_goes_on_from_there(window, qtbot, recorde
     assert not macros._continue.isVisible()
 
 
-def test_a_saved_macro_is_a_command_in_every_window(window, qtbot, recorded, monkeypatch) -> None:
+def test_a_saved_macro_is_a_command_in_every_window(window, recorded) -> None:
     (macro_id,) = window.macros.saved
     assert commands.command(COMMAND + macro_id).title == "Mine"
     other = window.new_window()
     assert macro_id in other.macros.saved
-    monkeypatch.setattr(ask, "choose", lambda *a, **k: "Mine")
-    monkeypatch.setattr(ask, "text", lambda *a, **k: "Yours")
-    window.macros.rename()
+    window.macros.save(recorded.renamed("Yours"), macro_id)
     assert other.macros.saved[macro_id].text() == "Yours"  # the same id, so its shortcut stays
-    monkeypatch.setattr(ask, "choose", lambda *a, **k: "Yours")
-    window.macros.delete()
+    window.macros.forget(macro_id)
     assert not other.macros.saved and commands.command(COMMAND + macro_id) is None
 
 

@@ -176,9 +176,11 @@ def test_big_correlations_wait_for_the_button(data, qtbot, monkeypatch) -> None:
     assert not job.running
 
 
-def test_mpo_dialog(data) -> None:
+def test_mpo_dialog(data, monkeypatch) -> None:
     from chemsuite.apps.table.analysis.mpo import Desirability, MpoProfile
+    from chemsuite.apps.table.tools.mpo import dialog as mpo_dialog
 
+    monkeypatch.setattr(mpo_dialog, "_last", None)  # another test's, remembered for the session
     dialog = data.open_tool("mpo")
     row = dialog.add_property()
     assert dialog._widget(row, 0).currentText() == "pIC50"

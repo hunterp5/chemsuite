@@ -230,7 +230,7 @@ def test_split_and_join_are_steps(recording, qtbot, monkeypatch, make, outputs) 
 
     show(window, a_table("Else", "Other"))
     changed = []
-    dialog = edit_step(window, window.macros._tool(step.tool_id), step, changed.append)
+    dialog = edit_step(window, window.macros.find_tool(step.tool_id), step, changed.append)
     qtbot.addWidget(dialog)
     dialog.show()
     assert dialog.primary.isEnabled()
@@ -241,7 +241,7 @@ def test_split_and_join_are_steps(recording, qtbot, monkeypatch, make, outputs) 
 def run_with_columns(window, qtbot, macro, names):
     from chemsuite.apps.table.document.macros.runner import MacroRunner
 
-    runner = MacroRunner(window, macro, window.macros._tool, names=names)
+    runner = MacroRunner(window, macro, window.macros.find_tool, names=names)
     runner.start()
     qtbot.waitUntil(lambda: not runner.running, timeout=30_000)
     return runner

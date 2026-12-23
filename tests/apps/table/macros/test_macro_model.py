@@ -22,7 +22,7 @@ import json
 import pytest
 
 from chemsuite.apps.table.analysis.formula import bracket_names, bracketed, rename_columns
-from chemsuite.apps.table.macros.columns import follow, needed
+from chemsuite.apps.table.macros.columns import follow, misplaced, needed, renamed_outputs
 from chemsuite.apps.table.macros.model import Macro, MacroError, Step
 
 ONE = Step("tool.a", "A", {"x": [1, None, "é"]}, {"Structure": "structure"}, ("pKa",))
@@ -68,10 +68,39 @@ def test_only_columns_no_earlier_step_writes_are_needed() -> None:
     assert needed([off, TWO]) == {"pKa": "number", "IC50": "number"}
 
 
+def test_a_step_before_its_columns_maker_is_found() -> None:
+    assert not misplaced([ONE, TWO])
+    assert misplaced([TWO, ONE]) == {0: {"pKa": 1}}
+    off = Step(ONE.kind, ONE.title, {}, ONE.inputs, ONE.outputs, enabled=False)
+    assert misplaced([off, TWO]) == {1: {"pKa": 0}}
+    convert = Step("column.convert", "C", {}, {"IC50": "any"}, ("IC50",))
+    assert not misplaced([ONE, TWO, convert])  # it changes the column, and does not make it
+
+
+def test_an_outputs_new_name_is_kept_beside_the_recorded_one() -> None:
+    step = Step("tool.a", "A", {"name": "Score", "out": {"name": "pKa"}, "note": "x"}, {},
+                ("Score (2)", "pKa"))  # fmt: skip
+    assert renamed_outputs(step, step.settings) == {}
+    changed = {"name": "Rank", "out": {"name": "Acid"}, "note": "y"}
+    called = renamed_outputs(step, changed)
+    assert called == {"Score (2)": "Rank", "pKa": "Acid"}
+    assert follow(step.outputs, ["Acid", "Rank (3)"], called) == (
+        {"Score (2)": "Rank (3)", "pKa": "Acid"}, set(),
+    )  # fmt: skip
+    kept = Step("tool.a", "A", changed, {}, step.outputs, True, called)
+    assert Macro.from_json(Macro("m", (kept,)).to_json()).steps == (kept,)
+
+
 def test_columns_are_followed_by_name_never_by_position() -> None:
     names, lost = follow(["R1", "R2", "R3"], ["Core", "R1 (2)", "R3 (2)"])
     assert names == {"R1": "R1 (2)", "R3": "R3 (2)"}
     assert lost == {"R2"}
+    out, here = ["Structure (Standardized)", "Notes"], ["SMILES (Standardized) (2)", "Notes"]
+    assert follow(out, here)[1] == {"Structure (Standardized)"}
+    assert follow(out, here, None, {"Structure": "SMILES"}) == (
+        dict(zip(out, here, strict=True)),
+        set(),
+    )
     assert follow(["A (2)", "A (3)"], ["A", "A (2)"])[0] == {"A (2)": "A", "A (3)": "A (2)"}
 
 
