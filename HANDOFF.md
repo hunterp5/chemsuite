@@ -1,57 +1,15 @@
 # Handoff: open work (updated 2026-12-23, on the Mac)
 
-The rules live in `CLAUDE.md`. This file holds only what is open, so the next session on the other
-machine can pick it up; an item leaves when it is done. What was built, measured and found is in
-[docs/HISTORY.md](docs/HISTORY.md) (the handoff as it stood on 2026-12-23) and in each plan. Items
-older than December were carried over from there and not all rechecked.
+The rules live in `CLAUDE.md`. This file holds what the next session on the other machine needs and
+nowhere else keeps: the checks owed by hand in the app, what each machine still owes or is set up
+with, the known failures and the defects found but not fixed. An item leaves when it is done.
 
-## Next, by area
-
-- **Suite structure** (reviewed 2026-12-23). Agreed as the order of work:
-  1. renames: `table/document/tools.py` → `tool_api.py`, `table/document/workspace.py` →
-     `open_document.py`, `viewer/chem` → `viewer/ligands`, and `viewer/commands/tool.py` split into
-     `window.py`, `open_panes.py` and `structures.py`;
-  2. `table/analysis` split into `statistics`, `chemspace`, `reactions`, `structures` and `column_math`,
-     with `fingerprints.py` to `descriptors`.
-  Later: group the 46 files of `viewer/ui`. Nothing in the app imports `viewer/prepare/fixes.py`: it is
-  the engine of `docs/INSPECT_PLAN.md`, to be finished or removed (the user's call).
-- **3D pharmacophores** (`docs/PHARMACOPHORE_PLAN.md`): gates 2 and 3 are open with a measured gap,
-  CDPKit enriching about twice as hard; `docs/pharmacophore/h7-review.md` names where to look first.
-  H5 (matching in the pocket) and H6 (elucidation) are not started.
-- **Gnina docking** (`docs/dock/g0-review.md`): G0 and G1 done; next G2, two `external_tools.py`
-  entries (the binary and its libraries folder), then G3 (one worker on the GPU), G4 (the Engine row,
-  CNN columns) and G5 (covalent). Check every flag taken from Vina against the real binary: gnina has
-  no `--energy_range`.
-- **Protein surfaces** (`docs/SURFACE_DETAIL_PLAN.md`): phase 1 of 6 done. Phase 2, the exact surface,
-  starts with a defect: `look/surface.py::_signed_distance` rounds centers to the grid, which makes
-  false bubbles inside the protein.
-- **MM/GBSA** (`docs/GBSA_PLAN.md`): G2 is built; G3 (the average over a run's frames), scoring a table
-  column and the pre-score minimization are not. `GbsaSpec.minimize` exists but does nothing yet.
-- **Density maps** (`docs/DENSITY_PLAN.md`): V4, real-space correlation per ligand.
-- **Sketcher** (`docs/SKETCHER_PLAN.md` §9): K5, the chemist's aids. From K4: hashes in pictures are
-  spaced by whole gaps and have round ends; exporting in a journal's style forgets the Custom sizes.
-- **MD** (`docs/MD_PLAN.md`): D6, a bonded metal model (Phase C, its own plan). 4N3M, 6NAF and 6FFT
-  still lose their ligand in equilibration; 4N3M waits on the biological assembly
-  (`docs/prepare/holistic-review.md`).
-- **Preparation:** length-1 gaps are not benchmarked; Minimize fails on 1I1J's partial N-terminal Met.
-  The P2 mark fails (`test_chemsuite_pka_values_match_propka`, `-m bench`: RMSE 1.48 against PROPKA's
-  1.33); refitting with `pkad_review.py fit` is the likely fix. Titration stays off by default.
-- **Sites of metabolism, Phase C** (`docs/SOM_PLAN.md`): CYP inhibition has data and a baseline. 3D
-  shading in the Browser is not built: decide first whose atom numbering governs in 3D.
-- **TMAP:** at 250k compounds the small separate trees sit in a thin strip beside the giant one
-  (`pack`).
-- **SQL import** (`docs/DATABASE_PLAN.md`): approved 2026-11-12, no code yet.
-
-## Waiting on the user
-
-- Surfaces: the proposed targets, and the go-ahead for phase 2.
-- The hydrophobicity colors (purple to green) changed for atoms and cartoons too, not only surfaces.
-- Sketcher: where text and colors are saved (K6), and the ChemDraw hotkey list.
-- CYP inhibition: whether to ship 3A4 only, as the plan recommends.
-- REINVENT's reaction filter: a box for retro SMARTS, a second template set, or leave it out.
-- Torsion profile: a ligand whose bond orders were guessed gets its curve, marked as guessed.
-- 2D-only work on a 3D column: `docs/conformers/scale.md`'s two options.
-- OpenMM 8.4.0 with the PC's present driver, or 8.6 with a newer one.
+**What to build next is not here.** It is one open list per application —
+[docs/ROADMAP_TABLE.md](docs/ROADMAP_TABLE.md) and
+[docs/ROADMAP_VIEWER.md](docs/ROADMAP_VIEWER.md) — with what belongs to neither, packaging above
+all, in [docs/ROADMAP.md](docs/ROADMAP.md); each carries its own questions waiting on the user.
+What was built, measured and found is in [docs/HISTORY.md](docs/HISTORY.md) and in each plan.
+Items older than December were carried over and not all rechecked.
 
 ## Owed by hand, in the app
 

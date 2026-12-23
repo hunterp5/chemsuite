@@ -7,7 +7,9 @@ travel, so every durable rule lives in the repository:
 - **`chemsuite/apps/table/CLAUDE.md`** and **`chemsuite/apps/viewer/CLAUDE.md`**: each
   application's own rules. Read the application's file before you plan or change its code or tests;
 - **`docs/DECISIONS.md`**: methods, data and licenses, with the reasons;
-- **`HANDOFF.md`**: open work only. Finished work leaves it; the old record is `docs/HISTORY.md`.
+- **`HANDOFF.md`**: what is owed by hand in the app, what each machine owes or is set up with, the
+  known failures and the defects found but not fixed — not what to build next, which is the
+  roadmaps. Finished work leaves it; the old record is `docs/HISTORY.md`.
 
 ## The project
 

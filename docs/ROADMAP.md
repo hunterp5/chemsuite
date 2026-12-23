@@ -33,7 +33,21 @@ SBOM, the hashed lockfile and signing hooks, the policy-file documentation, an a
 for IT, and a release smoke test on each OS. Two programs ship now, not one: `chemsuite` and
 `chemsuite-viewer`, each with its own command in `pyproject.toml`.
 
-## 2. External validation
+## 2. Suite structure
+
+Reviewed 2026-12-23, agreed as the order of work. It spans both applications and the code they
+share, so it sits here rather than on either list.
+
+1. **Renames**: `table/document/tools.py` → `tool_api.py`, `table/document/workspace.py` →
+   `open_document.py`, `viewer/chem` → `viewer/ligands`, and `viewer/commands/tool.py` split into
+   `window.py`, `open_panes.py` and `structures.py`. Move modules with `scripts/move_modules.py`.
+2. **`table/analysis` split** into `statistics`, `chemspace`, `reactions`, `structures` and
+   `column_math`, with `fingerprints.py` to `descriptors`.
+
+Later: group the 46 files of `viewer/ui`. The viewer's `density` ↔ `look` import cycle was the
+first step and is done (2026-12-23), with a layer test for the viewer's engine beside it.
+
+## 3. External validation
 
 chemsuite's internal gates are real and kept honestly: pKa against PROPKA on PKAD-R, the MSA against
 MAFFT L-INS-i, the frozen kinase gates, the conformer benchmark against published OMEGA and ConfGenX
@@ -44,7 +58,7 @@ Until the numbers are published somewhere citable, "as accurate as" cannot be cl
 checked by a user. This needs no new science: it is the existing review documents turned into a
 methods write-up with the benchmark sets named, the splits fixed and the comparator versions pinned.
 
-## 3. Automation: no headless path, no scripting, no plugins
+## 4. Automation: no headless path, no scripting, no plugins
 
 The applications can only be driven by a person clicking in a window. `pyproject.toml` declares only
 `[project.gui-scripts]`, there is no `chemsuite/__main__.py`, and `argparse` appears nowhere in
@@ -66,7 +80,7 @@ The applications can only be driven by a person clicking in a window. `pyproject
 This is the axis on which the free incumbents beat chemsuite most clearly: KNIME's whole advantage
 over any GUI application is a workflow somebody else can re-run.
 
-## 4. Open questions
+## 5. Open questions
 
 - **When does packaging happen?** It is §1 here because every feature is worth more after it. The
   question is only whether anything on the application roadmaps goes ahead of it.
@@ -75,7 +89,7 @@ over any GUI application is a workflow somebody else can re-run.
 - **Which features does the team use most?** This decides how far up external data and the optional
   add-ons belong on the table's list.
 
-## 5. What is already defensible
+## 6. What is already defensible
 
 Worth writing down beside the gaps, because it is what all of the above is in service of: **no free
 tool combines a medicinal-chemistry data table and a protein workbench in one installable GPL-3.0
