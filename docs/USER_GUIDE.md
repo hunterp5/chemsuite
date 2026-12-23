@@ -5135,6 +5135,12 @@ mark features **optional** or ask for *n* of *m* (set in the viewer or carried i
 then that many is enough. A row that clashes with an exclusion sphere never matches, whatever
 else it meets.
 
+**Features of one type at one place count once.** A pharmacophore built from a complex gives a
+ligand atom one feature for each partner it reaches, so the same donor can appear two or three
+times over, pointing different ways. Those are alternatives — no molecule has three donors in one
+spot — so a screen reads them as one feature met by whichever direction fits. **Features Matched**
+therefore counts places, and can be lower than the number of features an imported file lists.
+
 **Output:**
 
 - **Sort: Best fit first** sorts by the fit score.

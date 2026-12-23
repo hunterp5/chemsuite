@@ -36,6 +36,14 @@ The design is **G3PS**'s (Permann, Seidel & Langer, *Molecules* 2021, 26, 7201),
    :data:`NUDGES` small translations out of the wall — G3PS's three — which must leave every
    matched feature inside its tolerance.
 
+Before any of it, **features of one type at one place are read as one feature with several
+directions** (:func:`_merged`, :data:`SAME_PLACE`). A pharmacophore taken from a complex gives a
+ligand atom one feature per partner it reaches — CDPKit's THRB pharmacophore has three donors on
+one atom of eleven features — and they are alternatives, not three things to satisfy at once: no
+molecule has three donors in one place, so asking for all eleven asks for the impossible and the
+whole library misses. Merged, the eleven become eight places, each met when **any** of its
+directions is. The hypothesis itself is untouched, and a match names the features the file has.
+
 A match needs :attr:`~.model.Hypothesis.needed` features, so a hypothesis can ask for *n* of *m*
 and a feature marked optional need not be met. The best match over the seeds is the one with the
 highest :func:`~.score.fit`, ties going to the lower RMSD. Seeds are enumerated in a fixed order,
@@ -45,7 +53,7 @@ not sampled, so the same conformer and hypothesis always give the same answer.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 
 import numpy as np
@@ -56,6 +64,10 @@ from chemsuite.chem.kabsch import fit
 
 from . import perceive, score
 from .model import RING, Feature, Hypothesis
+
+#: two features of one type whose centers are this close (Å) are one feature with two
+#: directions: a pharmacophore from a complex gives a ligand atom one per partner it reaches
+SAME_PLACE = 0.5
 
 #: how many seed fits to try, as G3PS's "Fast" setting does
 GUESSES = 20
@@ -106,8 +118,13 @@ def match(
     *heavy* (n, 3) are the probe's heavy atoms in the same frame as its features, which the
     exclusion spheres are checked against; without them the spheres are not checked.
     """
-    targets = hypothesis.enabled
-    needed = max(1, hypothesis.needed)  # a hypothesis all of whose features are optional
+    groups = _merged(hypothesis.enabled)
+    targets = tuple(group[0] for group in groups)
+    places = replace(hypothesis, features=targets)  # what is scored: one feature a place
+    origin = _origins(hypothesis.enabled, groups)  # a place back to the file's feature
+    # a hypothesis all of whose features are optional still needs one; one asking for more than
+    # it has places to ask at (three donors on one atom) asks for every place it has
+    needed = max(1, min(hypothesis.needed, len(targets)))
     if not targets:
         return None
     candidates = [
@@ -135,7 +152,7 @@ def match(
                 return best
             tried += 1
             found = _from_seed(
-                hypothesis, targets, features, points, wanted, candidates, pairing,
+                places, origin, groups, targets, features, points, wanted, candidates, pairing,
                 heavy, exclusions, needed,
             )  # fmt: skip
             if found is not None and (
@@ -203,6 +220,45 @@ def best_conformer(
 
 
 # -- seeds --------------------------------------------------------------------------------------
+
+
+def _merged(enabled: Sequence[Feature]) -> tuple[tuple[Feature, ...], ...]:
+    """*enabled* grouped so that features of one type within :data:`SAME_PLACE` of each other are
+    one group, in the order they are given; every other feature is a group of its own.
+
+    The first of a group stands for it — its center, tolerance and weight are the group's — and
+    the rest are the other directions that same place may be met from
+    (:func:`_angle_of`). A projected feature only ever groups with another projected one of its
+    type, since the two are matched by different probes.
+    """
+    groups: list[list[Feature]] = []
+    for feature in enabled:
+        center = np.array(feature.center, float)
+        for group in groups:
+            first = group[0]
+            if (
+                first.kind == feature.kind
+                and first.projected == feature.projected
+                and float(np.linalg.norm(np.array(first.center, float) - center)) <= SAME_PLACE
+            ):
+                group.append(feature)
+                break
+        else:
+            groups.append([feature])
+    return tuple(tuple(group) for group in groups)
+
+
+def _origins(enabled: Sequence[Feature], groups: Sequence[Sequence[Feature]]) -> tuple[int, ...]:
+    """Each group's place in *enabled*: what a match names, so its pairs are the file's own
+    features however they were grouped."""
+    out = []
+    at = 0
+    for group in groups:
+        while enabled[at] is not group[0]:
+            at += 1
+        out.append(at)
+        at = 0
+    return tuple(out)
 
 
 def _seeds(
@@ -276,6 +332,8 @@ def _agrees(
 
 def _from_seed(
     hypothesis: Hypothesis,
+    origin: Sequence[int],
+    groups: Sequence[Sequence[Feature]],
     targets: Sequence[Feature],
     features: Sequence[Feature],
     points: np.ndarray,
@@ -289,13 +347,13 @@ def _from_seed(
     transform, _rmsd = _fit(points, wanted, pairing)
     for _pass in range(PASSES):
         moved = points @ transform[:3, :3].T + transform[:3, 3]
-        grown = _assign(targets, candidates, features, wanted, moved, transform[:3, :3])
+        grown = _assign(groups, candidates, features, wanted, moved, transform[:3, :3])
         if grown == pairing or len(grown) < len(pairing):
             break
         pairing = grown
         transform, _rmsd = _fit(points, wanted, pairing)
     moved = points @ transform[:3, :3].T + transform[:3, 3]
-    pairing = _assign(targets, candidates, features, wanted, moved, transform[:3, :3])
+    pairing = _assign(groups, candidates, features, wanted, moved, transform[:3, :3])
     if len(pairing) < needed:
         return None
     if heavy is not None and exclusions is not None:
@@ -303,14 +361,14 @@ def _from_seed(
         if transform is None:
             return None
         moved = points @ transform[:3, :3].T + transform[:3, 3]
-        pairing = _assign(targets, candidates, features, wanted, moved, transform[:3, :3])
+        pairing = _assign(groups, candidates, features, wanted, moved, transform[:3, :3])
         if len(pairing) < needed:
             return None
     distances = [float(np.linalg.norm(moved[probe] - wanted[target])) for target, probe in pairing]
     rmsd = float(np.sqrt(np.mean(np.square(distances)))) if distances else 0.0
     return Match(
         transform=transform,
-        pairs=pairing,
+        pairs=tuple((origin[target], probe) for target, probe in pairing),
         rmsd=rmsd,
         score=score.fit(hypothesis, pairing, distances),
     )
@@ -325,7 +383,7 @@ def _fit(
 
 
 def _assign(
-    targets: Sequence[Feature],
+    groups: Sequence[Sequence[Feature]],
     candidates: Sequence[Sequence[int]],
     features: Sequence[Feature],
     wanted: np.ndarray,
@@ -338,12 +396,12 @@ def _assign(
     thrown away."""
     options = []
     for target, group in enumerate(candidates):
+        here = groups[target]
         for probe in group:
             distance = float(np.linalg.norm(moved[probe] - wanted[target]))
-            if distance > targets[target].tolerance:
+            if distance > here[0].tolerance:
                 continue
-            angle = _angle(targets[target], features[probe], rotation)
-            if angle is None or angle <= targets[target].angle:
+            if _angle_of(here, features[probe], rotation):
                 options.append((distance, target, probe))
     options.sort()
     taken_targets: set[int] = set()
@@ -356,6 +414,19 @@ def _assign(
         taken_probes.add(probe)
         pairing.append((target, probe))
     return tuple(sorted(pairing))
+
+
+def _angle_of(group: Sequence[Feature], probe: Feature, rotation: np.ndarray) -> bool:
+    """Whether the aligned *probe* lies within the cone of **any** of the features at this place.
+
+    One place reached from several directions is met by meeting one of them: that is what makes
+    a pharmacophore taken from a complex matchable at all (:func:`_merged`).
+    """
+    for target in group:
+        angle = _angle(target, probe, rotation)
+        if angle is None or angle <= target.angle:
+            return True
+    return False
 
 
 def _angle(target: Feature, probe: Feature, rotation: np.ndarray) -> float | None:

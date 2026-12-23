@@ -67,9 +67,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
     every earlier CDPKit number (1 hit a target, ROC-AUC 0.505) was that bug. And `_trimmed` first
     picked THRB's query as four donors, three at the same point — CDPKit's generator puts several
     directed donors on one atom — which our matcher cannot fit at all; it now keeps only places
-    0.5 Å apart. **The second is also an app bug, not only a benchmark one:** an imported `.pml`
-    or `.ph4` with coincident same-type features makes our matcher return no hits where another
-    program returns many. Merging such duplicates on read is **open work, not done**.
+    0.5 Å apart. **The second was also an app bug, and it is fixed:** CDPKit's unmodified THRB
+    pharmacophore asks for eleven features at nine distinct places, which nothing can satisfy.
+    `match._merged` now reads features of one type within 0.5 Å as one place met by whichever of
+    its directions fits, and a hypothesis asking for more than it has places asks for every place.
+    Costs 2% of throughput; three tests hold it.
   - **DUD-E on this Mac:** `pharm_bench.py fetch` fails with `CERTIFICATE_VERIFY_FAILED` (this
     framework Python has no root certificates and certifi is not installed); `curl` into
     `samples/pharmacophore/download/<target>.tar.gz` first, then `fetch` unpacks it. CDK2 and THRB

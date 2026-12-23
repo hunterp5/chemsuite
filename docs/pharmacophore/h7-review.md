@@ -95,10 +95,15 @@ the result:
    zero. CDPKit matched it anyway, ignoring the duplicates. The trim now keeps only places
    `SAME_PLACE` (0.5 Å) apart.
 
-Fault 2 is also **a finding about the app, not only the benchmark**: an imported `.pml` or `.ph4`
-carrying coincident same-type features makes our matcher return no hits at all, where another
-program returns many. A chemist importing a LigandScout interaction pharmacophore could meet it.
-Merging such duplicates on import, or in `match`, is open work and is not done here.
+Fault 2 was also **a bug in the app, not only the benchmark, and it is now fixed**. CDPKit's
+unmodified THRB pharmacophore has **three donors on one atom of its eleven features** and asks for
+all eleven, while only nine distinct places exist: no molecule can satisfy it, so the whole library
+missed. The features are alternatives — one ligand donor reaching three different partners — so
+`match._merged` now reads features of one type within `SAME_PLACE` (0.5 Å) as **one place met by
+whichever of its directions fits**, and a hypothesis asking for more features than it has places
+asks for every place. The stored hypothesis is untouched and a match still names the file's own
+features. Measured cost: 47.0 compounds a second against 45.9, about 2%. Held by three tests in
+`tests/chem/pharmacophore/test_match.py`, each of which fails without it.
 
 ### Gate 3, enrichment on the DUD-E targets
 
@@ -206,6 +211,8 @@ place.
 - The other eight DUD-E targets (the user's call: fix first, two targets, then the rest).
 - Why the two engines disagree on three fifths to four fifths of their hits, and why CDPKit
   enriches twice as hard: gates 2 and 3's open question, and the next piece of work on the engine.
-- Whether coincident same-type features should be merged when a pharmacophore is read.
+- Whether coincident same-type features should also be merged when a pharmacophore is *read*, so
+  the viewer's panel shows places rather than features. They are merged in `match` only, so what
+  the panel and the file say is unchanged.
 - LIT-PCBA.
 - Any vendor round trip: CDPKit reading our `.pml` is the one independent parser, as H4 said.

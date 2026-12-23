@@ -348,3 +348,71 @@ def test_a_hypothesis_that_wants_a_hydrophobe_on_a_heteroaromatic_ring_is_met() 
     assert mt.possible(foreign, perceive.counts(mol))
     found = mt.match_molecule(foreign, mol, conformer=0)
     assert found is not None and len(found.pairs) == 1
+
+
+# -- one place, several directions ---------------------------------------------------------------
+
+
+def coincident(kind: str, center, directions) -> tuple[m.Feature, ...]:
+    """What a pharmacophore taken from a complex holds: one ligand atom, one feature per partner
+    it reaches, all at the same place."""
+    return tuple(m.Feature.make(kind, center, along) for along in directions)
+
+
+def test_features_of_one_type_at_one_place_are_one_feature_with_several_directions() -> None:
+    """CDPKit's THRB pharmacophore has three donors on one atom of eleven features. They are
+    alternatives — no molecule has three donors in one place — so asking for all eleven asks for
+    the impossible, and before this the whole library missed."""
+    mol = embedded("CC(=O)Nc1ccc(O)cc1")
+    donor = next(f for f in perceive.perceive(mol) if f.kind == m.DONOR)
+    ring = next(f for f in perceive.perceive(mol) if f.kind == m.RING)
+    away = tuple(-v for v in donor.direction)
+    hypothesis = m.Hypothesis(
+        features=(
+            *coincident(m.DONOR, donor.center, (donor.direction, away)),
+            ring,
+            m.Feature.make(
+                m.ACCEPTOR, next(f.center for f in perceive.perceive(mol) if f.kind == m.ACCEPTOR)
+            ),
+        )
+    )
+    assert len(hypothesis.enabled) == 4
+    assert len(mt._merged(hypothesis.enabled)) == 3  # the two donors are one place
+    assert hypothesis.needed == 4  # the file asks for all four
+
+    found = mt.match_molecule(hypothesis, mol, conformer=0)
+    assert found is not None, "a place reached two ways must be met by meeting one of them"
+    assert len(found.pairs) == 3  # three places, not four features
+    assert {target for target, _probe in found.pairs} <= set(range(4))
+
+
+def test_a_place_is_met_by_whichever_of_its_directions_fits() -> None:
+    """The molecule's own donor points one way; the hypothesis offers that way and its opposite,
+    and either alone decides the match."""
+    mol = embedded("CC(=O)Nc1ccc(O)cc1")
+    perceived = perceive.perceive(mol)
+    donor = next(f for f in perceived if f.kind == m.DONOR)
+    ring = next(f for f in perceived if f.kind == m.RING)
+    acceptor = next(f for f in perceived if f.kind == m.ACCEPTOR)
+    away = tuple(-v for v in donor.direction)
+    rest = (ring, m.Feature.make(m.ACCEPTOR, acceptor.center))
+
+    wrong_way = m.Hypothesis(features=(m.Feature.make(m.DONOR, donor.center, away), *rest))
+    both_ways = m.Hypothesis(
+        features=(*coincident(m.DONOR, donor.center, (away, donor.direction)), *rest)
+    )
+    missed = mt.match_molecule(wrong_way, mol, conformer=0)
+    assert missed is None or len(missed.pairs) < 3  # the donor's direction is not met
+    assert len(mt.match_molecule(both_ways, mol, conformer=0).pairs) == 3
+
+
+def test_features_far_enough_apart_are_still_their_own() -> None:
+    """Only one place merges: two donors a bond apart are two things to satisfy."""
+    apart = coincident(m.DONOR, (0.0, 0.0, 0.0), ((1.0, 0.0, 0.0),)) + coincident(
+        m.DONOR, (mt.SAME_PLACE * 2.0, 0.0, 0.0), ((1.0, 0.0, 0.0),)
+    )
+    assert len(mt._merged(apart)) == 2
+    together = coincident(m.DONOR, (0.0, 0.0, 0.0), ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
+    assert len(mt._merged(together)) == 1
+    mixed = (m.Feature.make(m.DONOR, (0.0, 0.0, 0.0)), m.Feature.make(m.ACCEPTOR, (0.0, 0.0, 0.0)))
+    assert len(mt._merged(mixed)) == 2  # one place, two types: two features
