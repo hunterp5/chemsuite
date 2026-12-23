@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 Run = Callable[[str, Callable[[Any], Any], Callable[[Any], None]], "Job | None"]
 TITLES = {
     "interactions": "Finding interactions",
+    "protein_interactions": "Finding protein interactions",
     "cartoon": "Building a cartoon",
 }
 

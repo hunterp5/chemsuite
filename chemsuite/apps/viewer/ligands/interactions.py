@@ -62,11 +62,15 @@ ligand's polar atom it is an estimate of that geometry's worth, not that group's
 other kind of interaction has one. The equation and its charges were read from the dictionary's
 usual descriptions (Wikipedia's DSSP article, ChimeraX's ``dssp`` documentation), not from the
 1983 paper itself.
+
+:func:`find` looks from the query outwards; :func:`find_in_protein` gives a protein's own
+contacts, by the same rules, among the query's residues as well as from them to the rest.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
+from operator import attrgetter
 
 import numpy as np
 from rdkit import Chem
@@ -235,9 +239,24 @@ class Interactions:
                             self.end[keep], self.distance[keep], self.strength[keep],
                             self.energy[keep])  # fmt: skip
 
+    def joined(self, other: Interactions) -> Interactions:
+        """These interactions, then *other*'s (of the same structure)."""
+        return Interactions(*(np.concatenate([column(self), column(other)])
+                              for column in _COLUMNS))  # fmt: skip
+
+    def keys(self, n_atoms: int) -> np.ndarray:
+        """int64 (m,): a number for each interaction's kind and two atoms, whichever way round
+        they are, so the same contact found from either end has the same one."""
+        low, high = np.minimum(self.a, self.b), np.maximum(self.a, self.b)
+        return (low * n_atoms + high) * len(NAMES) + self.kind
+
     def counts(self) -> dict[int, int]:
         kinds, counts = np.unique(self.kind, return_counts=True)
         return {int(k): int(c) for k, c in zip(kinds, counts, strict=True)}
+
+
+#: the arrays of an :class:`Interactions`, in the order it takes them
+_COLUMNS = tuple(attrgetter(column.name) for column in fields(Interactions))
 
 
 def describe(structure: Structure, found: Interactions, k: int) -> str:
@@ -466,6 +485,78 @@ def find(
     return found.result()
 
 
+def find_in_protein(
+    structure: Structure,
+    query: np.ndarray,
+    active: np.ndarray | None = None,
+    model: int = 0,
+) -> Interactions:
+    """The protein's own interactions that the ``query`` atoms (a bool mask) take part in:
+    among the query's residues, and from them to the other amino acids near, of any chain.
+
+    The rules are :func:`find`'s, metal and halogen contacts aside. Each contact is given once.
+    Those inside one residue are left out, and so are hydrophobic contacts of two residues
+    bonded to each other, whose carbons are always close."""
+    s = structure
+    if active is None:
+        active = s.active()
+    amino = s.res_kind[s.residue_of] == AMINO
+    query = query & active & amino & (s.element != 1)
+    if not query.any():
+        return Interactions.empty()
+    water = s.res_kind[s.residue_of] == WATER
+    around = (query | nearby(s, query, active, model)) & (amino | water)
+    q, p = features(s, query, active, model), features(s, around, active, model)
+    bonded = {tuple(sorted(pair)) for pair in s.bonds.tolist()}
+    neighbors = _heavy_neighbors(s)
+    hydrogens = _Hydrogens(s, active)
+    found = _Found(s, s.xyz(model).astype(np.float64))
+    _hbonds(found, q, p, neighbors, bonded, hydrogens)
+    _charged(found, q.positive, p.negative, SALT_BRIDGE)
+    _charged(found, q.negative, p.positive, SALT_BRIDGE)
+    _stacking(found, q.rings, p.rings)
+    _cation_pi(found, q.positive, p.rings, query_is_cation=True)
+    _cation_pi(found, p.positive, q.rings, query_is_cation=False)
+    _hydrophobic(found, q.hydrophobic, p.hydrophobic, bonded)
+    _water_bridges(found, q, p, query, neighbors, hydrogens, within=True)
+    return _once_each(s, found.result(), p)
+
+
+def _once_each(s: Structure, found: Interactions, p: Features) -> Interactions:
+    """*found* without contacts inside a residue, or hydrophobic ones between bonded residues,
+    and with a contact found from both its ends kept once: the shorter, where the two ends
+    chose different atoms of the same two groups."""
+    ends = s.residue_of[s.bonds]
+    linked = {(int(a), int(b)) for a, b in np.sort(ends, axis=1).tolist() if a != b}
+
+    def group(kind: int, atom: int) -> tuple[int, int]:
+        """What a kind has one line for at this end: a residue, a charged group or an atom."""
+        if kind == HYDROPHOBIC:
+            return 0, int(s.residue_of[atom])
+        if kind in (SALT_BRIDGE, CATION_PI):
+            for sign, charged in ((1, p.positive), (2, p.negative)):
+                if atom in charged:
+                    return sign, charged[atom]
+        return 3, atom
+
+    kept: dict[tuple, int] = {}
+    for k in np.argsort(found.distance, kind="stable").tolist():
+        kind, a, b = int(found.kind[k]), int(found.a[k]), int(found.b[k])
+        residues = tuple(sorted((int(s.residue_of[a]), int(s.residue_of[b]))))
+        if residues[0] == residues[1] or (kind == HYDROPHOBIC and residues in linked):
+            continue
+        kept.setdefault((kind, *sorted((group(kind, a), group(kind, b)))), k)
+    return found.subset(np.array(sorted(kept.values()), np.int64))
+
+
+def between_backbones(structure: Structure, found: Interactions) -> np.ndarray:
+    """Which of *found* are hydrogen bonds from one amino acid's backbone to another's: those
+    that hold helices and sheets together."""
+    s = structure
+    backbone = np.isin(s.name, ("N", "O", "OXT")) & (s.res_kind[s.residue_of] == AMINO)
+    return (found.kind == HBOND) & backbone[found.a] & backbone[found.b]
+
+
 class _Found:
     def __init__(self, structure: Structure, xyz: np.ndarray) -> None:
         self.s = structure
@@ -631,10 +722,14 @@ def _offset(point, center, normal) -> float:
 
 def _stacking(found: _Found, mine, theirs) -> None:
     xyz = found.xyz
+    if not mine or not theirs:
+        return
     rings = [_ring_geometry(xyz, r) for r in theirs]
+    tree = cKDTree(np.array([center for center, _normal in rings]))
     for ring in mine:
         c1, n1 = _ring_geometry(xyz, ring)
-        for other, (c2, n2) in zip(theirs, rings, strict=True):
+        for k in sorted(tree.query_ball_point(c1, PI_STACK_MAX + 0.01)):
+            other, (c2, n2) = theirs[k], rings[k]
             d = float(np.linalg.norm(c2 - c1))
             if d > PI_STACK_MAX:
                 continue
@@ -647,10 +742,15 @@ def _stacking(found: _Found, mine, theirs) -> None:
 
 def _cation_pi(found: _Found, cations: dict[int, int], rings, query_is_cation: bool) -> None:
     xyz = found.xyz
+    if not cations or not rings:
+        return
     best: dict[tuple[int, tuple], tuple[float, int]] = {}
+    charged = list(cations.items())
+    tree = cKDTree(xyz[list(cations)])
     for ring in rings:
         center, normal = _ring_geometry(xyz, ring)
-        for atom, group in cations.items():
+        for k in sorted(tree.query_ball_point(center, CATION_PI_MAX + 0.01)):
+            atom, group = charged[k]
             d = float(np.linalg.norm(xyz[atom] - center))
             if d <= CATION_PI_MAX and _offset(xyz[atom], center, normal) <= PI_OFFSET_MAX:
                 key = (group, ring)
@@ -704,7 +804,13 @@ def _metals(found: _Found, q: Features, p: Features) -> None:
 
 
 def _water_bridges(
-    found: _Found, q: Features, p: Features, query: np.ndarray, neighbors, hydrogens: _Hydrogens
+    found: _Found,
+    q: Features,
+    p: Features,
+    query: np.ndarray,
+    neighbors,
+    hydrogens: _Hydrogens,
+    within: bool = False,
 ) -> None:
     """A water hydrogen-bonded to both the query and a non-water partner. Each leg is a
     hydrogen bond in reach (:data:`HBOND_MIN` to :data:`WATER_MAX`) whose polar end can point
@@ -712,7 +818,8 @@ def _water_bridges(
     such hydrogen (none placed, or a hydroxyl's that turns) its heavy atoms as for a hydrogen
     bond; an acceptor's lone pair. The angle at the water between the two legs' ends (the
     donor's hydrogen where it gave one) lies between :data:`WATER_OMEGA_MIN` and
-    :data:`WATER_OMEGA_MAX` (PLIP's). Each leg is drawn once, however many bridges share it."""
+    :data:`WATER_OMEGA_MAX` (PLIP's). Each leg is drawn once, however many bridges share it.
+    *within* takes partners in the query too, in another residue than the bridge's first end."""
     s = found.s
     xyz = found.xyz
     partners = {i for i in p.donors | p.acceptors
@@ -732,11 +839,13 @@ def _water_bridges(
     mine = legs(q.donors | q.acceptors, q.donors, q.acceptors)
     if not mine:
         return
-    theirs = legs({i for i in partners if not query[i]}, p.donors, p.acceptors)
+    theirs = legs({i for i in partners if within or not query[i]}, p.donors, p.acceptors)
     drawn: set[tuple[int, int]] = set()
     for w, near in mine.items():
         for j, j_end in theirs.get(w, []):
             for i, i_end in near:
+                if within and s.residue_of[i] == s.residue_of[j]:
+                    continue
                 omega = _angle(i_end, xyz[w], j_end)
                 if not WATER_OMEGA_MIN < omega < WATER_OMEGA_MAX:
                     continue

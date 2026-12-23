@@ -64,7 +64,7 @@ from . import mesh as meshes
 from . import scene as scenes
 
 #: the parts a deferring display builds in the background
-DEFERRED = ("interactions", "cartoon")
+DEFERRED = ("interactions", "protein_interactions", "cartoon")
 #: a cartoon of more residues than this is built in the background
 LARGE_CARTOON = 2000
 #: the interaction kinds a new structure leaves out: hydrophobic and metal contacts are many
@@ -74,6 +74,7 @@ HIDDEN_KINDS = frozenset({contacts.SALT_BRIDGE, contacts.HYDROPHOBIC, contacts.M
 _EMPTY: dict[str, Callable[[], Any]] = {
     "cartoon": meshes.Mesh.empty,
     "interactions": contacts.Interactions.empty,
+    "protein_interactions": contacts.Interactions.empty,
 }
 
 
@@ -106,6 +107,8 @@ class Display:
     hidden_kinds: frozenset[int] = HIDDEN_KINDS
     #: whether each interaction line wears a collar as long as its strength
     show_strength: bool = True
+    #: whether the protein's own interactions include the hydrogen bonds between backbones
+    backbone_hbonds: bool = False
     #: a run's frames playing over the structure (float32 (k, n, 3), the structure's atom
     #: order), the one shown, the simulated time between two, and the run's key; None when no
     #: run plays
@@ -125,6 +128,8 @@ class Display:
     selected: np.ndarray = field(init=False)  # bool per atom
     ghost: np.ndarray = field(init=False)  # bool per atom
     query: np.ndarray = field(init=False)  # bool per atom: whose interactions are shown
+    #: bool per atom: whose interactions within the protein are shown
+    protein_query: np.ndarray = field(init=False)
     #: bool per atom: left out of calculations (the asset's meta, :mod:`..structure.parts`).
     #: It says nothing about the drawing: a part left out is still drawn and selectable
     excluded: np.ndarray = field(init=False)
@@ -150,12 +155,16 @@ class Display:
         self.selected = np.zeros(s.n_atoms, bool)
         self.ghost = np.zeros(s.n_atoms, bool)
         self.query = np.zeros(s.n_atoms, bool)
-        self._versions = {"geometry": 0, "cartoon": 0, "trace": 0, "interactions": 0}
+        self.protein_query = np.zeros(s.n_atoms, bool)
+        self._versions = dict.fromkeys(("geometry", "cartoon", "trace", *DEFERRED), 0)
 
     # what changed
     def touch(self, *parts: str) -> None:
+        """These parts are out of date; the protein's own interactions go with the others."""
         for part in parts:
             self._versions[part] += 1
+        if "interactions" in parts:
+            self._versions["protein_interactions"] += 1
 
     @property
     def located(self) -> np.ndarray:
@@ -378,7 +387,13 @@ class Display:
     def show_interactions(self, atoms: np.ndarray | None) -> None:
         """Show the interactions of these atoms with the rest (None: none)."""
         self.query = np.zeros(self.structure.n_atoms, bool) if atoms is None else atoms.copy()
-        self.touch("interactions")
+        self._versions["interactions"] += 1  # the protein's own are as they were
+
+    def show_protein_interactions(self, atoms: np.ndarray | None) -> None:
+        """Show the interactions of these atoms within the protein (None: none)."""
+        none = np.zeros(self.structure.n_atoms, bool)
+        self.protein_query = none if atoms is None else atoms.copy()
+        self.touch("protein_interactions")
 
     # built parts, cached by version
     def _work(self, part: str) -> tuple[Callable[..., Any], tuple]:
@@ -391,6 +406,8 @@ class Display:
             return cartoons.build, (s, np.flatnonzero(self.cartoon), model, self.active)
         if part == "trace":
             return cartoons.trace, (self.structure, self.active)
+        if part == "protein_interactions":
+            return contacts.find_in_protein, (s, self.protein_query.copy(), self.active, model)
         return contacts.find, (s, self.query.copy(), self.active, model)
 
     def _inline(self, part: str, args: tuple) -> bool:
@@ -425,6 +442,8 @@ class Display:
         for part in DEFERRED:
             if part == "interactions" and not self.query.any():
                 continue
+            if part == "protein_interactions" and not self.protein_query.any():
+                continue
             version = self._versions[part]
             if (part, version) in self._cache:
                 continue
@@ -454,13 +473,28 @@ class Display:
         return residues[shown], atoms[shown]
 
     def interactions(self) -> contacts.Interactions:
-        """The query's interactions, but for the kinds hidden."""
-        if not self.query.any():
-            return contacts.Interactions.empty()
-        found = self._part("interactions")
-        if not self.hidden_kinds or not len(found):
+        """The query's interactions, then the protein's own, but for the kinds hidden."""
+        found = contacts.Interactions.empty()
+        if self.query.any():
+            found = self._part("interactions")
+            if self.hidden_kinds and len(found):
+                found = found.subset(~np.isin(found.kind, list(self.hidden_kinds)))
+        if not self.protein_query.any():
             return found
-        return found.subset(~np.isin(found.kind, list(self.hidden_kinds)))
+        return found.joined(self._protein_interactions(found))
+
+    def _protein_interactions(self, drawn: contacts.Interactions) -> contacts.Interactions:
+        """The protein's own interactions, but for the kinds hidden, those *drawn* already,
+        those with a faded end (a focus shows its pocket's alone) and, unless they are asked
+        for, the hydrogen bonds between backbones."""
+        own = self._part("protein_interactions")
+        keep = ~np.isin(own.kind, list(self.hidden_kinds))
+        keep &= ~(self.ghost[own.a] | self.ghost[own.b])
+        n = self.structure.n_atoms
+        keep &= ~np.isin(own.keys(n), drawn.keys(n))
+        if not self.backbone_hbonds:
+            keep &= ~contacts.between_backbones(self.structure, own)
+        return own.subset(keep)
 
     def flags(self) -> np.ndarray:
         return scenes.flags(self.structure.n_atoms, selected=self.selected, ghost=self.ghost)
@@ -488,6 +522,7 @@ class Display:
         s, o = self.structure, old.structure
         self.visible, self.scheme, self.hydrogens = old.visible, old.scheme, old.hydrogens
         self.hidden_kinds, self.show_strength = old.hidden_kinds, old.show_strength
+        self.backbone_hbonds = old.backbone_hbonds
         self.model = old.model if old.model < self.n_models else 0
         source = o.indices(s.uid)  # each atom's index in the old structure, or -1
         kept = source >= 0
@@ -503,6 +538,7 @@ class Display:
         self.styles[kept] = old.styles[was]
         self.hidden[kept] = old.hidden[was]
         self.query[kept] = old.query[was]
+        self.protein_query[kept] = old.protein_query[was]
         self.selected[kept] = old.selected[was]
         self.colors = schemes.color(s, self.scheme)
         same = kept.copy()
@@ -525,6 +561,8 @@ class Display:
             "cartoon": runs(self.cartoon.astype(np.uint8)),
             "ribbon": runs(self.ribbon),
             "interactions": runs(self.query.astype(np.uint8)),
+            "protein_interactions": runs(self.protein_query.astype(np.uint8)),
+            "backbone_hbonds": self.backbone_hbonds,
             "hidden_interactions": sorted(self.hidden_kinds),
             "interaction_strength": self.show_strength,
             "custom_colours": runs(self._custom_colors()),
@@ -570,6 +608,9 @@ class Display:
             self.ribbon = np.where(ribbon >= 0, ribbon & 0xFFFFFF, -1)
         query = unruns(state.get("interactions"), n)
         self.query = np.zeros(n, bool) if query is None else query.astype(bool)
+        query = unruns(state.get("protein_interactions"), n)
+        self.protein_query = np.zeros(n, bool) if query is None else query.astype(bool)
+        self.backbone_hbonds = state.get("backbone_hbonds") is True
         hidden = state.get("hidden_interactions")
         self.hidden_kinds = frozenset(
             k for k in (hidden if isinstance(hidden, list) else []) if k in contacts.NAMES

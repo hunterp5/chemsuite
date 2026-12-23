@@ -77,6 +77,7 @@ from chemsuite.apps.viewer.structure.select import Mask, SelectionError, select
 from chemsuite.chem.molview.measure import describe
 from chemsuite.core.assets import Asset, AssetHost, PutAsset
 
+from . import drawn_interactions as interacting
 from . import focus as focusing
 from . import inspected, residue_groups, solvent, surfaces
 from .events import Event
@@ -207,7 +208,7 @@ class WorkbenchSession:
                 shown.carry(current)  # replaced (an edit, or its undo): atoms keep their look
                 replaced = True
             elif old:  # a new protein: the interaction types drawn are the menu's, for all
-                shown.hidden_kinds = next(iter(old.values())).hidden_kinds
+                interacting.follow(shown, next(iter(old.values())))
             shown.set_excluded(parts.excluded(asset.meta, structure))
             new.append(shown)
         self._swap_sources(old, new, assets)
@@ -622,57 +623,43 @@ class WorkbenchSession:
             self.touched()
             self._changed(rebuilt=True)
 
-    # interactions
+    # interactions (:mod:`.drawn_interactions`)
     @property
     def interactions_shown(self) -> bool:
         return any(d.query.any() for d in self.displays)
 
     def show_interactions(self, on: bool = True) -> None:
-        """Show the interactions of the selection, or of every ligand when nothing is
-        selected; ``on=False`` hides them."""
-        selected = self.selected_count() > 0
-        for shown in self.displays:
-            if not on or not shown.visible:
-                shown.show_interactions(None)
-            elif selected:
-                shown.show_interactions(shown.selected if shown.selected.any() else None)
-            else:
-                s = shown.structure
-                shown.show_interactions(s.res_kind[s.residue_of] == LIGAND)
-        self.touched()
-        self._changed(rebuilt=True)
+        interacting.show(self, on)
+
+    @property
+    def protein_interactions_shown(self) -> bool:
+        return any(d.protein_query.any() for d in self.displays)
+
+    def show_protein_interactions(self, on: bool = True) -> None:
+        interacting.show_in_protein(self, on)
+
+    @property
+    def backbone_hbonds_shown(self) -> bool:
+        return any(d.backbone_hbonds for d in self.displays)
+
+    def show_backbone_hbonds(self, on: bool) -> None:
+        interacting.show_backbone_hbonds(self, on)
 
     def interaction_kind_shown(self, kind: int) -> bool:
         return not any(kind in d.hidden_kinds for d in self.displays)
 
     def show_interaction_kind(self, kind: int, on: bool) -> None:
-        """Draw this kind of interaction (:mod:`..chem.interactions`), or leave it out."""
-        for shown in self.displays:
-            shown.hidden_kinds = shown.hidden_kinds - {kind} if on else shown.hidden_kinds | {kind}
-        self.touched()
-        self._changed(rebuilt=True)
+        interacting.show_kind(self, kind, on)
 
     @property
     def interaction_strength_shown(self) -> bool:
         return any(d.show_strength for d in self.displays)
 
     def show_interaction_strength(self, on: bool) -> None:
-        """Put a collar on each interaction line as long as its strength, or take them off."""
-        for shown in self.displays:
-            shown.show_strength = on
-        self.touched()
-        self._changed(rebuilt=True)
+        interacting.show_strength(self, on)
 
     def interactions_of(self, protein: str, atom: int) -> list[str]:
-        """The shown interactions this atom takes part in, in words."""
-        from chemsuite.apps.viewer.ligands.interactions import describe as say
-
-        shown = self.shown(protein)
-        if shown is None or shown not in self.scene.displays:
-            return []
-        found = self.scene.interactions[self.scene.displays.index(shown)]
-        rows = np.flatnonzero((found.a == atom) | (found.b == atom))
-        return [say(shown.structure, found, int(k)) for k in rows]
+        return interacting.of_atom(self, protein, atom)
 
     # focus
     def ligands(self) -> list[tuple[str, int]]:

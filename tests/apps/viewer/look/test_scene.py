@@ -331,3 +331,56 @@ def test_a_hydrogen_is_drawn_as_its_atom_is(nmr: Structure) -> None:
     shown = scene.shown_styles(nmr, styles, nmr.active(), "polar")
     assert (shown[select(nmr, "resi 5 and name H")] == scene.SPACEFILL).all()
     assert (shown[select(nmr, "resi 5 and name HA")] == scene.HIDDEN).all()
+
+
+def test_the_protein_s_own_interactions_are_a_part_of_their_own(kinase) -> None:
+    from chemsuite.apps.viewer.look.display import Display
+
+    shown = Display("1ATP", "1ATP", kinase, deferred=True)
+    shown.show_protein_interactions(np.ones(kinase.n_atoms, bool))
+    (first,) = shown.pending()
+    assert first.part == "protein_interactions"
+    assert shown.accept(first.part, first.version, first()) and shown.pending() == []
+    shown.show_interactions(kinase.atom_kind == LIGAND)  # the ligand's: the protein's still hold
+    assert [b.part for b in shown.pending()] == ["interactions"]
+    shown.touch("interactions")  # the structure moved: both are out of date
+    assert [b.part for b in shown.pending()] == ["interactions", "protein_interactions"]
+    assert not shown.accept(first.part, first.version, first())
+
+
+def test_what_is_drawn_of_the_protein_s_own_interactions(kinase) -> None:
+    from chemsuite.apps.viewer.ligands import interactions as it
+    from chemsuite.apps.viewer.look.display import Display
+
+    shown = Display("1ATP", "1ATP", kinase)
+    shown.show_protein_interactions(np.ones(kinase.n_atoms, bool))
+    found = shown.interactions()
+    assert len(found) and not np.isin(found.kind, list(shown.hidden_kinds)).any()
+    assert not it.between_backbones(kinase, found).any()
+    shown.backbone_hbonds = True
+    every = shown.interactions()
+    assert it.between_backbones(kinase, every).any() and len(every) > len(found)
+    # a residue's, shown both ways, are drawn once
+    shown.show_interactions(select(kinase, "chain E and resi 72"))
+    keys = shown.interactions().keys(kinase.n_atoms)
+    assert len(np.unique(keys)) == len(keys)
+    shown.show_interactions(None)
+    # a faded end leaves a contact out
+    shown.ghost = ~select(kinase, "chain E and resi 40-100")
+    near = shown.interactions()
+    assert 0 < len(near) < len(every)
+    assert not (shown.ghost[near.a] | shown.ghost[near.b]).any()
+
+
+def test_the_protein_s_own_interactions_are_saved_and_kept_through_an_edit(kinase) -> None:
+    from chemsuite.apps.viewer.look.display import Display
+
+    shown = Display("1ATP", "1ATP", kinase)
+    shown.show_protein_interactions(select(kinase, "chain E and resi 40-100"))
+    shown.backbone_hbonds = True
+    again, edited = (Display("1ATP", "1ATP", kinase) for _ in range(2))
+    again.set_state(shown.state())
+    edited.carry(shown)
+    for other in (again, edited):
+        assert other.backbone_hbonds and np.array_equal(other.protein_query, shown.protein_query)
+        assert len(other.interactions()) == len(shown.interactions())

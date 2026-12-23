@@ -127,3 +127,16 @@ def test_a_new_protein_draws_the_interaction_types_the_others_do(session, store)
     session.show_interaction_kind(contacts.HYDROPHOBIC, True)
     _add(store, "1CRN", "1crn.cif.gz")
     assert session.interaction_kind_shown(contacts.HYDROPHOBIC)
+
+
+def test_a_focus_draws_only_its_surroundings_of_the_protein_s_interactions(session) -> None:
+    session.show_protein_interactions()
+    shown = session.display("1ATP")
+    whole = len(session.scene.interactions[0])
+    assert focus.on_atoms(session, session.evaluate("protein and resi 72"))
+    assert session.protein_interactions_shown  # a switch of its own: a focus leaves it
+    found = session.scene.interactions[0]
+    assert 0 < len(found) < whole
+    assert not (shown.ghost[found.a] | shown.ghost[found.b]).any()
+    session.clear_focus()
+    assert len(session.scene.interactions[0]) > len(found)

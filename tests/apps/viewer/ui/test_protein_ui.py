@@ -857,6 +857,29 @@ def test_interactions_of_the_ligands_or_the_selection(panel) -> None:
     assert len(session.scene.lines) == 0
 
 
+def test_protein_interactions_have_a_switch_of_their_own(panel) -> None:
+    session = panel.session
+    shown = session.display("1ATP")
+    s = shown.structure
+    amino = s.res_kind[s.residue_of] == 0
+    assert not action_in(interactions_menu(panel), "Backbone Hydrogen Bonds").isChecked()
+    action_in(interactions_menu(panel), "Show Protein Interactions").trigger()
+    assert session.protein_interactions_shown and not session.interactions_shown
+    assert np.array_equal(shown.protein_query, amino)  # nothing selected: all of it
+    lines = len(session.scene.lines)
+    action_in(interactions_menu(panel), "Backbone Hydrogen Bonds").trigger()
+    assert session.backbone_hbonds_shown and len(session.scene.lines) > lines > 0
+    session.select_text("chain I")
+    session.show_protein_interactions()
+    assert np.array_equal(shown.protein_query, amino & (s.atom_chain == 1))
+    session.select_text("resn ATP")  # no amino acid selected: all of it
+    session.show_protein_interactions()
+    assert np.array_equal(shown.protein_query, amino)
+    session.show_interactions()
+    action_in(interactions_menu(panel), "Show Protein Interactions").trigger()
+    assert session.interactions_shown and not session.protein_interactions_shown
+
+
 def test_the_context_menu_toggles_the_interactions_and_their_types(panel) -> None:
     session = panel.session
     menu = _right_click(panel, _atp_atom("PG"))

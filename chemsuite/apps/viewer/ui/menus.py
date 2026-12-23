@@ -179,6 +179,26 @@ def fill_interactions(menu: ToggleMenu, session: WorkbenchSession) -> None:
     shown.setToolTip(
         "Show the interactions of the selection, or of every ligand when nothing is selected"
     )
+    own = menu.toggle(
+        "Show Protein Interactions",
+        lambda: session.show_protein_interactions(not session.protein_interactions_shown),
+        session.protein_interactions_shown,
+        lambda: session.protein_interactions_shown,
+    )
+    own.setToolTip(
+        "Show the interactions within the protein: those of the selected residues, or of every "
+        "residue when none is selected. While something is focused, only its surroundings'"
+    )
+    backbone = menu.toggle(
+        "Backbone Hydrogen Bonds",
+        lambda: session.show_backbone_hbonds(not session.backbone_hbonds_shown),
+        session.backbone_hbonds_shown,
+        lambda: session.backbone_hbonds_shown,
+    )
+    backbone.setToolTip(
+        "Include the hydrogen bonds between backbones, which hold helices and sheets, among "
+        "the protein interactions"
+    )
     strength = menu.toggle(
         "Show Strength",
         lambda: session.show_interaction_strength(not session.interaction_strength_shown),

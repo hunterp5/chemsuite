@@ -22,7 +22,8 @@ import pytest
 
 from chemsuite.apps.viewer.ligands import interactions as it
 from chemsuite.apps.viewer.structure import io
-from chemsuite.apps.viewer.structure.model import WATER, Structure
+from chemsuite.apps.viewer.structure.model import AMINO, WATER, Structure
+from chemsuite.apps.viewer.structure.select import select
 
 
 def _ligand(s: Structure, name: str) -> int:
@@ -380,3 +381,73 @@ def test_a_hydroxyl_whose_hydrogen_points_elsewhere_still_donates(nmr) -> None:
     n = next(i for i in range(nmr.n_atoms) if nmr.atom_label(i) == "A/LYS 11/N")
     assert not it._free_rotor(nmr, neighbors, hydrogens, n)
     assert it._free_rotor(nmr, neighbors, hydrogens, og1)
+
+
+# -- within the protein ---------------------------------------------------------------------------
+
+
+def _residue(s: Structure, chain: str, number: int) -> np.ndarray:
+    return select(s, f"chain {chain} and resi {number}")
+
+
+def _ends(s: Structure, found: it.Interactions) -> list[tuple[int, int]]:
+    return list(zip(s.residue_of[found.a].tolist(), s.residue_of[found.b].tolist(), strict=True))
+
+
+def test_a_protein_s_own_interactions_are_each_given_once(kinase) -> None:
+    found = it.find_in_protein(kinase, np.ones(kinase.n_atoms, bool))
+    assert {it.HBOND, it.HYDROPHOBIC, it.WATER_BRIDGE} <= set(found.kind.tolist())
+    assert not {it.METAL, it.HALOGEN} & set(found.kind.tolist())
+    keys = found.keys(kinase.n_atoms)
+    assert len(np.unique(keys)) == len(keys)
+    assert all(a != b for a, b in _ends(kinase, found))
+    kinds = kinase.res_kind[kinase.residue_of]
+    assert np.isin(kinds[found.a], (AMINO, WATER)).all()
+    assert np.isin(kinds[found.b], (AMINO, WATER)).all()
+    # one hydrophobic line for two residues, and none for two bonded to each other
+    pairs = [tuple(sorted(p)) for p in _ends(kinase, found.subset(found.kind == it.HYDROPHOBIC))]
+    assert len(set(pairs)) == len(pairs)
+    of = kinase.residue_of[kinase.bonds]
+    assert not {tuple(sorted(p)) for p in of.tolist()} & set(pairs)
+
+
+def test_the_lysine_and_glutamate_of_an_active_kinase(kinase) -> None:
+    """LYS72 holds GLU91 of the αC helix: found from either, and with both in the query, where
+    :func:`find` sees nothing between them."""
+    lysine, glutamate = _residue(kinase, "E", 72), _residue(kinase, "E", 91)
+
+    def between(found: it.Interactions) -> list[int]:
+        ends = {int(kinase.residue_of[m][0]) for m in (lysine, glutamate)}
+        return [k for k, pair in enumerate(_ends(kinase, found)) if set(pair) == ends]
+
+    counts = {len(between(it.find_in_protein(kinase, q)))
+              for q in (lysine, glutamate, lysine | glutamate)}  # fmt: skip
+    assert len(counts) == 1 and counts.pop() >= 1
+    assert not between(it.find(kinase, lysine | glutamate))
+
+
+def test_one_residue_has_the_protein_partners_that_find_gives_it(kinase) -> None:
+    query = _residue(kinase, "E", 72)
+    own, every = it.find_in_protein(kinase, query), it.find(kinase, query)
+    amino = kinase.res_kind[kinase.residue_of] == AMINO
+    linked = np.array([abs(a - b) == 1 for a, b in _ends(kinase, every)])
+    expected = every.subset(
+        amino[every.b] & np.isin(every.kind, (it.HBOND, it.SALT_BRIDGE, it.HYDROPHOBIC))
+        & ~(linked & (every.kind == it.HYDROPHOBIC))
+    )  # fmt: skip
+    own = own.subset(np.isin(own.kind, (it.HBOND, it.SALT_BRIDGE, it.HYDROPHOBIC)))
+    n = kinase.n_atoms
+    assert len(own) and set(own.keys(n).tolist()) == set(expected.keys(n).tolist())
+
+
+def test_only_backbone_to_backbone_hydrogen_bonds_count_as_the_backbone_s(kinase) -> None:
+    found = it.find_in_protein(kinase, np.ones(kinase.n_atoms, bool))
+    backbone = it.between_backbones(kinase, found)
+    assert 0 < backbone.sum() < (found.kind == it.HBOND).sum()
+    assert (found.kind[backbone] == it.HBOND).all()
+    names = set(kinase.name[found.a[backbone]]) | set(kinase.name[found.b[backbone]])
+    assert names <= {"N", "O", "OXT"}
+
+
+def test_nothing_but_protein_has_interactions_within_it(kinase) -> None:
+    assert not len(it.find_in_protein(kinase, it.ligand_query(kinase, _ligand(kinase, "ATP"))))
