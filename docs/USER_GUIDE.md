@@ -147,6 +147,44 @@ way, top to bottom:
   Rows**.
 - **Guide.** The button at the bottom left opens the tool's section of this guide.
 
+### Macros
+
+A macro repeats a series of tool runs, with their settings, on another table. It is in
+**Data ▸ Macros**.
+
+**Recording**
+
+1. Choose **Start Recording**. The status bar shows **Recording** with the number of steps; its
+   tooltip lists them.
+2. Work as usual. Each tool you run becomes a step.
+3. Choose **Stop Recording**, or click **Recording** in the status bar, and give the macro a name.
+   If a step is still running, the recording ends when it does. Canceling the name goes on
+   recording.
+
+- **What is recorded:** Descriptors, pKa, Calculator, Cluster and MPO Score.
+- **What is not:** everything else, such as other tools, typed cells, and changes to columns. The
+  tooltip and the message at the end name table changes and tool runs that were left out. Filters,
+  sorting and selections are not recorded, and are not named.
+- **Undo** takes a step out of the recording, and Redo puts it back.
+- **Discard Recording** ends it without saving. If the window closes first, the recording is saved
+  as "Unfinished Recording".
+
+**Running**
+
+Choose the macro in **Data ▸ Macros**.
+
+- **Columns.** A macro uses the columns it was recorded with. If the table lacks one, or has it as
+  another kind, a dialog asks which column to use before anything runs. A column made by an earlier
+  step is found by itself, even when its name was taken and it is written as "pKa (2)".
+- **Rows.** A step recorded on Shown or Selected rows runs on the rows shown or selected when it
+  starts.
+- **Progress.** The status bar shows the step, with **Cancel**. Each step is an undo step of its own.
+- **If it stops.** Finished steps are kept, and a message names the step that could not run and why.
+  **Continue** in the same menu goes on from that step.
+
+Macros are kept for your user and listed in every window. **Rename…** and **Delete…** are in the same
+menu, and a macro can be given a shortcut in Settings, like any command.
+
 ---
 
 ## 2. Files and documents

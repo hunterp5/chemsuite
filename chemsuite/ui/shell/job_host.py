@@ -77,6 +77,8 @@ class JobHost:
         self._waiting: tuple[str, object] | None = None
         #: the last failure's box (kept so it is not deleted while shown)
         self.failure_box: QWidget | None = None
+        #: the job whose result is being used just now, so an edit can be traced to it
+        self.applying: Job | None = None
         self._watchers: list[Callable[[Job], None]] = []
 
     # -- the window that reports ---------------------------------------------------------------
@@ -124,6 +126,13 @@ class JobHost:
         job = self.runner.submit(label, work, lane=lane, owner=self.window, document=self._name())
         job.counted = counted
 
+        def use(result: Any) -> None:
+            before, self.applying = self.applying, job
+            try:
+                on_done(result)
+            finally:
+                self.applying = before
+
         def finished(result: Any) -> None:
             if not self.alive():
                 log.info("dropping the result of %r: its window is closed", label)
@@ -133,7 +142,7 @@ class JobHost:
                 log.info("dropping the result of %r: its document is gone", label)
                 job.set_summary("Not applied: the document was closed")
                 return
-            on_done(result)
+            use(result)
             if job.lane in QUEUED_LANES and job.elapsed > NOTIFY_AFTER_S:
                 # the result itself where the job gave one: "done" would wipe it out
                 self.message(job.summary or f"{label.rstrip('…')}: done", 8000)
@@ -153,7 +162,7 @@ class JobHost:
                 if guard and self._current() is not current:
                     job.set_summary("Cancelled; partial results not applied: document closed")
                     return
-                on_done(job.partial_result)  # writes what was finished before the cancel
+                use(job.partial_result)  # writes what was finished before the cancel
                 kept = job.summary or "kept the finished rows"
                 job.set_summary(f"Cancelled, partial results kept: {kept}")
                 self.message(f"Cancelled: {name}; partial results kept", 6000)

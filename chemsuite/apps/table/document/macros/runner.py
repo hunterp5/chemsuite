@@ -22,7 +22,7 @@ a failed job, a step that does not fit) leaves the steps before it done, each it
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -44,11 +44,13 @@ DONE, STOPPED, ERROR = "done", "stopped", "error"
 
 @dataclass(frozen=True)
 class Outcome:
-    """How a run ended: ``step`` is the one it ended at and ``problem`` why ("" when done)."""
+    """How a run ended: ``step`` is the one it ended at and ``problem`` why ("" when done).
+    ``told`` is True when a failed job has already said so."""
 
     state: str
     step: int
     problem: str = ""
+    told: bool = False
 
 
 class MacroRunner(QObject):
@@ -69,6 +71,7 @@ class MacroRunner(QObject):
         *,
         names: Mapping[str, str] | None = None,
         first: int = 0,
+        lost: Iterable[str] = (),
     ) -> None:
         super().__init__(window)
         self.window = window
@@ -78,7 +81,7 @@ class MacroRunner(QObject):
         self._find_tool = find_tool
         self._workspace = window.workspace
         self._at = first
-        self._lost: set[str] = set()  # recorded columns that this run's steps did not write
+        self._lost = set(lost)  # recorded columns that this run's steps did not write
         self._before: set[str] = set()
         self._jobs: list[Job] = []
         self._dialog: ToolDialog | None = None
@@ -87,6 +90,17 @@ class MacroRunner(QObject):
     @property
     def running(self) -> bool:
         return self.outcome is None
+
+    def onward(self) -> MacroRunner:
+        """A new run from the step this one ended at, with the columns it has written."""
+        assert self.outcome is not None
+        first, lost = self.outcome.step, self._lost
+        return MacroRunner(self.window, self.macro, self._find_tool, names=self.names,
+                           first=first, lost=lost)  # fmt: skip
+
+    def here(self) -> bool:
+        """Whether the window still shows the document the run began on."""
+        return shiboken6.isValid(self.window) and self.window._workspace is self._workspace
 
     def start(self) -> None:
         self._later(self._next)
@@ -106,14 +120,10 @@ class MacroRunner(QObject):
         """*then* from the event loop, so that the window keeps up and steps never nest."""
         QTimer.singleShot(0, self, then)
 
-    def _here(self) -> bool:
-        """Whether the window still shows the document the run began on."""
-        return shiboken6.isValid(self.window) and self.window._workspace is self._workspace
-
     def _next(self) -> None:
         if not self.running:
             return
-        if not self._here():
+        if not self.here():
             self._end(STOPPED, "The document was closed.")
             return
         steps = self.macro.steps
@@ -166,12 +176,12 @@ class MacroRunner(QObject):
         jobs = [job for job in self._jobs if not job.background]
         if any(job.running for job in jobs):
             return
-        if not self._here():
+        if not self.here():
             self._end(STOPPED, "The document was closed.")
             return
         failed = next((job for job in jobs if job.state == FAILED), None)
         if failed is not None:
-            self._end(ERROR, f"{failed.name} failed.")
+            self._end(ERROR, f"{failed.name} failed.", told=True)
             return
         if any(job.state == CANCELLED for job in jobs):
             self._end(STOPPED)
@@ -194,11 +204,11 @@ class MacroRunner(QObject):
             dialog.done(0)  # lets go of the table and the selection
             dialog.deleteLater()
 
-    def _end(self, state: str, problem: str = "") -> None:
+    def _end(self, state: str, problem: str = "", *, told: bool = False) -> None:
         if not self.running:
             return
         self._finish_step()
-        self.outcome = Outcome(state, self._at, problem)
+        self.outcome = Outcome(state, self._at, problem, told)
         self.ended.emit(self.outcome)
 
 

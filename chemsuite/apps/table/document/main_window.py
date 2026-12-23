@@ -31,8 +31,8 @@ from typing import Any
 
 import numpy as np
 import shiboken6
-from PySide6.QtCore import QEvent, QModelIndex, QPoint, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QCloseEvent, QDesktopServices, QKeySequence
+from PySide6.QtCore import QEvent, QModelIndex, QPoint, Qt, QTimer
+from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
     QDockWidget,
@@ -89,6 +89,7 @@ from ..grid.table_view import TableView
 from ..widgets.structure_clipboard import copy_structure
 from . import dock_layout, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
+from .macros.menu import Macros
 from .panels import DocumentPanels
 from .status_bar import StatusBar
 from .structure_search_dialog import StructureSearchDialog, open_structure_search
@@ -268,6 +269,7 @@ class MainWindow(QMainWindow):
         self._view.deleteColumnsRequested.connect(lambda names: self.columns.delete(names))
         self._view.deleteRowsRequested.connect(self.delete_rows)
         self._unsubscribe = workspace.table.subscribe(self._on_table_event)
+        self.macros.attach(workspace.table)
         workspace.selection.subscribe(lambda *_: self._update_status())
         self._update_title()
         self._update_actions()
@@ -650,6 +652,8 @@ class MainWindow(QMainWindow):
         data.addMenu(search)
         filters = self.filter_dock.toggleViewAction()  # shows or hides the pane, unticked
         data.addAction(A("view.filters", "&Filters", filters.trigger, "Ctrl+Shift+F"))
+        self._building = "Data ▸ Macros"
+        self.macros = Macros(self, _menu(data, "&Macros"), A)
         analyze = _menu(bar, "&Analyze")  # Scoring ▸, Dose-Response ▸, Cluster | SAR ▸ | QSAR ▸
         scoring, dose = _menu(analyze, "S&coring"), _menu(analyze, "&Dose-Response")
         clusters_end, sar = analyze.addSeparator(), _menu(analyze, "S&AR")
@@ -708,7 +712,7 @@ class MainWindow(QMainWindow):
         self._commands["view.status_bar"] = self._status_bar_action = status
         settings.addAction(status)
         settings.addSeparator()
-        settings.addAction(A("help.guide", "&User Guide", self.open_user_guide))
+        settings.addAction(A("help.guide", "&User Guide", lambda: menu_corner.open_guide(self)))
         settings.addAction(A("help.log_folder", "&Log Folder", show_log_folder))
         about = A("help.about", "&About", self.show_about)
         about.setMenuRole(QAction.MenuRole.AboutRole)  # the app menu on macOS
@@ -717,14 +721,6 @@ class MainWindow(QMainWindow):
         self._building = "Window"
         log = A("view.log", "&Log", self.show_log)
         menu_corner.install(self, self._bar_buttons, log)
-
-    def open_user_guide(self) -> None:
-        from chemsuite.ui.widgets.dialogs.kit import GUIDE
-
-        if GUIDE.exists():
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(GUIDE)))
-        else:
-            self.show_message("The user guide is not installed with this copy of chemsuite")
 
     def show_about(self) -> None:
         ask.about(self)
@@ -820,7 +816,9 @@ class MainWindow(QMainWindow):
         """Open a tool (by declaration or id) on this window's document."""
         if isinstance(tool, str):
             tool = next(t for t in registered_tools() if t.id == tool)
-        return tool.open(ToolContext(self))
+        opened = tool.open(ToolContext(self))
+        self.macros.watch(tool, opened)
+        return opened
 
     def add_panel(self, widget: QWidget, title: str) -> PanelDock:
         """Beside the table, left of Filters; later panels join the last one as tabs."""
@@ -1436,6 +1434,7 @@ class MainWindow(QMainWindow):
         if not self._may_close(last=_windows == [self]):
             event.ignore()
             return
+        self.macros.window_closing()
         self._stop_work()
         self._teardown()
         if self in _windows:  # closing twice must not disconnect twice

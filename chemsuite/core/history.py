@@ -87,6 +87,17 @@ class History:
     def can_redo(self) -> bool:
         return bool(self._redo)
 
+    def commands(self) -> tuple[Command, ...]:
+        """What Undo would undo, oldest first."""
+        return tuple(self._undo)
+
+    def applied(self, command: Command) -> bool | None:
+        """Whether *command* is done, or undone and waiting for Redo; None once it is neither
+        (dropped, or replaced by a later edit)."""
+        if any(c is command for c in self._undo):
+            return True
+        return False if any(c is command for c in self._redo) else None
+
     @property
     def undo_label(self) -> str | None:
         return self._undo[-1].label if self._undo else None

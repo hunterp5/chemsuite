@@ -67,7 +67,9 @@ def test_tool_job_runs_in_background_and_records_its_result(window, qtbot) -> No
     status = window.statusBar()
     row = status.document.parentWidget().layout()
     order = [row.itemAt(i).widget() for i in range(row.count())]
-    assert order == [window.jobs_indicator, status.message, status.document]
+    strip = window.macros.strip  # hidden unless a macro is recorded or run
+    assert strip.isHidden()
+    assert order == [strip, window.jobs_indicator, status.message, status.document]
     window.show_message("Hello")
     assert status.currentMessage() == "Hello" and not window.jobs_indicator.isHidden()
     assert window.isEnabled()  # nothing modal: the window keeps working

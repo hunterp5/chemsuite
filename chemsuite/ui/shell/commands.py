@@ -73,6 +73,11 @@ def register(command_id: str, title: str, menu: str, defaults=(), scope: str = T
     return command
 
 
+def unregister(command_id: str) -> None:
+    """Forget a command that is gone (a deleted macro)."""
+    _commands.pop(command_id, None)
+
+
 def commands() -> list[Command]:
     return sorted(_commands.values(), key=lambda c: (c.menu, c.title))
 

@@ -541,6 +541,10 @@ class _FitScroll(QScrollArea):
 class ToolDialog(QDialog):
     """A tool's dialog: sections and footer (see the module notes)."""
 
+    #: around the run OK starts (never a macro's own), for the macro recorder
+    aboutToRun = Signal()
+    ran = Signal()
+
     def __init__(self, parent: QWidget | None, title: str, *, guide: str = "") -> None:
         super().__init__(parent)
         self._built = False
@@ -833,7 +837,11 @@ class ToolDialog(QDialog):
             self._save_step(self.capture())
             super().accept()
             return
-        self.job = self.run()
+        self.aboutToRun.emit()
+        try:
+            self.job = self.run()
+        finally:
+            self.ran.emit()
         self.keep_settings()
         if self.memory is not None:
             self.memory.save()

@@ -86,8 +86,9 @@ first half and explicitly decline the second.
 
 ### Macros
 
-On the roadmap (§6 Tier 1), **not started**: record and replay a sequence of commands with
-their settings. `ui/shell/commands.py` is the base; nothing records. Pipeline Pilot and KNIME
+**Started 2026-12-23** ([MACRO_PLAN.md](MACRO_PLAN.md)): five tools record and replay
+(Data ▸ Macros); the other dialogs, column edits, filters, files and sharing are to come.
+Pipeline Pilot and KNIME
 are built entirely around this, and it is what makes a tool usable by a team rather than by one
 person who remembers the clicks.
 
