@@ -212,3 +212,15 @@ def test_add_by_type_then_choose_the_column(panel) -> None:
     assert isinstance(other, TextCard) and not isinstance(panel.cards[0], RangeCard)
     panel.table.add_column("Notes", ["x"] * len(panel.table))
     assert "Notes" in [other.title.itemText(i) for i in range(other.title.count())]
+
+
+def test_every_card_fits_the_pane_beside_a_scroll_bar(panel) -> None:
+    from chemsuite.apps.table.document.dock_layout import FILTER_WIDTH
+    from chemsuite.apps.table.grid.filters.reaction_card import ReactionCard
+    from chemsuite.apps.table.grid.filters.structure_card import StructureCard
+    from chemsuite.ui.shell.look import SCROLL_BAR
+
+    cards = [panel.add_filter("pIC50"), panel.add_filter("Series"), panel.add_filter("ID", "text")]
+    cards += [kind(panel.table, "ID", None) for kind in (StructureCard, ReactionCard)]
+    widths = {card.kind: card.minimumSizeHint().width() for card in cards}
+    assert max(widths.values()) <= FILTER_WIDTH - SCROLL_BAR, widths

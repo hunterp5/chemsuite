@@ -1153,7 +1153,7 @@ a row is shown only if it passes every enabled card.
 |---|---|---|
 | Number Range | Number columns | A two-handle slider over a histogram of the values, plus min/max boxes. Choose whether blanks are kept. |
 | Category | Text or number columns (best with few distinct values) | Tick boxes, one per value, with counts. |
-| Text Match | Any column | Contains / equals / starts / ends / regular expression, with **Not**. |
+| Text Match | Any column | Contains / equals / starts / ends / regex (regular expression), with **Not**. |
 | Structure | Structure columns | Substructure, exact or similarity query; searches in the background after you stop typing. |
 | Reaction | Reaction columns | A reaction query (see [Filtering by reaction](#filtering-by-reaction)). |
 

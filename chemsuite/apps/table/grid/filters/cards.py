@@ -74,7 +74,7 @@ TEXT_MODES = {
     "equals": "Equals",
     "starts": "Starts with",
     "ends": "Ends with",
-    "regex": "Regular expression",
+    "regex": "Regex",  # short: the pane is narrow
 }
 
 

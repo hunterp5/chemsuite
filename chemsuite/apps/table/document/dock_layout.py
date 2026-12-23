@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from .main_window import MainWindow
 
 #: the pinned Filters pane's width
-FILTER_WIDTH = 320
+FILTER_WIDTH = 240
 #: the Advanced Search window's first size
 SEARCH_SIZE = (780, 560)
 FILTERS = PanePolicy(pinned=dock_host.RIGHT, width=FILTER_WIDTH)
