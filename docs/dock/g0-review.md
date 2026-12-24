@@ -127,6 +127,28 @@ gives −7.89898 / 0.8716166019 / 9.2194347382, and a dock gives nine poses in 6
 one 0.66 Å from the crystal. `tests/apps/viewer/dock/test_gnina.py` (17) never runs gnina:
 the program is a path and the command is caught instead.
 
+## G2, built 2026-12-23
+
+Gnina is configured in **Settings ▸ External**, two entries rather than one, as this document's
+first section demands: `gnina` (the binary) and `gnina_libraries` (the folder prepended to
+`LD_LIBRARY_PATH`). `ExternalTool.windows_only` became `platforms`, the `sys.platform` values an
+entry is offered on, so the WSL entries stay Windows-only and gnina is offered on Windows and
+Linux and **not on macOS**, where it has no row at all.
+
+`chemsuite/apps/viewer/dock/gnina_config.py` reads the two paths into a `Program`, as
+`simulate/config.py` reads OpenMM's interpreter: Browse…'s `\\wsl.localhost\…` becomes the Linux
+path, nothing is looked up on the Windows `PATH` (a `gnina.exe` there would not be gnina), and
+the wsl.exe set in Settings runs it (`Program.launcher`; `Program.found`, which hard-coded the
+platform and nothing used, is gone).
+
+**Test** starts the real binary and reports what it says it is. `version()` now raises rather
+than returning `""` when gnina exits non-zero, so the `libcudnn.so.9` failure this document
+found is what the page shows — the only way to tell whether the libraries folder is right.
+
+Measured only on macOS, where gnina is not offered: **the Test button has not been pressed
+against the real 1.3.3 install**, which is owed on the PC (`HANDOFF.md`). The Dock dialog still
+has no Engine row; that is G4.
+
 ## Notes for G1
 
 - **The ligand goes in as SDF and comes back as SDF.** Gnina writes the scores as the SD tags

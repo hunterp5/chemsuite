@@ -18,8 +18,12 @@
 
 A path set in Settings (or forced by the IT policy) wins; otherwise the program is looked up on
 ``PATH`` under its usual name. Only programs a feature runs are listed: AiZynthFinder
-(retrosynthesis), OpenMM (minimization and simulation), REINVENT (generative design) and, on
-Windows, WSL for an OpenMM or a REINVENT inside it.
+(retrosynthesis), OpenMM (minimization and simulation), REINVENT (generative design), gnina
+(docking with a network scoring the poses) and, on Windows, WSL for any of them running inside it.
+
+A program is not offered where it cannot run: :attr:`ExternalTool.platforms` names the
+``sys.platform`` values it is shown on, and :func:`visible_tools` hides the rest. The WSL entries
+are Windows-only; gnina has no macOS build at all (``docs/dock/g0-review.md``).
 """
 
 from __future__ import annotations
@@ -32,6 +36,9 @@ from dataclasses import dataclass
 from .settings import Settings
 
 TEST_TIMEOUT_S = 15
+#: the ``sys.platform`` values a Windows-only program is offered on, and the ones gnina is
+WINDOWS = ("win32",)
+NOT_MACOS = ("win32", "linux")
 
 
 @dataclass(frozen=True)
@@ -42,7 +49,12 @@ class ExternalTool:
     names: tuple[str, ...] = ()  # executable names looked up on PATH
     kind: str = "executable"  # "executable", "file" (e.g. a .jar or config) or "folder"
     version_args: tuple[str, ...] = ("--version",)
-    windows_only: bool = False
+    #: where it is offered, as ``sys.platform`` spells it; empty means everywhere
+    platforms: tuple[str, ...] = ()
+
+    def offered(self, platform: str = "") -> bool:
+        """Whether this program is shown on *platform* (this machine's by default)."""
+        return not self.platforms or (platform or sys.platform) in self.platforms
 
 
 TOOLS: tuple[ExternalTool, ...] = (
@@ -71,7 +83,7 @@ TOOLS: tuple[ExternalTool, ...] = (
         "OpenMM Python is set.",
         kind="file",
         version_args=(),
-        windows_only=True,
+        platforms=WINDOWS,
     ),
     ExternalTool(
         "generate_python",
@@ -87,7 +99,7 @@ TOOLS: tuple[ExternalTool, ...] = (
         "REINVENT Python is set.",
         kind="file",
         version_args=(),
-        windows_only=True,
+        platforms=WINDOWS,
     ),
     ExternalTool(
         "generate_priors",
@@ -97,19 +109,38 @@ TOOLS: tuple[ExternalTool, ...] = (
         version_args=(),
     ),
     ExternalTool(
+        "gnina",
+        "Gnina",
+        "The gnina binary, for docking with a network scoring the poses. Never bundled: on "
+        "Windows it is a Linux path inside WSL, such as /usr/local/bin/gnina.",
+        ("gnina",),
+        kind="file",
+        version_args=(),
+        platforms=NOT_MACOS,
+    ),
+    ExternalTool(
+        "gnina_libraries",
+        "Gnina libraries",
+        "Folder put on LD_LIBRARY_PATH before gnina starts, for a build linked against a conda "
+        "environment's CUDA; leave it empty when gnina starts without one.",
+        kind="folder",
+        version_args=(),
+        platforms=NOT_MACOS,
+    ),
+    ExternalTool(
         "wsl",
         "WSL",
         "wsl.exe, so Windows can run Linux-only tools.",
         ("wsl",),
         version_args=("--status",),
-        windows_only=True,
+        platforms=WINDOWS,
     ),
 )
 BY_ID = {tool.id: tool for tool in TOOLS}
 
 
 def visible_tools() -> list[ExternalTool]:
-    return [t for t in TOOLS if not t.windows_only or sys.platform == "win32"]
+    return [t for t in TOOLS if t.offered()]
 
 
 def resolve(tool_id: str, settings: Settings) -> str | None:

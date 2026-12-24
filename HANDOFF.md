@@ -48,6 +48,10 @@ Items older than December were carried over and not all rechecked.
   Metal; save and reopen of a window layout; gate 1 of the simulation plan (the osx-arm64 env).
 - **On the Mac:** `pharm_bench.py fetch` fails with `CERTIFICATE_VERIFY_FAILED`; `curl` the file into
   `samples/pharmacophore/download/` first.
+- **Owed on the PC:** gnina's **Test** button (Settings ▸ External, G2) has never been pressed
+  against the real 1.3.3 install — it was written on the Mac, where gnina is not offered. Set the
+  two paths below and check that Test reports the version, and that clearing the libraries folder
+  makes it report the `libcudnn.so.9` failure instead.
 - **On the PC:** gnina is in WSL at `/usr/local/bin/gnina` and needs
   `/home/hp/miniconda3/envs/gnina-cuda/lib` on `LD_LIBRARY_PATH`. OpenMM is
   `C:/Users/hunte/miniforge3/envs/cs-sim-m0/python.exe` (`CHEMSUITE_OPENMM_PYTHON`). REINVENT is the WSL

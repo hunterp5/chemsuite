@@ -231,6 +231,42 @@ def test_the_openmm_test_button_asks_the_worker(qtbot, monkeypatch) -> None:
     assert tools.results["openmm_python"].text() == "✓ OpenMM 8.4"
 
 
+def test_the_gnina_test_button_starts_the_real_binary(qtbot, monkeypatch, tmp_path) -> None:
+    """A path alone does not say whether gnina starts, so Test runs it and reports what it
+    says it is — or why it would not start (``docs/dock/g0-review.md``)."""
+    from chemsuite.apps.viewer.dock import gnina, gnina_config
+    from chemsuite.apps.viewer.ui.external import ViewerTools
+    from chemsuite.core import suite
+    from chemsuite.ui.shell.settings_dialog import SettingsDialog
+
+    monkeypatch.setattr(sys, "platform", "linux")  # the page and the paths both read it
+    dialog = SettingsDialog(app=suite.VIEWER, tools=ViewerTools)
+    qtbot.addWidget(dialog)
+    tools = dialog.tools
+    monkeypatch.setattr(gnina_config.shutil, "which", lambda name: None)
+    assert tools.test("gnina") == (False, "Not set.")
+
+    asked: list[gnina.Program] = []
+
+    def started(program, cancel=None):
+        asked.append(program)
+        if not program.libraries:
+            raise gnina.GninaError("libcudnn.so.9: cannot open shared object file")
+        return "1.3.3 master:6fe1ce2"
+
+    monkeypatch.setattr(gnina, "version", started)
+    binary = tmp_path / "gnina"
+    binary.write_text("")
+    tools.edits["gnina"].setText(str(binary))
+    ok, message = tools.test("gnina")
+    assert not ok and "libcudnn" in message
+    tools.edits["gnina_libraries"].setText("/opt/cuda/lib")
+    assert tools.test("gnina_libraries") == (True, "gnina 1.3.3 master:6fe1ce2")
+    assert tools.results["gnina_libraries"].text() == "✓ gnina 1.3.3 master:6fe1ce2"
+    assert [p.path for p in asked] == [str(binary)] * 2
+    assert asked[-1].libraries == "/opt/cuda/lib"
+
+
 def test_external_tools_are_only_the_ones_the_table_runs(window) -> None:
     wanted = {
         "aizynthfinder_python",

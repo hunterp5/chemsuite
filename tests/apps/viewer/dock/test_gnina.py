@@ -81,6 +81,13 @@ def test_a_wsl_program_without_libraries_exports_nothing() -> None:
     assert "LD_LIBRARY_PATH" not in program.command(["--version"], Path("C:/work"))[4]
 
 
+def test_the_wsl_that_runs_it_can_be_the_configured_one() -> None:
+    """Settings ▸ External ▸ WSL, as the OpenMM side honors it too."""
+    program = gnina.Program("/usr/local/bin/gnina", through_wsl=True, launcher="D:/wsl.exe")
+    assert program.command(["--version"], Path("C:/work"))[0] == "D:/wsl.exe"
+    assert gnina.Program("/x", through_wsl=True).command([], Path("C:/w"))[0] == "wsl.exe"
+
+
 def test_a_native_program_puts_its_libraries_in_the_environment() -> None:
     program = gnina.Program("/usr/local/bin/gnina", "/opt/cuda/lib")
     environment = program.environment()
@@ -116,6 +123,41 @@ def test_an_unmeasured_cnn_mode_is_refused() -> None:
 def test_docking_without_a_configured_program_says_so() -> None:
     with pytest.raises(gnina.GninaError, match="No gnina program is configured"):
         gnina.dock_one(None, _mol(), None)
+
+
+# -- what it says it is -------------------------------------------------------------------------
+def _says(monkeypatch, stdout: str, stderr: str = "", code: int = 0) -> None:
+    monkeypatch.setattr(
+        gnina,
+        "_run",
+        lambda program, arguments, cancel, cwd: subprocess.CompletedProcess(
+            arguments, code, stdout, stderr
+        ),
+    )
+
+
+def test_the_version_is_read_from_what_it_prints(monkeypatch) -> None:
+    _says(monkeypatch, "gnina v1.3.3 master:6fe1ce2   Built Jun 30 2026.\n")
+    assert gnina.version(gnina.Program("/usr/local/bin/gnina")) == "1.3.3"
+
+
+def test_a_build_that_cannot_start_says_why_rather_than_nothing(monkeypatch) -> None:
+    """The conda-linked build dies here until its libraries folder is set, and Settings ▸
+    External has to show that, not an empty version (``docs/dock/g0-review.md``)."""
+    _says(
+        monkeypatch,
+        "",
+        "gnina: error while loading shared libraries: libcudnn.so.9: cannot open shared "
+        "object file\n",
+        code=127,
+    )
+    with pytest.raises(gnina.GninaError, match="libcudnn"):
+        gnina.version(gnina.Program("/usr/local/bin/gnina"))
+
+
+def test_a_program_that_starts_but_says_nothing_known_gives_no_version(monkeypatch) -> None:
+    _says(monkeypatch, "something else entirely\n")
+    assert gnina.version(gnina.Program("/usr/local/bin/gnina")) == ""
 
 
 # -- what it is asked, and what comes back --------------------------------------------------------

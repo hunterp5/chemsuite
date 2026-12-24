@@ -65,7 +65,7 @@ VIEWER = App(
     module="chemsuite.apps.viewer.main",
     files=(".cspx",),
     settings=("general", "appearance", "tools"),
-    external=("openmm_python", "openmm_wsl_python", "wsl"),
+    external=("openmm_python", "openmm_wsl_python", "gnina", "gnina_libraries", "wsl"),
     offers="ViewerBridge",
     asks="Bridge",
 )

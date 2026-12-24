@@ -4011,6 +4011,32 @@ Docking is not yet covalent and docks one receptor at a time. Covalent docking i
 available: AutoDock Vina 1.2.7 has no covalent mode, and its own documentation lists it as
 planned rather than present, so chemsuite does not pretend to offer one.
 
+#### Setting up gnina
+
+[gnina](https://github.com/gnina/gnina) runs the same search Vina does with a convolutional
+network scoring and reordering the poses. **Nothing of it ships**: its releases are one
+Linux-only CUDA file of about 2 GB, so it is an optional program you install yourself, as
+OpenMM is. There is **no macOS build and no Windows one** — on Windows it runs inside WSL, and
+on macOS it is not offered at all and its settings do not appear.
+
+Two paths are set in the Protein Viewer's **Settings ▸ External**, because a path to the binary
+is often not enough to start it:
+
+- **Gnina** — the binary. On Linux, its path or just `gnina` if it is on your `PATH`; on
+  Windows, its path *inside* WSL, such as `/usr/local/bin/gnina`.
+- **Gnina libraries** — a folder put on `LD_LIBRARY_PATH` before it starts. A build linked
+  against a conda environment's CUDA stops with `libcudnn.so.9: cannot open shared object
+  file` until that environment's `lib` folder is named here. Leave it empty if gnina starts
+  without one.
+
+**Test** on either row starts the configured gnina and reports the version it prints
+(`gnina 1.3.3 master:6fe1ce2`), or the reason it would not start — which is the only way to
+tell whether the libraries folder is right.
+
+A GPU is worth having but is not required: on one measured ligand gnina took 70 s on an NVIDIA
+card against Vina's 69 s, and 92 s with no GPU at all. **The Dock dialog does not offer gnina
+yet**; setting it up here is the first half of that work.
+
 ### Align Sequences
 
 **Sequence ▸ Align Sequences…** aligns chains of the session's proteins, from any of them, and
@@ -5854,7 +5880,7 @@ to be the Help menu: **User Guide**, **Log Folder** and **About**.
 |---|---|
 | Theme | Theme: Automatic (chemsuite's own look, light or dark as your computer is set, following it when it changes), Light and Dark (the same look, fixed), System (your computer's own buttons and fields, in its light or dark mode), Groovy (a random colorful palette) or a custom theme. Switching repaints every open window and panel in the new colors. Also the application and table fonts, text alignment and structure row height. |
 | Hotkeys | Change any command's shortcut. |
-| External | Paths to the optional programs this window runs, each with a **Test** button. In the table: AiZynthFinder (its Python and config), [REINVENT](#generate-molecules) (its Python, or one inside WSL, and its priors folder) and, on Windows, the WSL that runs it. In the Protein Viewer (its own **Settings** menu): [OpenMM](#setting-up-openmm) (its Python, or on Windows a Python inside WSL) and, on Windows, WSL. Tools that need a missing program are grayed out, and their tooltip says why. |
+| External | Paths to the optional programs this window runs, each with a **Test** button. In the table: AiZynthFinder (its Python and config), [REINVENT](#generate-molecules) (its Python, or one inside WSL, and its priors folder) and, on Windows, the WSL that runs it. In the Protein Viewer (its own **Settings** menu): [OpenMM](#setting-up-openmm) (its Python, or on Windows a Python inside WSL), [gnina](#setting-up-gnina) (its binary and its libraries folder, except on macOS, where it has no build) and, on Windows, WSL. Tools that need a missing program are grayed out, and their tooltip says why. |
 | General | Whether to show the status bar, processor cores to use (0 = automatic: one per physical core but one, and fewer when the computer is short of memory, so the window and other programs stay responsive; a change applies the next time the workers start), 3D graphics (Automatic, Software on Windows and Linux, or Off; takes effect after a restart), recent files to keep, and whether a long job that finishes in the background posts a desktop notification. Background workers run at below-normal priority with one thread each. They close a minute after the last job ends, giving their memory back (the next job starts them again), and when chemsuite closes, even after a crash. |
 
 Your IT department can fix some settings for everyone. Those are shown grayed out with a

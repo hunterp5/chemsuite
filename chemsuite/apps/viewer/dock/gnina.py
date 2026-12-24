@@ -38,7 +38,6 @@ from __future__ import annotations
 import logging
 import re
 import subprocess
-import sys
 import tempfile
 import time
 from dataclasses import dataclass
@@ -79,19 +78,16 @@ class Program:
     """Where gnina is, and how this machine has to launch it.
 
     *path* is the binary; on Windows it is a path inside WSL (``/usr/local/bin/gnina``) and
-    *through_wsl* is set, so the command goes through ``wsl.exe`` and chemsuite's own files
-    cross the boundary as ``/mnt/c/…``. *libraries* is a folder prepended to
-    ``LD_LIBRARY_PATH``, without which a conda-linked build does not start.
+    *through_wsl* is set, so the command goes through *launcher* (the wsl.exe set in
+    Settings ▸ External) and chemsuite's own files cross the boundary as ``/mnt/c/…``.
+    *libraries* is a folder prepended to ``LD_LIBRARY_PATH``, without which a conda-linked
+    build does not start.
     """
 
     path: str
     libraries: str = ""
     through_wsl: bool = False
-
-    @classmethod
-    def found(cls, path: str, libraries: str = "") -> Program:
-        """The program as this platform must run it: through WSL on Windows, directly else."""
-        return cls(path, libraries, through_wsl=sys.platform == "win32")
+    launcher: str = "wsl.exe"
 
     def command(self, arguments: list[str], cwd: Path) -> list[str]:
         """The argument list to start, running in *cwd*."""
@@ -102,7 +98,7 @@ class Program:
             exported = f"export LD_LIBRARY_PATH={self.libraries}:$LD_LIBRARY_PATH; "
         quoted = " ".join(_quote(argument) for argument in arguments)
         shell = f"{exported}cd {_quote(windows_to_wsl(cwd))} && {_quote(self.path)} {quoted}"
-        return ["wsl.exe", "-e", "bash", "-lc", shell]
+        return [self.launcher or "wsl.exe", "-e", "bash", "-lc", shell]
 
     def environment(self) -> dict[str, str] | None:
         """``LD_LIBRARY_PATH`` for a native run; None when there is nothing to add."""
@@ -143,12 +139,21 @@ class Options:
 
 
 def version(program: Program, cancel: CancelToken | None = None) -> str:
-    """What the configured gnina says it is (``1.3.3 master:6fe1ce2``), or "" if it says
-    nothing recognizable."""
+    """What the configured gnina says it is (``1.3.3 master:6fe1ce2``), or "" if it started and
+    said nothing recognizable.
+
+    Raises :class:`GninaError` when it would not start at all, so that Settings ▸ External can
+    show why: a build linked against a conda environment's CUDA dies here on a missing
+    ``libcudnn.so.9`` until its libraries folder is set (``docs/dock/g0-review.md``).
+    """
     with tempfile.TemporaryDirectory(prefix="chemsuite-gnina-") as folder:
-        printed = _run(program, ["--version"], cancel, Path(folder)).stdout
-    found = _VERSION.search(printed or "")
-    return found.group(1) if found else ""
+        done = _run(program, ["--version"], cancel, Path(folder))
+    found = _VERSION.search(done.stdout or "")
+    if found:
+        return found.group(1)
+    if done.returncode != 0:
+        raise GninaError(_message(done))
+    return ""
 
 
 def dock_one(

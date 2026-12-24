@@ -151,6 +151,19 @@ def test_external_tools(tmp_path) -> None:
     ok, message = et.test_tool("aizynthfinder_python", sys.executable)
     assert ok and "Python" in message
     assert all(t.id in et.BY_ID for t in et.visible_tools())
+    assert all(t.offered() for t in et.visible_tools())
+
+
+def test_a_program_is_only_offered_where_it_runs() -> None:
+    """WSL is Windows-only; gnina has no macOS build at all."""
+    assert et.BY_ID["aizynthfinder_python"].offered("darwin")  # no platforms: everywhere
+    assert et.BY_ID["wsl"].offered("win32") and not et.BY_ID["wsl"].offered("linux")
+    for tool_id in ("gnina", "gnina_libraries"):
+        tool = et.BY_ID[tool_id]
+        assert tool.offered("win32") and tool.offered("linux")
+        assert not tool.offered("darwin")
+    shown = {t.id for t in et.visible_tools()}
+    assert ("gnina" in shown) == (sys.platform != "darwin")
 
 
 @pytest.mark.parametrize("theme", ["auto", "system", "light", "dark", "groovy", "custom:Mine"])
