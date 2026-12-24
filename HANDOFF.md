@@ -11,6 +11,52 @@ all, in [docs/ROADMAP.md](docs/ROADMAP.md); each carries its own questions waiti
 What was built, measured and found is in [docs/HISTORY.md](docs/HISTORY.md) and in each plan.
 Items older than December were carried over and not all rechecked.
 
+## In flight: the semi-empirical QM layer (X0 and X1), measured on the Mac 2026-12-23 and 24
+
+X0's six gates are **measured and frozen** (2026-12-24,
+[docs/qm/x0-review.md](docs/qm/x0-review.md)), and **X1 is built and measured**
+([docs/qm/x1-review.md](docs/qm/x1-review.md)): **Simulation ▸ Ligand Strain…**, a Strain column
+per pose in the Poses pane, and xtb's row in Settings ▸ External with Download…. **X2 — the
+table's column, and the move to `chem/qm/` — is next.** **Uncommitted on the Mac.**
+
+- **Built and green:** `chemsuite/apps/viewer/qm/` (the Qt-free driver and `config.py`),
+  `chemsuite/apps/viewer/commands/qm/` (the dialog and the job), the Strain column in
+  `ui/poses.py`, `PoseStrain` and `replace_docked` in `workspace/`, xtb in `core/external_tools.py`
+  and `core/suite.py`, `scripts/review/qm_bench.py` (with its `poses` mode), `docs/QM_PLAN.md`,
+  `docs/qm/x0-review.md`, `docs/qm/x1-review.md`, the `USER_GUIDE.md` sections, the
+  `DECISIONS.md` section and the `CLAUDE.md` lines.
+- **Use xtb 6.7.1, not the current release.** xtb **6.8.0**'s conda-forge macOS build fails every
+  drug-sized optimization inside a second (cause not found; Windows and Linux not tried); 6.7.1 does
+  all of them. Single points are fine on both, so the failure only shows on the thing the layer is
+  for. `install.VERSION` already reads `6.7.1`; **the pin is not to be moved without running
+  `scripts/review/qm_bench.py` again.**
+- **The xtb to measure with, on this Mac:** `samples/qm/xtb-671/bin/xtb`, a conda env made with
+  `conda create -p samples/qm/xtb-671 -c conda-forge xtb=6.7.1`. `samples/` is git-ignored, so the
+  PC needs its own. Put it on `PATH` and `program.configured()` finds it.
+- **The benchmark set** is LigBoundConf 2.0 (`erwallace/LigBoundConf2.0` on Hugging Face,
+  **Apache-2.0**) in git-ignored `samples/qm/ligboundconf/`. **Its two reference files are swapped
+  against their names** — the one called `crest_global_min` holds the GFN2 local minima (0.10 Å from
+  the raw pose) and the one called `xtb_local_min` holds the CREST global minima (1.44 Å). The
+  review and the script both say so; the names are not to be trusted.
+- **It lives in the viewer, not in `chem`** (the user's call, 2026-12-23):
+  `test_code_is_shared_only_when_two_applications_use_it` holds that shared code has two
+  applications using it, and X0 ships no application surface. `qm` is the lowest entry of
+  `VIEWER_LAYERS`. **X2 moves it to `chemsuite/chem/qm/` with `scripts/move_modules.py`** when the
+  table's column gives it a second user; `docs/QM_PLAN.md` and the viewer's `CLAUDE.md` both say so.
+- **xtb's row is in Settings ▸ External** (X1), with Download…, and **Test names the build and
+  warns on 6.8.0 on macOS** without refusing it. The registry entry and `core/suite.py` arrived
+  together, as `tests/core/test_suite.py` requires. `config.program` looks in Settings, then
+  chemsuite's downloaded copy, then `PATH` — the last is how `scripts/review/qm_bench.py` finds the
+  xtb it measures.
+- **`install.ARCHIVES` is deliberately unpinned:** every platform's `sha256` is `""` and
+  `archive()` refuses, so no unpinned download can happen. The digests are filled when the
+  `qm-xtb-1` release is cut from **6.7.1**. The release does not exist yet.
+- **Owed on the PC — the only measurement X0 is still missing:** gate 4's other half. With xtb 6.7.1
+  on `PATH` and the set fetched there, run
+  `python scripts/review/qm_bench.py repeat samples/qm/ligboundconf/ligboundconf_2_raw.sdf samples/qm --limit 50`
+  and compare against the Mac's `repeat-1.csv` (the Mac's own two runs were bit-identical). Write
+  the largest difference into gate 4 in the review.
+
 ## Owed by hand, in the app
 
 - **The two programs:** press Protein, close the table, open it again and press Protein (it comes back
@@ -19,6 +65,10 @@ Items older than December were carried over and not all rechecked.
   Browser; export both formats and read them back.
 - **Docking:** a run on an ensemble column (one conformer each by default), flexible side chains, and
   Rescore with MM/GBSA on a prepared protein: panel, tooltip, clipboard and Copy to Table.
+- **Ligand Strain (X1):** measure a run's poses with xtb 6.7.1 on `PATH` — the column, the tooltip,
+  the clipboard, a cancel partway (the finished poses stay), and save/reopen. Then Settings ▸
+  External: Test with no path, with one, and Download… while nothing is pinned (it must report
+  "not published yet" and fetch nothing). Only the tests have seen these so far.
 - **Trajectory Analysis on 4UJ1:** Ligand Interactions, the Stability preset, PCA and DCCM, play PC1,
   two runs ticked, a count of waters near the ligand.
 - **System Builder:** each new box shape built, drawn and simulated for a few ps.

@@ -99,6 +99,7 @@ BUILD_SYSTEM = "build-system"  # a prepared protein solvated for MD (Simulation 
 RESTRAINTS = "restraints"  # what holds atoms in MD runs, listed (Simulation ▸ Restraints)
 DOCK = "dock"  # dock the table's ligands into a pocket (Simulation ▸ Dock…)
 RESCORE = "rescore"  # score poses that already exist (Simulation ▸ Rescore Poses…)
+STRAIN = "strain"  # what a pose's geometry costs the ligand (Simulation ▸ Ligand Strain…)
 PHARMACOPHORE = "pharmacophore"  # build one from the pocket (the Pharmacophores panel's Build…)
 PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Ligand ▸ Pharmacophores)
 ALIGN = "align"  # chains aligned and kept with the document (Sequence ▸ Align Sequences…)
@@ -434,6 +435,10 @@ def _simulation(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> N
     rescore = _command(menu, "Rescore Poses…", commands, RESCORE)
     rescore.setEnabled(RESCORE in commands and bool(panel.session.displays))
     rescore.setToolTip("Score poses that already exist where they stand")
+    strained = _command(menu, "Ligand Strain…", commands, STRAIN)
+    strained.setEnabled(STRAIN in commands and bool(panel.session.displays))
+    strained.setToolTip("What a pose's geometry costs the ligand, with GFN2-xTB; the number is "
+                    "shown beside the pose in the Poses pane")  # fmt: skip
     menu.addSeparator()
     build = _command(menu, "Build System…", commands, BUILD_SYSTEM)
     build.setEnabled(BUILD_SYSTEM in commands and bool(panel.session.displays))

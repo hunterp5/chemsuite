@@ -2692,7 +2692,8 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
   **Interactions ▸** (**Show Interactions**, and which types are drawn), **Torsions** (below),
   **Pharmacophores** (below), **Ligands to Table** and
   **Interactions to Table** (below).
-- **Simulation:** **Dock…** and **Rescore Poses…** (below), **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
+- **Simulation:** **Dock…**, **Rescore Poses…** and **Ligand Strain…** (below),
+  **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
   **Simulations** made (below).
 - **View:** **Frame Selection** (F), **Center Selection** (no zoom), **Reset View**, **Background ▸** (black at first, or the
   theme's, white or gray; labels turn light on a dark background), **Orthographic** (parallel
@@ -4010,7 +4011,7 @@ panel shows one protein's runs, one at a time: the list at its top chooses which
 first, and **Remove Run** forgets the one shown (rows already copied to the table stay). It
 groups that run's poses by ligand, each ligand showing its best affinity and its poses under
 it: **Pose** (1 is Vina's best), **Affinity (kcal/mol)** — **MM/GBSA ΔE** for a run scored
-that way — **RMSD l.b.** and
+that way — **Strain** (only once it has been measured, below), **RMSD l.b.** and
 **RMSD u.b.** (Vina's own spread of that pose against the best one). Click a pose to see it in
 the pocket. Ctrl+C copies the scores as text, and **Copy to Table** writes the chosen poses as
 rows holding **Protein**, **Ligand** (the pose), **Pose**, **Affinity (kcal/mol)**,
@@ -4043,6 +4044,49 @@ element GBn2 has no parameters for — chlorine, bromine, iodine above all — t
 its solvation is approximated, as it is in Amber. A pose the force field cannot cover is
 counted as failed and the rest are still scored.
 
+#### Ligand Strain
+
+**Simulation ▸ Ligand Strain…** answers the question nothing else in chemsuite answers of a
+docked pose: **is this geometry physically reasonable, or has the ligand been bent into the
+site?** It measures each pose with **GFN2-xTB**, as a **Strain** column in the Poses panel
+beside the affinity. It is not a score and does not re-rank: a pose keeps the affinity and the
+rank it was docked with, and the two numbers are read together — a pose that scores well and is
+badly strained is what this is for.
+
+The number is a **local** strain: the pose's own energy less that of the nearest local minimum,
+found by relaxing the pose downhill. It is not measured against a conformer search, so no
+conformer generator can move it. It is a strain **energy** in **kcal/mol**, in the **gas
+phase**, with **no entropy** in it — never a ΔG.
+
+**Poses From** chooses the run, and **Measure** which of its poses: **All Poses**, the **Best
+per Ligand** (the pose a chemist would look at), or the poses **Selected** in the Poses panel.
+Under **More Options**, **Convergence** is how hard the relaxation is asked to converge; tighter
+costs more time for a strain that moves very little. The method and the solvent are deliberately
+not settings — every strain in a document is GFN2 in the gas phase, so the column can be read
+down. Each pose costs about a second; cancelling keeps the poses already measured.
+
+Each pose's tooltip gives how far the relaxation moved it (Å) and what measured it. **A large
+strain shed by a small movement is a clash; a small one shed by a large movement is a floppy
+molecule**, and the two are worth telling apart. The ligand's own row shows its lowest strain,
+as it shows its best affinity.
+
+**Read the number against its baseline, not against zero.** Before the energy is taken, the
+pose's hydrogens and bond lengths are let settle with its heavy atoms restrained — without
+that, a pose is charged tens of kcal/mol for hydrogens the docking program placed rather than
+for its shape. Even so a crystal structure's own geometry is not a gas-phase minimum: on 30
+ligands as the PDB deposited them the median strain is about **7 kcal/mol**, and on poses
+docked with Vina about **12**. So a pose near the single digits is unremarkable and one in the
+twenties stands out; what the column is really for is comparing the poses of one run with each
+other.
+
+A pose xtb cannot do honestly is **refused by name** and counted while the rest are measured: a
+molecule with implicit hydrogens, with an element GFN has no parameters for (anything past
+radon), with unpaired electrons, or one its SCF or optimizer gives up on. No number is reported
+for it.
+
+xtb is not shipped with chemsuite. Set its path, or fetch it, under the viewer's
+**Settings ▸ External** (below).
+
 Docking is not yet covalent and docks one receptor at a time. Covalent docking is not
 available: AutoDock Vina 1.2.7 has no covalent mode, and its own documentation lists it as
 planned rather than present, so chemsuite does not pretend to offer one.
@@ -4072,6 +4116,26 @@ tell whether the libraries folder is right.
 A GPU is worth having but is not required: on one measured ligand gnina took 70 s on an NVIDIA
 card against Vina's 69 s, and 92 s with no GPU at all. **The Dock dialog does not offer gnina
 yet**; setting it up here is the first half of that work.
+
+#### Setting up xtb
+
+Ligand Strain runs Grimme's [xtb](https://github.com/grimme-lab/xtb) as a separate program over
+files, exactly as docking runs Vina. It is **LGPL-3.0-or-later** and **nothing of it ships**:
+it is built for Windows, macOS and Linux, but it is tens of MB a platform and the project
+publishes no macOS binary at all, so chemsuite fetches it instead of carrying it.
+
+One row in the Protein Viewer's **Settings ▸ External**:
+
+- **xtb** — the binary. Its path, or just `xtb` if it is on your `PATH`. A build from
+  conda-forge (`conda install -c conda-forge xtb`) or a package manager works; so does the one
+  **Download…** fetches, which is kept in chemsuite's own cache and pinned by SHA-256.
+- **Test** starts it and reports the build it is (`xtb 6.7.1`). **It also warns about a build
+  chemsuite has measured and found broken**: xtb **6.8.0 on macOS** fails every drug-sized
+  geometry optimization within a second, where 6.7.1 does all of them, so strain does not work
+  on it. The warning names the problem and the run still goes ahead — chemsuite does not refuse
+  somebody else's build on one platform's evidence. If you see it, install 6.7.1.
+
+If no xtb is set up, Ligand Strain says so and will not start.
 
 ### Align Sequences
 

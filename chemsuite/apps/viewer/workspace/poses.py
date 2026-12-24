@@ -31,6 +31,7 @@ dropped on the way out.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -42,9 +43,75 @@ DOCKED, RESCORED = "docked", "rescored"
 MMGBSA = "mmgbsa"
 #: what the score of such a run is called, and what every other run's is
 MMGBSA_SCORE, AFFINITY_SCORE = "MM/GBSA ΔE", "Affinity"
+#: what the strain column is called wherever it is shown (the panel, the clipboard, the table)
+STRAIN_SCORE = "Strain"
 #: what the run's label calls each scoring. Vina's own names are its spelling; MM/GBSA's saved
 #: name is not how it is written.
 SCORING_NAMES = {MMGBSA: "MM/GBSA"}
+
+
+@dataclass(frozen=True)
+class PoseStrain:
+    """What a pose's geometry costs the ligand (``docs/QM_PLAN.md``), kept with the pose.
+
+    *kcal* is the local strain energy: the pose's own GFN2 energy less that of the nearest local
+    minimum, never negative. *moved* is the heavy-atom RMSD the relaxation shed (Å) — a large
+    strain shed by a small movement is a clash, a small one shed by a large movement is a floppy
+    molecule, and the two are worth telling apart. *method*, *solvent* and *prepared* record how
+    the number was made, because a document may hold poses measured before a default changed.
+
+    The two Hartree energies behind the subtraction are not kept: a review reads them from
+    ``scripts/review/qm_bench.py``'s CSVs, and a document is not where a chemist checks
+    arithmetic. Nor is the relaxed geometry, which would double every pose's molblock for a
+    structure nothing yet draws.
+    """
+
+    kcal: float
+    moved: float = 0.0
+    #: how far the preparation itself moved the heavy atoms before the energy was taken (Å).
+    #: The honest check on the number: a preparation that let the pose drift relaxed away the
+    #: strain it was meant to measure, and 0.15 Å is as far as any ligand measured went.
+    settled: float = 0.0
+    #: as ``qm.run`` spells them: ``gfn2`` and "" for gas phase. Saved names.
+    method: str = "gfn2"
+    solvent: str = ""
+    #: what was done to the pose before its energy was taken (``qm.strain``'s preparations)
+    prepared: str = ""
+    #: how hard the heavy atoms were held while it settled (Eh/Bohr²); 0 when nothing was
+    force_constant: float = 0.0
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "kcal": self.kcal,
+            "moved": self.moved,
+            "settled": self.settled,
+            "method": self.method,
+            "solvent": self.solvent,
+            "prepared": self.prepared,
+            "force_constant": self.force_constant,
+        }
+
+    @classmethod
+    def from_json(cls, saved: Any) -> PoseStrain | None:
+        """The strain *saved* held, or None when it is not one. A strain with no number is no
+        strain at all: a pose that was never measured must not read back as one measured at
+        zero, which is the number a perfect pose has."""
+        if not isinstance(saved, dict):
+            return None
+        kcal = saved.get("kcal")
+        if not isinstance(kcal, (int, float)) or isinstance(kcal, bool):
+            return None
+        texts = [saved.get(name) for name in ("method", "solvent", "prepared")]
+        method, solvent, prepared = (text if isinstance(text, str) else "" for text in texts)
+        return cls(
+            float(kcal),
+            _number(saved.get("moved")),
+            _number(saved.get("settled")),
+            method or "gfn2",
+            solvent,
+            prepared,
+            _number(saved.get("force_constant")),
+        )
 
 
 def _number(value: Any, fallback: float = 0.0) -> float:
@@ -91,6 +158,10 @@ class Pose:
     #: what to say beside this pose's score — a caveat the chemist must see, never a
     #: description (``simulate.gbsa.GbsaResult.note``); "" when there is nothing to say
     note: str = ""
+    #: what this geometry costs the ligand (:class:`PoseStrain`); None until it is measured.
+    #: Not a score and not part of the rank: a pose keeps the affinity it was docked with, and
+    #: the chemist reads the two numbers together.
+    strain: PoseStrain | None = None
 
     def to_json(self) -> dict[str, Any]:
         """The pose by name. A pose was once saved as a list of six, which
@@ -110,6 +181,8 @@ class Pose:
             saved["terms"] = [[name, value] for name, value in self.terms]
         if self.note:
             saved["note"] = self.note
+        if self.strain is not None:
+            saved["strain"] = self.strain.to_json()
         return saved
 
     @classmethod
@@ -140,6 +213,7 @@ class Pose:
             sidechains,
             _terms(saved.get("terms")),
             note if isinstance(note, str) else "",
+            PoseStrain.from_json(saved.get("strain")),
         )
 
 
@@ -207,6 +281,21 @@ class DockedPoses:
     def best(self) -> float | None:
         """The best (lowest) affinity of the run, if it produced anything."""
         return min((pose.affinity for pose in self.poses), default=None)
+
+    @property
+    def strained(self) -> bool:
+        """Whether any of this run's poses has had its strain measured, which is what puts the
+        column on the panel. Any, not all: a canceled measurement keeps the poses it finished."""
+        return any(pose.strain is not None for pose in self.poses)
+
+    def with_strain(self, measured: Mapping[int, PoseStrain]) -> DockedPoses:
+        """The same run with strain on the poses *measured* names, by their place in
+        :attr:`poses`. The poses keep their order and their rank: strain is not a score."""
+        poses = tuple(
+            replace(pose, strain=measured[index]) if index in measured else pose
+            for index, pose in enumerate(self.poses)
+        )
+        return replace(self, poses=poses)
 
     def to_json(self) -> dict[str, Any]:
         return {

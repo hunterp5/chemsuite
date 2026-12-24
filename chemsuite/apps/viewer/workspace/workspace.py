@@ -256,6 +256,22 @@ class MacromoleculeWorkspace:
         self.runsChanged.emit(run.protein)
         return run
 
+    def replace_docked(self, run: DockedPoses) -> bool:
+        """Put *run* where the run with its number already is, keeping its place in the list.
+
+        For work that adds to a run rather than making one — a strain measured on poses that are
+        already kept. A run whose number is gone (its protein closed, the run removed while the
+        job was out) is not put back: the chemist asked for it to go.
+        """
+        runs = self.poses.get(run.protein, [])
+        where = next((i for i, kept in enumerate(runs) if kept.number == run.number), -1)
+        if where < 0:
+            return False
+        runs[where] = run
+        self._changes += 1
+        self.runsChanged.emit(run.protein)
+        return True
+
     def drop_docked(self, protein: str, number: int | None = None) -> bool:
         """Forget *protein*'s run numbered *number* (None: all of its runs)."""
         runs = self.poses.get(protein, [])

@@ -264,6 +264,7 @@ TABLE_LAYERS = (
 )
 #: The viewer's packages, lowest first: the engine, then its windows, then its commands.
 VIEWER_LAYERS = (
+    ("qm",),  # the semi-empirical engine: an external program over files, importing nothing above
     ("structure", "density"),  # what is read: a protein, a map
     ("ligands", "align"),
     ("pockets",),  # where a ligand could bind, from the geometry alone

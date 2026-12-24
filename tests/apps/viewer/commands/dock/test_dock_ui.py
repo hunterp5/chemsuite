@@ -877,3 +877,87 @@ def test_the_viewers_news_waits_for_it_while_it_is_closed(window) -> None:
     say(ctx, "Removed 1CRN")
     assert window.statusBar().currentMessage() == ""
     assert open_viewer(ctx).status.text() == "Removed 1CRN"
+
+
+# -- the strain column ---------------------------------------------------------------------------
+def _strained_run(ctx, kcal=(12.5, 3.25)):
+    """A run of two poses, the first with its strain measured (``commands.qm.strain``)."""
+    from chemsuite.apps.viewer.workspace.poses import DockedPoses, PoseStrain
+    from chemsuite.apps.viewer.workspace.poses import Pose as KeptPose
+
+    mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
+    AllChem.EmbedMolecule(mol, randomSeed=5)
+    block = Chem.MolToMolBlock(mol)
+    poses = tuple(
+        KeptPose("ethanol", rank, -8.0 - rank, 0.0, 0.0, block)
+        for rank in (1, 2)
+    )  # fmt: skip
+    plain = macromolecule_workspace(ctx).add_docked(DockedPoses("1CRN", poses))
+    measured = plain.with_strain(
+        {0: PoseStrain(kcal[0], moved=0.42, prepared="restrained"), 1: PoseStrain(kcal[1])}
+    )
+    macromolecule_workspace(ctx).replace_docked(measured)
+    return measured
+
+
+def test_the_strain_column_is_there_only_for_a_run_that_has_one(opened, qtbot, no_vina) -> None:
+    from chemsuite.apps.viewer.ui.poses import STRAIN_COLUMN, PosesPanel
+
+    ctx = viewer_context(opened)
+    panel = _dock(opened, qtbot)  # run 1: docked, never measured
+    assert not panel.run.strained
+    assert panel.rows.isColumnHidden(STRAIN_COLUMN), "an empty column nobody asked for"
+    measured = _strained_run(ctx)
+    dock.show_runs(ctx, "1CRN", measured.number)
+    assert isinstance(panel, PosesPanel)
+    assert panel.run.number == measured.number and panel.run.strained
+    assert not panel.rows.isColumnHidden(STRAIN_COLUMN)
+    assert panel.rows.headerItem().text(STRAIN_COLUMN) == "Strain"
+    panel.choice.setCurrentIndex(panel.choice.findData(1))  # back to the run with no strain
+    assert panel.rows.isColumnHidden(STRAIN_COLUMN)
+
+
+def test_the_ligands_row_shows_its_lowest_strain(opened, qtbot, no_vina) -> None:
+    """As it shows its best affinity: both say the best this ligand managed."""
+    from chemsuite.apps.viewer.ui.poses import STRAIN_COLUMN
+
+    ctx = viewer_context(opened)
+    measured = _strained_run(ctx)
+    panel = _dock(opened, qtbot)
+    dock.show_runs(ctx, "1CRN", measured.number)
+    ligand = panel.rows.topLevelItem(0)
+    assert ligand.text(STRAIN_COLUMN) == "3.2"
+    assert [ligand.child(i).text(STRAIN_COLUMN) for i in range(2)] == ["12.5", "3.2"]
+    assert "shed by moving 0.42 Å" in ligand.child(0).toolTip(STRAIN_COLUMN)
+    assert "heavy atoms restrained" in ligand.child(0).toolTip(STRAIN_COLUMN)
+
+
+def test_an_unmeasured_pose_shows_nothing_rather_than_zero(opened, qtbot, no_vina) -> None:
+    """Zero is the strain of a perfect pose: a pose nobody measured must not read as one."""
+    from dataclasses import replace
+
+    from chemsuite.apps.viewer.ui.poses import STRAIN_COLUMN
+    from chemsuite.apps.viewer.workspace.poses import PoseStrain
+
+    ctx = viewer_context(opened)
+    run = _strained_run(ctx)
+    half = replace(run, poses=(run.poses[0], replace(run.poses[1], strain=None)))
+    macromolecule_workspace(ctx).replace_docked(half)
+    panel = _dock(opened, qtbot)
+    dock.show_runs(ctx, "1CRN", run.number)
+    ligand = panel.rows.topLevelItem(0)
+    assert [ligand.child(i).text(STRAIN_COLUMN) for i in range(2)] == ["12.5", ""]
+    assert ligand.child(1).toolTip(STRAIN_COLUMN) == ""
+    assert PoseStrain(1.0).prepared == ""
+
+
+def test_the_copied_scores_carry_the_strain_only_when_there_is_one(opened, qtbot, no_vina) -> None:
+    ctx = viewer_context(opened)
+    panel = _dock(opened, qtbot)
+    heads, first = panel.copy_text().splitlines()[:2]
+    assert "Strain" not in heads and len(first.split("\t")) == len(heads.split("\t"))
+    measured = _strained_run(ctx)
+    dock.show_runs(ctx, "1CRN", measured.number)
+    heads, first = panel.copy_text().splitlines()[:2]
+    assert heads.split("\t") == ["Ligand", "Pose", "Affinity", "Strain", "RMSD l.b.", "RMSD u.b."]
+    assert first.split("\t")[3] == "12.5"

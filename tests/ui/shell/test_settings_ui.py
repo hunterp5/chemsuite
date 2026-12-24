@@ -416,3 +416,57 @@ def test_the_priors_download_button_runs_a_job(window, qtbot, monkeypatch, tmp_p
     assert tools.results["generate_priors"].text().startswith("✓")
     assert tools.priors_button.isEnabled()
     assert settings_hub().settings.tool_paths["generate_priors"] == str(tmp_path)
+
+
+def test_the_xtb_test_button_names_the_build_and_warns_on_a_broken_one(
+    qtbot, monkeypatch, tmp_path
+) -> None:
+    """Named, not refused: chemsuite does not turn down a third-party build on one platform's
+    evidence, and the pinned download gives 6.7.1 to anyone who brings none
+    (``docs/qm/x0-review.md``)."""
+    from chemsuite.apps.viewer.qm import program as qm_program
+    from chemsuite.apps.viewer.qm import run as qm_run
+    from chemsuite.apps.viewer.ui.external import ViewerTools
+    from chemsuite.core import suite
+    from chemsuite.ui.shell.settings_dialog import SettingsDialog
+
+    dialog = SettingsDialog(app=suite.VIEWER, tools=ViewerTools)
+    qtbot.addWidget(dialog)
+    tools = dialog.tools
+    # a machine that has one on PATH must not make this pass by accident
+    monkeypatch.setattr(qm_program.shutil, "which", lambda name: None)
+    ok, message = tools.test("xtb")
+    assert not ok and "No xtb is set up yet." in message
+
+    binary = tmp_path / "xtb"
+    binary.write_text("")
+    tools.edits["xtb"].setText(str(binary))
+    monkeypatch.setattr(qm_run, "version", lambda program, cancel=None: "6.7.1")
+    assert tools.test("xtb") == (True, "xtb 6.7.1")
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(qm_run, "version", lambda program, cancel=None: "6.8.0")
+    ok, message = tools.test("xtb")
+    assert ok, "the run still goes ahead"
+    assert message.startswith("xtb 6.8.0 — ") and "macOS" in message
+    assert tools.results["xtb"].text().startswith("✓ xtb 6.8.0 — ")
+    dialog.reject()
+
+
+def test_the_xtb_download_refuses_while_no_build_is_pinned(qtbot) -> None:
+    """Every platform's digest is still "", so nothing unpinned can be fetched: the button says
+    so instead of downloading (``docs/qm/x1-review.md``)."""
+    from chemsuite.apps.viewer.qm import install
+    from chemsuite.apps.viewer.ui.external import ViewerTools
+    from chemsuite.core import suite
+    from chemsuite.ui.shell.settings_dialog import SettingsDialog
+
+    assert not any(archive.pinned for archive in install.ARCHIVES.values())
+    dialog = SettingsDialog(app=suite.VIEWER, tools=ViewerTools)
+    qtbot.addWidget(dialog)
+    tools = dialog.tools
+    assert tools.button("xtb") is not None and tools.button("openmm_python") is None
+    tools.download_xtb()  # no question is asked: there is nothing to fetch
+    said = tools.results["xtb"].text()
+    assert said.startswith("✗") and "not published yet" in said
+    dialog.reject()

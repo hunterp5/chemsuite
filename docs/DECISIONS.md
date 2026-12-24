@@ -64,6 +64,57 @@ says so. Phase's survival-score weights could not be verified and are not copied
 LIT-PCBA state no license: fetched into `samples/pharmacophore/` for local measurement only,
 never committed or shipped.
 
+### Semi-empirical QM
+
+Semi-empirical energies and ligand strain (X0, decided 2026-12-23, `docs/QM_PLAN.md`): **GFN2-xTB
+through Grimme's `xtb` binary**, run as an external program over files as gnina and AutoDock Vina
+are, never imported into the app's interpreter and never a pip dependency. tblite (no optimizer
+front end) and MOPAC/PM7 (weaker on the non-covalent interactions and conformer ranking medicinal
+chemistry needs) were considered and are out. xtb is **LGPL-3.0-or-later** and is redistributed
+unmodified, so it may ship beside GPL-3.0-or-later code; its license and a NOTICE naming the
+version, the upstream tag and where its corresponding source is go in the folder with the binary, as
+`apps/viewer/dock/bin` does for Vina. **Nothing of xtb ships in the installer**: it is downloaded on
+request from a release of chemsuite's own, pinned by SHA-256, or pointed at in Settings ▸ External —
+upstream publishes no macOS binary at all, and a bundle would cost tens of MB per platform against
+the size check in `ROADMAP.md` §1. Until that release is cut, every platform in
+`install.ARCHIVES` is unpinned and the download refuses, so an unpinned download cannot happen.
+Cite Bannwarth, Ehlert & Grimme (*JCTC* 2019, 15, 1652) and, for GFN-FF, Spicher & Grimme
+(*Angew. Chem. Int. Ed.* 2020, 59, 15665). **It is a semi-empirical layer, not a QM stack**: no DFT,
+no basis sets, no Gaussian, GAMESS or ORCA, and pyscf stays the build-time WSL script `MD_PLAN.md`
+D6 makes it. Strain is **local** — the pose against its own nearest minimum, not against a conformer
+search — so that it needs no search and cannot be moved by one; global strain is a later, separately
+labeled column. **Open-shell molecules are refused**, not run as singlets, and so are a molecule
+with implicit hydrogens, an element past radon, a run that did not converge and an optimization that
+ended above where it began. LigBoundConf 2.0 is the benchmark set, fetched into `samples/qm/` for
+local measurement only; its dataset card states **Apache-2.0**, the original LigBoundConf it derives
+from (Tong & Zhao, *JCIM* 2021) states none that was found, and neither is committed or shipped
+either way. The code lives in `apps/viewer/qm/` until X2 gives it a second application and it moves
+to `chem/qm/`.
+
+**The pinned version is 6.7.1, and a newer one is not taken on trust** (measured 2026-12-23,
+`docs/qm/x0-review.md`): xtb **6.8.0**'s conda-forge macOS build fails every drug-sized geometry
+optimization tried, inside a second, while 6.7.1 does all of them, and single points succeed on both, so the failure shows only on the thing the layer
+exists for. It is not chemsuite's doing: a bare `xtb input.xyz --opt` fails identically with a plain environment and at 1, 2 and 4 threads. The cause was not found, and
+6.8.0 was not tried on Windows or Linux. Moving the pin means running
+`scripts/review/qm_bench.py` against the new build first. **A build known to be broken is named,
+not refused** (2026-12-24): the Settings ▸ External row says what it found and warns, and the run
+goes ahead — chemsuite does not turn down somebody else's build on one platform's evidence.
+
+**Strain is measured in the gas phase, and the pose's hydrogens settle first** (X1, the user and
+the measurement, 2026-12-24, `docs/qm/x1-review.md`). Gas phase rather than ALPB water because a
+pose and its relaxed form are so nearly the same molecule that a continuum solvent mostly cancels,
+and because nothing had been measured in solvent to compare against; neither the method nor the
+solvent is a field of the dialog, so that one document's strains can be read against each other.
+Before the energy is taken the pose's hydrogens and bond lengths settle with its **heavy atoms
+restrained at 0.1 Eh/Bohr²** — measured as it stands a docked pose reads 60 kcal/mol, which is a
+charge for the hydrogens meeko placed rather than a strain, and `$fix`ing the heavy atoms outright
+makes xtb fail to converge on two poses in five. 0.1 is the loosest restraint that held every
+ligand measured within 0.15 Å of where the chemist put it; at 0.02 one moved 0.29 Å, far enough to
+be another pose. The number is therefore **calibrated, not absolute** — a deposited crystal pose
+reads about 7 kcal/mol and a Vina pose about 12 — and the user guide says so rather than letting a
+chemist read 8 as "strained". **xtb's Download… sits in Settings ▸ External** beside its path, as
+REINVENT's priors do, so the path, the version and the warning are in one place.
+
 ### Atom names
 
 Atoms are named by element and index counting from zero (`C7`) everywhere the user sees

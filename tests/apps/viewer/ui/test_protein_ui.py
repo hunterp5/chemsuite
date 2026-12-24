@@ -1201,8 +1201,8 @@ def test_the_menu_bar_holds_every_command(panel) -> None:
     assert ligand == ["Focus", "Interactions", "Torsions",
                       "Pharmacophores", "Ligands to Table", "Interactions to Table"]  # fmt: skip
     simulation = [a.text() for a in menu_of(panel, "Simulation").actions() if a.text()]
-    assert simulation == ["Dock…", "Rescore Poses…", "Build System…", "Restraints", "Simulate…",
-                          "Systems", "Simulations"]  # fmt: skip
+    assert simulation == ["Dock…", "Rescore Poses…", "Ligand Strain…", "Build System…",
+                          "Restraints", "Simulate…", "Systems", "Simulations"]  # fmt: skip
     select = menu_of(panel, "Select")
     action_in(select, "All").trigger()
     assert panel.session.selected_count() == panel.session.display("1ATP").active.sum()

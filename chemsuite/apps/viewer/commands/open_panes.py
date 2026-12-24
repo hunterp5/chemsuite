@@ -135,6 +135,12 @@ def open_rescore(ctx: ViewerContext):
     return show(ctx)
 
 
+def open_strain(ctx: ViewerContext):
+    from .qm.strain_dialog import open_strain as show
+
+    return show(ctx)
+
+
 def open_align(ctx: ViewerContext):
     from .align.align_dialog import open_align as show
 

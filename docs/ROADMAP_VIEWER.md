@@ -148,13 +148,32 @@ into the pocket.
 - **Torsions** ([TORSION_PLAN.md](TORSION_PLAN.md)): Q0–Q6 are built on both sides. Later, optional:
   PDB-bound ligand histograms as a second set of statistics.
 
-## A question worth answering
+## The semi-empirical layer ([QM_PLAN.md](QM_PLAN.md))
 
-**No QM or semi-empirical layer.** There is no single-point energy, no optimization, no xtb, nothing
-a chemist can run on a ligand; the only quantum work decided anywhere is pyscf in WSL for D6's
-force constants, which is a build-time script. Whether that is a gap or a scope decision is real: a
-GFN2-xTB layer in its own interpreter would give torsion profiles, tautomer energies and strain for
-little new code, while a full QM stack is somebody else's project.
+The question this page used to ask — whether no QM layer at all was a gap or a scope decision — was
+answered on 2026-12-23: **GFN2-xTB through the `xtb` binary, ligand strain first**, a semi-empirical
+layer and not a QM stack. X0's driver is written and measured ([qm/x0-review.md](qm/x0-review.md), six gates frozen) and
+**X1 put it in the chemist's hands** ([qm/x1-review.md](qm/x1-review.md)).
+
+- **X0 is done: measured, and its six gates frozen on 2026-12-24.** On LigBoundConf 2.0 (Apache-2.0), chemsuite's GFN2
+  minimum lands on the published one to 0.00 kcal/mol and 0.001 Å, a strain costs 1.6 s for a
+  median ligand, the number repeats bit-identically, and every molecule xtb cannot do honestly is
+  refused by name. Two things came out of running the real binary: a failure that was really a
+  non-convergence used to report a Fortran backtrace, and **xtb 6.8.0's macOS build cannot optimize
+  a drug-sized molecule at all** (6.7.1 does; the pin stays there). Owed by hand: the PC's half of
+  gate 4, and the `qm-xtb-1` release.
+- **X1 is done: Simulation ▸ Ligand Strain…, measured on 2026-12-24**
+  ([qm/x1-review.md](qm/x1-review.md)). A Strain column per pose in the Poses pane, xtb's row in
+  Settings ▸ External with Download… and a warning on the build the review found broken. Its one
+  open decision was settled by measurement on real docked poses: the pose's hydrogens and bond
+  lengths settle first with its **heavy atoms restrained at 0.1 Eh/Bohr²** — measured as it stands
+  a docked pose reads 60 kcal/mol, which is a charge for the hydrogens meeko placed and not a
+  strain, and fixing the heavy atoms outright makes xtb fail on two poses in five.
+- **X2 is next: the table's column**, which is when the package moves to `chem/qm/`. Then global
+  strain and conformer re-ranking (X3), GFN2 torsion profiles beside MMFF94 (X4), and tautomer
+  energies (X5).
+- Strain answers what nothing in the app answers today — whether a docked pose is physically
+  reasonable or has been bent into the site — which is why it comes before the other two payoffs.
 
 ## Deliberately out of scope
 

@@ -154,7 +154,11 @@ The reasons, and what is used instead, are in `docs/DECISIONS.md`. Read its sect
 a method, add a dependency or add data; each application's file has its own list too.
 
 - **Never add to the app's interpreter:** torch, chemprop, Optuna, QtWebEngine, PDBFixer, pdb2pqr,
-  OpenMM, openfe or REINVENT. External engines run in an interpreter of their own.
+  OpenMM, openfe, REINVENT, xtb or tblite. External engines run in an interpreter of their own; xtb
+  is a binary driven over files and is never imported.
+- **Never add a QM stack:** no DFT, no basis sets, no Gaussian, GAMESS or ORCA. The semi-empirical
+  layer is GFN2-xTB through the `xtb` binary (`docs/QM_PLAN.md`); pyscf is a build-time script in
+  WSL and nothing else.
 - **Never commit or ship:** Uni-pKa's published weights; iBonD, DataWarrior or IUPAC pKa data; CSD or
   Hamburg Torsion Library data; anything whose license is not stated (DUD-E, LIT-PCBA, KLIFS,
   KinCore, BAliBASE and the like). Those that may be measured against live in `samples/`, which is

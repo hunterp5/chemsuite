@@ -1,0 +1,211 @@
+# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 and X1 built)
+
+**The six gates in [qm/x0-review.md](qm/x0-review.md) are measured and frozen** (the user,
+2026-12-24), as every phase of this size has worked (dose E0, density V0, families F0, dock G0,
+gbsa G0). **X1 is built and measured** ([qm/x1-review.md](qm/x1-review.md)): a chemist can measure
+the strain of every pose a run produced. One thing is still owed by hand and holds nothing up: the
+PC's half of gate 4.
+
+[ROADMAP_VIEWER.md](ROADMAP_VIEWER.md) ends on "A question worth answering": chemsuite has no QM or
+semi-empirical layer at all — no single-point energy, no optimization, no xtb, nothing a chemist can
+run on a ligand. Every energy in the app today is MMFF94 or UFF: `chem/torsions/energy.py` scans a
+bond with MMFF94 (UFF where MMFF has no parameters), and `chem/conformers/energies.py` carries
+force-field energies, ΔE and Boltzmann populations through an ensemble. Nothing answers the question
+a chemist asks of every pose the Dock dialog returns: **is this geometry physically reasonable, or
+has the ligand been bent into the site?**
+
+This plan is deliberately narrow. A full QM stack is somebody else's project; what is being built is
+**a semi-empirical layer**: no DFT, no basis sets, no Gaussian, no GAMESS. pyscf stays what
+[MD_PLAN.md](MD_PLAN.md) D6 makes it — a build-time script in WSL for force constants, never in the
+app.
+
+## Decided with the user before any code (2026-12-23)
+
+- **The engine is the `xtb` binary**, GFN2-xTB with GFN-FF available, run as an external program
+  over files — exactly the pattern `apps/viewer/dock/gnina.py` and `vina.py` already use. tblite as
+  a library and MOPAC/PM7 were both considered and are out: tblite has no optimizer front end, and
+  PM7 is weaker on the non-covalent interactions and conformer ranking that medicinal chemistry
+  depends on.
+- **Nothing of xtb ships.** It is downloaded on request from a release of chemsuite's own, pinned by
+  SHA-256, or pointed at in Settings ▸ External — the pattern the extractor's recognition weights
+  and the pKa model already use. Not bundled: it would add tens of MB per platform against
+  [ROADMAP.md](ROADMAP.md) §1's installer size check, and upstream publishes **no macOS binary at
+  all**, so a bundle would mean building one ourselves for the machine this is most often developed
+  on.
+- **Ligand strain is the first thing it computes**, in both applications. Not torsion profiles, not
+  tautomers, not a bare Energy/Optimize tool — a chemist has little reason to open the last of
+  those, and strain answers a question nothing else in the app answers.
+- **It refuses rather than guesses.** A molecule with no conformer, with implicit hydrogens, with an
+  element GFN has no parameters for, or with unpaired electrons is turned down **by name** before a
+  process starts; so is a run that did not converge, and so is an "optimization" that ended above
+  where it began. Charge and unpaired electrons are the molecule's own, never a default.
+- **It lives in `apps/viewer/qm/` until X2** (the user's call, 2026-12-23). It is written as shared
+  code and reads nothing of the viewer, but `tests/test_import_boundaries.py` holds that shared code
+  has two applications using it, and X0 ships no application surface at all. The viewer is where X1
+  lands, so it starts there and moves to `chem/qm/` with `scripts/move_modules.py` when X2 gives it
+  its second user. The alternative — exempting it in the layer test — was declined: the exemption
+  would outlive its reason.
+
+## The strain definition
+
+    strain = E(the pose, as it stands) − E(the pose relaxed to its nearest local minimum)
+
+Both energies are GFN2 on the same molecule with the same settings, so everything constant about the
+molecule cancels and what is left is the cost of its **geometry**. In kcal/mol, never negative.
+
+**The pose settles first, with its heavy atoms restrained** (X1, measured): at 0.1 Eh/Bohr² its
+hydrogens and bond lengths relax into what GFN2 would have made of them while its shape is held —
+every ligand measured stayed within 0.15 Å of where the chemist put it. Without that, a docked pose
+reads 60 kcal/mol, which is a charge for the hydrogens meeko placed and not a strain. Fixing the
+heavy atoms outright was tried and is worse: xtb does not converge on two poses in five. The number
+is therefore **calibrated rather than absolute** — a deposited crystal pose reads about 7 kcal/mol
+and a Vina pose about 12 — and the user guide says so.
+
+**Local, deliberately.** The other thing people call ligand strain is measured against the global
+minimum of a conformer search, and it answers a different question. A global number mixes two things
+worth separating — how bad this geometry is, and whether a better conformer exists elsewhere — and
+it moves when the conformer generator changes, which makes it partly a property of the search rather
+than of the pose. The local number needs no search, cannot be moved by one, and answers what is
+actually being asked. Global strain against `chem/conformers`' ensemble is X3: a second, separately
+labeled column, never folded into this one.
+
+**No solvent and no entropy in the first number**, which is why it is a strain *energy* and is
+labeled as one — the same care [GBSA_PLAN.md](GBSA_PLAN.md) takes in calling its number ΔE rather
+than ΔG. A pose and its relaxed form are so nearly the same molecule that a continuum solvent mostly
+cancels between them; whether it cancels well enough to leave out is gate 1's business.
+
+## What X0 has built
+
+`chemsuite/apps/viewer/qm/`, Qt-free, importing nothing above it:
+
+| Module | What it holds |
+|---|---|
+| `errors.py` | `QmError`, and `NotInstalled` as its own class so a caller can offer to fetch xtb |
+| `elements.py` | GFN's coverage (Z ≤ 86), and naming what falls outside it |
+| `molecule.py` | RDKit mol → XYZ, charge and unpaired electrons from the molecule, geometry read back onto a copy |
+| `program.py` | Where xtb is and the environment it needs |
+| `run.py` | One calculation: single point or optimization, in a folder of its own, with the atoms X1 holds still (`Constraints`, `--input`) |
+| `strain.py` | The strain definition above |
+| `install.py` | The pinned download and the unpacking |
+| `config.py` | Which xtb to run: Settings ▸ External, then the downloaded copy, then `PATH` (X1) |
+
+Four details that are not obvious and are the reason the driver is its own code rather than a
+`subprocess.run` call:
+
+- **The geometry goes in as XYZ, not a molfile.** A tight-binding method reads nothing from bond
+  orders — it builds its Hamiltonian from the elements and where they are — so XYZ carries
+  everything GFN2 uses and none of what it would ignore. A ligand whose bond orders were guessed is
+  therefore not penalized for the guess.
+- **Every run gets a temporary folder of its own.** xtb writes `xtbopt.xyz`, `xtbrestart`,
+  `charges`, `wbo`, `xtbtopo.mol` and `.xtboptok` into the working directory whether they were asked
+  for or not, and two calculations sharing a folder read each other's `xtbrestart` and answer
+  differently for it. `--norestart` is passed as well. This is what makes gate 4 possible.
+- **A constraint xtb would not hold is a refusal, not a warning.** Given a constraint list it
+  cannot read, xtb *warns* (`-1- userdata_fix: something is wrong in the fixing list`) and then
+  optimizes with nothing held at all — exit code 0, a geometry written, and a number nobody asked
+  for. chemsuite refuses that run; without it every strain in the app would be one typo away from
+  being quietly wrong (X1, measured on 6.7.1).
+- **Two environment variables xtb cannot work out for itself.** `XTBPATH` is where it finds its
+  parameter files, which a copy in chemsuite's cache has nowhere xtb would look; `OMP_NUM_THREADS`
+  caps the threads, because left alone xtb takes every core — wrong twice over, since chemsuite runs
+  molecules in parallel itself and a thread count that varies by machine is a number that varies by
+  machine.
+
+**`install.ARCHIVES` is deliberately unpinned.** Every platform's `sha256` is `""` and `archive()`
+refuses with a message telling the chemist to install xtb themselves, so an unpinned download cannot
+happen. The digests are filled when the `qm-xtb-1` release is cut from the build X0 measures.
+
+## What X0 measured, and what it still owes
+
+All six gates are in [qm/x0-review.md](qm/x0-review.md) with their numbers. In short: chemsuite's
+GFN2 minimum lands on the published one to **0.00 kcal/mol and 0.001 Å**; a strain is **1.6 s** for
+a median drug-sized ligand at one thread; every awkward molecule is refused by name; the same input
+gives a **bit-identical** number twice; charge and spin are derived correctly on all ten charged
+ligands; and GFN-FF correlates at 0.94 but disagrees by 4.5 kcal/mol, so it is not offered as a
+strain method.
+
+**The current xtb release cannot do this at all.** xtb 6.8.0's conda-forge macOS build fails every
+drug-sized optimization inside a second (in the SCF or the optimizer's own step; the cause was not found) while
+6.7.1 does all of them; single points are fine on both. `install.VERSION` already reads `6.7.1`,
+and the pin is not to be moved to a newer release without running the benchmark again.
+
+Still owed: **the PC's half of gate 4** (the same 50 ligands, compared across machines), and the
+`qm-xtb-1` release with the digests in `install.ARCHIVES`, cut from 6.7.1.
+
+Benchmark set: **LigBoundConf 2.0** (the set the StrainRelief paper used), fetched into git-ignored
+`samples/qm/`, never committed. Its Hugging Face card states **Apache-2.0**, which is the first
+benchmark set this project has been able to use without treating it as DUD-E and LIT-PCBA are; the
+original LigBoundConf it derives from (Tong & Zhao, *JCIM* 2021, DOI 10.1021/acs.jcim.0c01197)
+states no license that was found, so nothing of either is committed or shipped all the same.
+
+**It carries no published strain to compare against**, which the first draft of this plan assumed
+it did: the SD files hold no tags and not even a molecule name, and the paper's own strain is a
+*global* one at `ωB97M-D3(BJ)/def2-TZVPPD`, which is X3's question and not this layer's. What it
+does carry is better for gate 1 — the same ligands as deposited and after **a published GFN2-xTB
+relaxation** at `crude` — so gate 1 compares chemsuite's own GFN2 minimum against a published GFN2
+minimum of the same structure, energy and geometry both. The three files are paired by canonical
+SMILES, there being no name, no tag and no shared record count to pair by, and **the two reference
+files are swapped against their names**: the review says which is which and how that was found.
+
+### The gates X0 proposes
+
+| # | Gate | Why it is here |
+|---|---|---|
+| 1 | chemsuite's GFN2 minimum agrees with the published GFN2 minimum of the same structure, within a stated tolerance | The only external check available |
+| 2 | Seconds per ligand at default settings, and the drug-size ceiling | Decides whether this can be a per-row column at all |
+| 3 | A molecule xtb cannot do — element past Rn, open shell, no convergence — **refuses rather than reports a number** | The rule everywhere else: density V4, pharmacophore, dose |
+| 4 | The same input gives the same number twice, on both machines | xtb is threaded, and the threads are pinned for this reason |
+| 5 | Charge and unpaired electrons taken from the molecule match what a chemist would set, on a charged-ligand subset | A silent charge error is the classic way this kind of feature lies |
+| 6 | GFN-FF against GFN2 on the same set | Settles whether a cheap pre-relaxation tier is worth offering |
+
+Gate 2 is a measurement rather than a target, since the engine is xtb and already exists. Gates 3
+and 5 are already held by `tests/apps/viewer/qm/`, against a stand-in xtb; the review measures them
+against the real binary.
+
+## The phases
+
+1. **X1 — strain on the viewer's poses: built**, and measured in
+   [qm/x1-review.md](qm/x1-review.md). **Simulation ▸ Ligand Strain…** measures a run's poses and
+   the Poses pane shows a Strain column beside the affinity; strain is not a score and does not
+   re-rank. xtb's `ExternalTool` entry and the viewer's `external` tuple arrived together, as
+   `tests/core/test_suite.py` requires, with Download… beside the path and a warning on the build
+   the review found broken (6.8.0 on macOS) — the run still goes ahead.
+2. **X2 — a strain column in the table.** Per-row, with `keep_partial=True` so cancelling keeps the
+   finished rows, as every per-row tool does. The package moves to `chem/qm/` with
+   `scripts/move_modules.py` in this phase.
+3. **X3 — global strain** against the conformer ensemble, separately labeled, and GFN2 conformer
+   re-ranking.
+4. **X4 — GFN2 torsion profiles**, as a choice beside MMFF94 in `chem/torsions/energy.py`. Each
+   relaxed scan is 36 constrained optimizations, so this needs a measured cost before it is
+   offered; the constraints themselves are `run.Constraints`, built in X1.
+5. **X5 — tautomer and protomer energies** with ALPB solvation, feeding pKa and prepare. The least
+   well established of the three payoffs in the literature, so it gets its own gates.
+
+## Licensing
+
+- **xtb is LGPL-3.0-or-later**, redistributed unmodified and run as a separate program over files.
+  The license text and a NOTICE naming the version, the upstream tag and where the corresponding
+  source is go into the same folder as the binary, as `apps/viewer/dock/bin` does for AutoDock Vina.
+- **xtb is never imported into the app's interpreter** and is never a pip dependency.
+- Cite Bannwarth, Ehlert & Grimme, *JCTC* 2019, 15, 1652 for GFN2-xTB; Spicher & Grimme,
+  *Angew. Chem. Int. Ed.* 2020, 59, 15665 for GFN-FF.
+
+## Deliberately out of scope
+
+- **A QM stack.** No DFT, no basis sets, no Gaussian, no GAMESS, no ORCA. The one piece of real
+  quantum chemistry decided anywhere stays where [MD_PLAN.md](MD_PLAN.md) D6 put it.
+- **Open-shell molecules.** xtb can do them; chemsuite refuses them, because nothing in the app
+  produces one on purpose and a radical run as a singlet is a wrong number that looks right.
+- **Hessians, frequencies and thermochemistry.** xtb computes them cheaply, and none of them is a
+  question a medicinal chemist is asking of a pose. If free-energy corrections are ever wanted they
+  come with their own plan.
+- **xtb's own conformer search (CREST).** A separate program with a separate cost, and
+  `chem/conformers` already generates ensembles with CONFORGE and ETKDG against a frozen benchmark.
+
+## Answered by the user (2026-12-24)
+
+- **Gas phase, not ALPB water**, as strain's default — and not a field of the dialog either, so
+  that one document's strains can be read against each other. ALPB stays in `run.Options` for X5.
+- **The Download button sits in Settings ▸ External**, beside xtb's path, as REINVENT's priors do:
+  the path, the version Test found, the broken-build warning and the download are then in one
+  place, and the row had to exist in X1 anyway.

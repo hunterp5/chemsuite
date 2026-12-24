@@ -42,16 +42,24 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
-from chemsuite.apps.viewer.workspace.poses import AFFINITY_SCORE, DockedPoses, Pose
+from chemsuite.apps.viewer.workspace.poses import (
+    AFFINITY_SCORE,
+    STRAIN_SCORE,
+    DockedPoses,
+    Pose,
+)
 from chemsuite.ui.widgets.panel import ToolPanel
 
 from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-poses"
-HEADERS = ("Ligand", "Pose", AFFINITY_SCORE, "RMSD l.b.", "RMSD u.b.")
+HEADERS = ("Ligand", "Pose", AFFINITY_SCORE, STRAIN_SCORE, "RMSD l.b.", "RMSD u.b.")
 #: the column whose head the run names (``DockedPoses.score_name``)
 SCORE_COLUMN = 2
+#: what a pose's geometry costs the ligand (``qm.strain``), hidden until a run has one: it is
+#: measured on its own (Simulation ▸ Ligand Strain…) and most runs have never been
+STRAIN_COLUMN = 3
 #: a pose is held in its row, under this role
 POSE = Qt.ItemDataRole.UserRole
 
@@ -63,6 +71,21 @@ def pose_tooltip(pose: Pose) -> str:
     if pose.note:
         said.append(pose.note)
     return "\n".join(said)
+
+
+def strain_tooltip(pose: Pose) -> str:
+    """What the strain column says beyond the number: how far the pose had to move to shed it,
+    and what measured it. "" for a pose that has not been measured."""
+    found = pose.strain
+    if found is None:
+        return ""
+    how = found.method.upper().replace("GFN2", "GFN2-xTB")
+    where = found.solvent or "gas phase"
+    settled = {"hydrogens": ", hydrogens relaxed", "restrained": ", heavy atoms restrained"}
+    return (
+        f"{found.kcal:.1f} kcal/mol, shed by moving {found.moved:.2f} Å\n"
+        f"{how}, {where}{settled.get(found.prepared, '')}"
+    )
 
 
 class PosesPanel(ToolPanel):
@@ -152,10 +175,18 @@ class PosesPanel(ToolPanel):
         self.run = run
         self.rows.clear()
         self.rows.headerItem().setText(SCORE_COLUMN, run.score_name)
+        # the column is there only for a run whose poses have been measured: a run that never
+        # was would show an empty column of a number nobody asked for
+        self.rows.setColumnHidden(STRAIN_COLUMN, not run.strained)
         for ligand in run.ligands:
             poses = [pose for pose in run.poses if pose.ligand == ligand]
             best = min(pose.affinity for pose in poses)
-            parent = QTreeWidgetItem([ligand, "", f"{best:.2f}", "", ""])
+            # the ligand's row carries its *lowest* strain, as it carries its best affinity:
+            # both say what the best this ligand managed was
+            strains = [pose.strain.kcal for pose in poses if pose.strain is not None]
+            parent = QTreeWidgetItem(
+                [ligand, "", f"{best:.2f}", f"{min(strains):.1f}" if strains else "", "", ""]
+            )
             for pose in poses:
                 parent.addChild(
                     QTreeWidgetItem(
@@ -163,6 +194,7 @@ class PosesPanel(ToolPanel):
                             "",
                             str(pose.rank),
                             f"{pose.affinity:.2f}",
+                            f"{pose.strain.kcal:.1f}" if pose.strain is not None else "",
                             f"{pose.rmsd_lb:.2f}",
                             f"{pose.rmsd_ub:.2f}",
                         ]  # fmt: skip
@@ -172,6 +204,8 @@ class PosesPanel(ToolPanel):
                 child.setData(0, POSE, pose)
                 if said := pose_tooltip(pose):
                     child.setToolTip(SCORE_COLUMN, said)
+                if held := strain_tooltip(pose):
+                    child.setToolTip(STRAIN_COLUMN, held)
             self.rows.addTopLevelItem(parent)
             parent.setExpanded(len(run.ligands) == 1)
         self.titleChanged.emit(self.title())
@@ -193,15 +227,20 @@ class PosesPanel(ToolPanel):
         return [pose for pose in dict.fromkeys(found) if isinstance(pose, Pose)]
 
     def copy_text(self) -> str:
-        """The scores as lines of text, on the clipboard."""
+        """The scores as lines of text, on the clipboard: the columns the panel is showing, so
+        a run with no strain measured carries no empty column into the spreadsheet."""
+        strained = self.run.strained
         heads = list(HEADERS)
         heads[SCORE_COLUMN] = self.run.score_name
+        if not strained:
+            heads.pop(STRAIN_COLUMN)
         lines = ["\t".join(heads)]
-        lines += [
-            f"{pose.ligand}\t{pose.rank}\t{pose.affinity:.2f}"
-            f"\t{pose.rmsd_lb:.2f}\t{pose.rmsd_ub:.2f}"
-            for pose in self.run.poses
-        ]
+        for pose in self.run.poses:
+            cells = [pose.ligand, str(pose.rank), f"{pose.affinity:.2f}"]
+            if strained:  # an unmeasured pose keeps its empty cell, so the columns line up
+                cells.append(f"{pose.strain.kcal:.1f}" if pose.strain is not None else "")
+            cells += [f"{pose.rmsd_lb:.2f}", f"{pose.rmsd_ub:.2f}"]
+            lines.append("\t".join(cells))
         text = "\n".join(lines)
         QGuiApplication.clipboard().setText(text)
         return text

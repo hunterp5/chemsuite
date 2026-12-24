@@ -27,6 +27,7 @@ from chemsuite.apps.viewer.workspace.poses import (
     RESCORED,
     DockedPoses,
     Pose,
+    PoseStrain,
     runs_from_json,
 )
 from chemsuite.apps.viewer.workspace.workspace import VERSION, MacromoleculeWorkspace
@@ -226,3 +227,85 @@ def test_damaged_poses_leave_the_rest_of_the_state_alone() -> None:
     saved = {"version": VERSION, "session": {"named": {}}, "view": {}, "poses": {"1ATP": "no"}}
     workspace = MacromoleculeWorkspace(store, saved, deferred=False)
     assert workspace.poses == {} and workspace.session() is not None
+
+
+# -- the strain a pose's geometry costs (``docs/QM_PLAN.md``, X1) ---------------------------------
+def test_a_pose_without_a_strain_saves_nothing_extra() -> None:
+    """Most poses have never been measured, and their documents must not grow a key for it."""
+    pose = Pose("ethanol", 1, -8.5, 0.0, 0.0, "molblock")
+    assert pose.strain is None and "strain" not in pose.to_json()
+    assert Pose.from_json(pose.to_json()) == pose
+
+
+def test_a_strain_comes_back_as_it_was_written() -> None:
+    found = PoseStrain(12.5, moved=0.42, settled=0.08, prepared="restrained", force_constant=0.1)
+    pose = Pose("ethanol", 1, -8.5, 0.0, 0.0, "molblock", strain=found)
+    again = Pose.from_json(pose.to_json())
+    assert again == pose and again.strain == found
+    assert again.strain.method == "gfn2" and again.strain.solvent == ""
+
+
+def test_a_strain_with_no_number_is_no_strain() -> None:
+    """An unmeasured pose must not read back as one measured at zero, which is the number a
+    pose with nothing wrong with it has."""
+    assert PoseStrain.from_json(None) is None
+    assert PoseStrain.from_json({}) is None
+    assert PoseStrain.from_json({"moved": 0.4}) is None
+    assert PoseStrain.from_json({"kcal": "lots"}) is None
+    assert PoseStrain.from_json({"kcal": True}) is None
+    assert PoseStrain.from_json({"kcal": 0.0}) == PoseStrain(0.0)
+
+
+def test_a_document_saved_before_strain_still_reads() -> None:
+    saved = {
+        "ligand": "ethanol",
+        "rank": 1,
+        "affinity": -8.5,
+        "rmsd_lb": 0.0,
+        "rmsd_ub": 0.0,
+        "molblock": "molblock",
+    }
+    pose = Pose.from_json(saved)
+    assert pose is not None and pose.strain is None
+
+
+def test_a_run_knows_whether_any_of_its_poses_was_measured() -> None:
+    """Any, not all: a canceled measurement keeps the poses it finished, and the column has to
+    appear for those."""
+    poses = tuple(Pose("ethanol", rank, -8.0, 0.0, 0.0, "block") for rank in (1, 2))
+    run = DockedPoses("1CRN", poses)
+    assert not run.strained
+    measured = run.with_strain({1: PoseStrain(3.0)})
+    assert measured.strained
+    assert measured.poses[0].strain is None and measured.poses[1].strain == PoseStrain(3.0)
+    assert [p.rank for p in measured.poses] == [1, 2], "strain does not re-rank"
+    assert not run.strained, "the run that went in is unchanged"
+
+
+def test_a_run_can_be_put_back_where_it_was_with_more_worked_out_about_it() -> None:
+    """A strain adds to a run rather than making one: it keeps its number and its place."""
+    store = AssetStore()
+    _add(store)
+    workspace = MacromoleculeWorkspace(store, deferred=False)
+    first = workspace.add_docked(RUN)
+    second = workspace.add_docked(DockedPoses("1ATP", RUN.poses[:1], RESCORED, scoring="vina"))
+    measured = first.with_strain({0: PoseStrain(9.5)})
+    moved = []
+    workspace.runsChanged.connect(moved.append)
+    assert workspace.replace_docked(measured)
+    assert moved == ["1ATP"]
+    assert workspace.runs("1ATP") == (measured, second), "in its own place, not at the end"
+    assert workspace.docked("1ATP", 1).poses[0].strain == PoseStrain(9.5)
+    assert workspace.docked("1ATP") == second, "still the newest run"
+
+
+def test_a_run_that_is_gone_is_not_put_back() -> None:
+    """The chemist removed it while the job was out: it is not to reappear."""
+    store = AssetStore()
+    _add(store)
+    workspace = MacromoleculeWorkspace(store, deferred=False)
+    first = workspace.add_docked(RUN)
+    assert workspace.drop_docked("1ATP", 1)
+    assert not workspace.replace_docked(first.with_strain({0: PoseStrain(9.5)}))
+    assert workspace.runs("1ATP") == ()
+    assert not workspace.replace_docked(DockedPoses("nobody", RUN.poses, number=1))

@@ -21,6 +21,11 @@ A path set in Settings (or forced by the IT policy) wins; otherwise the program 
 (retrosynthesis), OpenMM (minimization and simulation), REINVENT (generative design), gnina
 (docking with a network scoring the poses) and, on Windows, WSL for any of them running inside it.
 
+A program is listed here **and** in the ``external`` tuple of an application in ``core.suite``, and
+a test holds that the two agree: a program nothing sets up is a path the chemist can never fill in.
+So a new engine's entry arrives with the feature that uses it, not before it — xtb
+(``docs/QM_PLAN.md``) is written and measured in X0 and joins both lists in X1.
+
 A program is not offered where it cannot run: :attr:`ExternalTool.platforms` names the
 ``sys.platform`` values it is shown on, and :func:`visible_tools` hides the rest. The WSL entries
 are Windows-only; gnina has no macOS build at all (``docs/dock/g0-review.md``).
@@ -126,6 +131,18 @@ TOOLS: tuple[ExternalTool, ...] = (
         kind="folder",
         version_args=(),
         platforms=NOT_MACOS,
+    ),
+    ExternalTool(
+        "xtb",
+        "xtb",
+        "Grimme's xtb binary, for GFN2-xTB ligand strain. chemsuite can download it; a build "
+        "from conda-forge or a package manager works too.",
+        ("xtb",),
+        kind="file",
+        # chemsuite asks it for its version itself, and says what it found: xtb's own --version
+        # runs a whole program start-up, and the answer has to be read for a build the review
+        # found broken (``docs/qm/x0-review.md``)
+        version_args=(),
     ),
     ExternalTool(
         "wsl",
