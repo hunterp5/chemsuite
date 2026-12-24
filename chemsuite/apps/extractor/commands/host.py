@@ -27,7 +27,7 @@ from chemsuite.core.settings import EXTRACTOR_RECENT
 from chemsuite.core.suite import EXTRACTOR
 from chemsuite.ui.widgets.program import Program, ProgramWindow
 
-from . import draw, files, find
+from . import draw, export, files, find
 
 if TYPE_CHECKING:
     from chemsuite.ui.shell.jobs import Job, JobRunner
@@ -53,6 +53,8 @@ class ExtractorHost:
             menubar.OPEN_FILES: lambda paths: files.open_files(self, paths),
             menubar.SAVE: lambda: files.save(self),
             menubar.SAVE_AS: lambda: files.save_as(self),
+            menubar.EXPORT: lambda: export.ask_and_export(self),
+            menubar.TO_TABLE: lambda: export.ask_and_open(self),
             menubar.FIND: lambda: find.find(self),
             menubar.INSTALL: lambda: find.install(self),
         }

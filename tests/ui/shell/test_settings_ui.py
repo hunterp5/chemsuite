@@ -23,7 +23,9 @@ import sys
 from PySide6.QtGui import QKeySequence, QPalette
 from PySide6.QtWidgets import QApplication, QDialog
 
-from chemsuite.ui.shell.settings_hub import settings_hub
+from chemsuite.core.settings import TABLE_RECENT
+from chemsuite.ui.shell import recent
+from chemsuite.ui.shell.settings_hub import CACHE_ENV, settings_hub
 from tests.gui import gui
 
 pytestmark = gui
@@ -282,14 +284,27 @@ def test_external_tools_are_only_the_ones_the_table_runs(window) -> None:
 def test_open_recent_and_last_folder(window, tmp_path) -> None:
     path = tmp_path / "a.csv"
     path.write_text("ID\nX\n")
-    window._remember_path(path)
-    window._remember_path(tmp_path / "gone.csv")
+    recent.remember_place(TABLE_RECENT, path)
+    recent.remember_place(TABLE_RECENT, tmp_path / "gone.csv")
     window._fill_recent_menu()
     texts = [a.text() for a in window._recent_menu.actions()]
     assert texts[:2] == ["gone.csv (missing)", "a.csv"]
     assert window._start_folder() == str(tmp_path)
     window._recent_menu.actions()[-1].trigger()  # Clear Recent
     assert settings_hub().settings.files.recent == []
+
+
+def test_a_file_in_the_cache_is_not_remembered(qtbot, tmp_path, monkeypatch) -> None:
+    """Extractor's Open in Table leaves one there. A save that starts beside it would be lost."""
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path / "cache"))
+    before = settings_hub().settings.files.last_directory
+    recent.remember_place(TABLE_RECENT, tmp_path / "cache" / "handed" / "a.sdf")
+    settings = settings_hub().settings
+    assert not settings.get(TABLE_RECENT) and settings.files.last_directory == before
+    recent.remember_place(TABLE_RECENT, tmp_path / "mine" / "a.sdf")
+    settings = settings_hub().settings
+    assert len(settings.get(TABLE_RECENT)) == 1
+    assert settings.files.last_directory == str(tmp_path / "mine")
 
 
 def test_general_page_workers(window) -> None:

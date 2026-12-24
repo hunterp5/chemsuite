@@ -125,6 +125,9 @@ class Document:
         or a structure is reviewed."""
         self._watchers.append(changed)
 
+    def unwatch(self, changed: Callable[[], None]) -> None:
+        self._watchers.remove(changed)
+
     def open(self, contents: Contents, path: Path | None) -> None:
         """Put *contents* in place of what is here; *path* is the ``.csxt`` file they came from."""
         self.generation += 1

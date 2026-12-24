@@ -43,6 +43,18 @@ def _cell(value: object) -> object:
     return value
 
 
+def text_cell(sheet, text: str | None) -> object:
+    """*text* as a cell of a write-only *sheet*. openpyxl stores a text that starts with "=" as a
+    formula, so such a one says that it is text."""
+    if text and text[0] == "=":
+        from openpyxl.cell import WriteOnlyCell
+
+        cell = WriteOnlyCell(sheet, value=text)
+        cell.data_type = "s"
+        return cell
+    return text or None
+
+
 def read_xlsx(
     path: str | Path,
     *,

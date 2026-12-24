@@ -59,7 +59,7 @@ from chemsuite.apps.table.structures.structure_search import StructureQuery
 from chemsuite.chem.io.formats import read_filter, readable
 from chemsuite.core.logbook import audit
 from chemsuite.core.mols import molblock_of, smiles_of
-from chemsuite.core.settings import TABLE_RECENT, Settings, add_recent
+from chemsuite.core.settings import TABLE_RECENT, Settings
 from chemsuite.core.suite import TABLE
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell import ask, quitting, recent
@@ -795,13 +795,6 @@ class MainWindow(QMainWindow):
     def command_action(self, command_id: str) -> QAction:
         return self._commands[command_id]
 
-    def _remember_path(self, path: Path) -> None:
-        def change(settings: Settings) -> None:
-            add_recent(settings, str(path))
-            settings.files.last_directory = str(path.parent)
-
-        settings_hub().update(change)
-
     def _start_folder(self) -> str:
         folder = settings_hub().settings.files.last_directory
         return folder if folder and Path(folder).is_dir() else ""
@@ -1266,7 +1259,7 @@ class MainWindow(QMainWindow):
             window.statusBar().showMessage(f"Opened {path.name}", 4000)
             log.info("opened %s (%d rows, %d columns)", path, len(table), len(table.column_names))
             audit("open", path=path, rows=len(table))
-            self._remember_path(path)
+            recent.remember_place(TABLE_RECENT, path)
 
         self.jobs.run(f"Opening {path.name}…", work, opened)
 
@@ -1308,7 +1301,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"Saved {path.name}", 4000)
             log.info("saved %s (%d rows)", path, len(snapshot))
             audit("save", path=path, rows=len(snapshot))
-            self._remember_path(path)
+            recent.remember_place(TABLE_RECENT, path)
             saved.append(True)
 
         self.jobs.run(f"Saving {path.name}…", work, done, wait=True)

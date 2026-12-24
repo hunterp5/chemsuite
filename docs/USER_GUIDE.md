@@ -5980,10 +5980,9 @@ You can change any of these in Edit ▸ Settings ▸ Hotkeys.
 ## 19. Extractor
 
 Extractor is a program of its own for journal articles and US patents, started with the command
-`chemsuite-extractor` (`chemsuite-extractor article.pdf` opens that file). It is being built: so
-far it finds and reads the structures in a document, with their compound numbers and the data in its
-tables, puts scaffolds and their R-groups together, and you check and correct them; exporting comes
-next.
+`chemsuite-extractor` (`chemsuite-extractor article.pdf` opens that file). It finds and reads the
+structures in a document, with their compound numbers and the data in its tables, and puts scaffolds
+and their R-groups together. You check and correct them, then export them or open them in the table.
 
 - **File ▸ Open…** (Ctrl+O), or the button in the empty window, opens an article's PDF, a patent's
   zip as the USPTO publishes it, or an extraction saved before (`.csxt`). You can also drop a file on
@@ -6088,6 +6087,31 @@ row, with how many there are. The tabs are there only when a document has such a
   from every compound.
 - **The box over the list** shows **All**, **Unreviewed**, **Flagged**, **Not Joined**, **Accepted** or
   **Rejected**.
+
+### Exporting compounds
+
+- **File ▸ Export…** (Ctrl+Shift+E) writes the compounds to an **SD File**, **CSV** or **Excel**
+  workbook. An SD file keeps each structure as it is drawn, and lays out the joined ones; CSV and
+  Excel have SMILES.
+- **File ▸ Open in Table…** opens them in a new window of the table. They are a copy: what you
+  change there does not come back, and the table is not saved until you save it.
+- **Compounds**: **Accepted**, or **Not Rejected**, which adds those you have not reviewed. Many of
+  those can be misread, and the **Review** column says which they are.
+- **One row is one whole compound**, drawn or joined. Scaffolds, R-groups, other drawings with an open
+  end (`*`) and what is not a molecule are left out. A compound found several times, with the same
+  number and structure, is one row that lists its pages.
+- **The columns** are the compound's number; its values from the document's tables, with your
+  corrections, as they are printed (`>10`, `5 ± 1`); **Document**; **Page** (**Place** for a patent,
+  whose drawings and tables are counted separately); **Origin** (Drawn or Joined); **Review**; and
+  **Notes**.
+- Where two tables have a column with the same heading, each keeps its own, with its table's name:
+  **IC50 (nM) (Table 1)**. They need not be the same measurement. The parts of one table share theirs,
+  and two values for one compound there are both given ("5; 6").
+- **Notes** has what to be careful of: values read with low confidence that you have not corrected,
+  another structure with the same number, an isomer that the table names in words, and why an
+  unreviewed structure is flagged.
+- In Excel, a value that is only a number is a number, with its decimals as printed; everything else is
+  text.
 
 ### Settings and Log
 

@@ -23,7 +23,7 @@ never import each other; a bridge passes information between them.
   docking, MD, and later free energy. That is its name everywhere: not Macromolecule Viewer or
   Workbench. (The table's own 2D/3D panel is the **Browser**.)
 - **extractor** (`chemsuite-extractor`, `.csxt`): structures and their data out of journal articles
-  and US patents. Being built, milestone by milestone: `docs/EXTRACTOR_PLAN.md`.
+  and US patents. Its first version (M0 to M6, `docs/EXTRACTOR_PLAN.md`) is built.
 
 Each has its own jobs, status bar and Log; never report one's work in another's window. chemsuite
 replaces MolManager, whose 60-mixin window, `getattr` fallbacks and blind excepts are the
@@ -31,9 +31,10 @@ anti-pattern.
 
 Docs: `docs/ARCHITECTURE.md` (the layout, the rules and what enforces them), `docs/USER_GUIDE.md`
 (the chemists' reference), `docs/PLAN.md` (the first design). What is left to build is one open list
-per application — `docs/ROADMAP_TABLE.md` and `docs/ROADMAP_VIEWER.md` — with what belongs to
-neither in `docs/ROADMAP.md` (packaging above all); an item leaves its list when it ships, and the
-record of finished work, with the old roadmap as its appendix, is `docs/HISTORY.md`.
+per application — `docs/ROADMAP_TABLE.md`, `docs/ROADMAP_VIEWER.md` and
+`docs/ROADMAP_EXTRACTOR.md` — with what belongs to none in `docs/ROADMAP.md` (packaging above all);
+an item leaves its list when it ships, and the record of finished work, with the old roadmap as its
+appendix, is `docs/HISTORY.md`.
 
 ## Architecture
 

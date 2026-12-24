@@ -113,6 +113,10 @@ class Assembly:
         return made
 
 
+def low_confidence(head: str) -> str:
+    return f"{head} was read with low confidence"
+
+
 def _twins(found: Sequence[Joined]) -> dict[tuple, list[str]]:
     """The names each structure has within one table."""
     twins: dict[tuple, list[str]] = defaultdict(list)
@@ -132,7 +136,7 @@ def _notes(
         notes.append(f"The table says {one.isomer}")
     if others := [name for name in twins[one.key[:2], one.smiles] if name != one.label]:
         notes.append(f"The same structure as {', '.join(others)}")
-    notes += [f"{part.head or 'A part'} was read with low confidence" for part in one.parts
+    notes += [low_confidence(part.head or "A part") for part in one.parts
               if part.drawn is None and part.cell.sure < SURE
               and part.key not in contents.texts]  # fmt: skip
     notes += [f"{part.head or 'A part'} may have a carbon too many at its open end"

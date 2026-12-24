@@ -34,6 +34,8 @@ and the measurements behind it `docs/extractor/`.
   (`key_of`), so that searching on does not lose it, and a drawing in one is never edited in place.
   Every change goes through `Document.set_state` or `Document.redraw`: one undo stack, the canvas's
   own undo included.
+- **What is exported** is `workspace/export.py`: whole compounds only, one row each. Values of two
+  tables are never put in one column because their heads are the same; the parts of one table are.
 - `ui` knows no command: `commands/host.py` hands it a dictionary of them.
 - The document holds the article or patent itself, so it reopens anywhere as it was saved.
 

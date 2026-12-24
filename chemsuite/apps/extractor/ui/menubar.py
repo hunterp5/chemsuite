@@ -36,6 +36,7 @@ if TYPE_CHECKING:
 
 NEW, OPEN, SAVE, SAVE_AS = "new", "open", "save", "save_as"
 FIND, INSTALL = "find", "install"
+EXPORT, TO_TABLE = "export", "to_table"
 OPEN_FILES = "open_files"  # files dropped on the window, or chosen in Open Recent: (paths)
 #: Accept, Reject, Clear Review, Edit Structure, Next and Previous. In the list, A, R and E do.
 REVIEW_KEYS = ("Ctrl+Shift+Return", "Ctrl+Shift+Backspace", "Ctrl+Shift+U", "Ctrl+E", "Ctrl+Down",
@@ -61,6 +62,10 @@ def build(panel: ExtractorPanel, commands: Commands) -> QMenuBar:
     save.setShortcut(keys.Save)
     save_as = menu.addAction("Save As…", commands[SAVE_AS])
     save_as.setShortcut(QKeySequence("Ctrl+Shift+S"))
+    menu.addSeparator()
+    export = menu.addAction("Export…", commands[EXPORT])
+    export.setShortcut(QKeySequence("Ctrl+Shift+E"))
+    to_table = menu.addAction("Open in Table…", commands[TO_TABLE])
     review = panel.review
     edit = bar.addMenu("Edit")
     undo = edit.addAction("Undo", review.undo)
@@ -84,7 +89,7 @@ def build(panel: ExtractorPanel, commands: Commands) -> QMenuBar:
     def refresh() -> None:
         for action in (save, save_as, find):
             action.setEnabled(panel.document.source is not None)
-        for action in steps:
+        for action in (*steps, export, to_table):
             action.setEnabled(bool(panel.document.findings.structures))
         history = panel.document.history
         undo.setText(f"Undo {history.undo_label}" if history.can_undo else "Undo")

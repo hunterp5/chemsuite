@@ -36,7 +36,7 @@ pytest -m bench -s                       # performance targets at 200k rows
 |---|---|
 | `chemsuite/apps/table/` | The table (`chemsuite`): its window, tools and data work. `tools/` has one folder per menu feature. |
 | `chemsuite/apps/viewer/` | The Protein Viewer (`chemsuite-viewer`). |
-| `chemsuite/apps/extractor/` | extractor (`chemsuite-extractor`): structures out of articles and patents. Being built. |
+| `chemsuite/apps/extractor/` | extractor (`chemsuite-extractor`): structures and their data out of articles and patents |
 | `chemsuite/bridge/` | What the table and the viewer tell each other. |
 | `chemsuite/ui/` | The Qt they share: dialogs, docks, settings, 3D base. |
 | `chemsuite/chem/` | The chemistry they share. Must never import Qt (enforced by tests). |

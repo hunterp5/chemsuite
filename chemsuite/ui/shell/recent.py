@@ -27,7 +27,7 @@ from PySide6.QtWidgets import QMenu
 
 from chemsuite.core.settings import Settings, add_recent
 
-from .settings_hub import settings_hub
+from .settings_hub import cache_folder, settings_hub
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +46,19 @@ def remember(key: str, paths: Iterable[str | Path]) -> None:
         settings_hub().update_quietly(change)
     except OSError as error:  # the file itself was opened or saved: no reason to fail
         log.warning("the recent files could not be saved: %s", error)
+
+
+def remember_place(key: str, path: Path) -> None:
+    """Put *path* at the top of the list, and its folder where the next file dialog starts. Not one
+    that another program of the suite left in the cache folder: what is there is deleted."""
+    if path.resolve().is_relative_to(cache_folder().resolve()):
+        return
+
+    def change(settings: Settings) -> None:
+        add_recent(settings, str(path), key)
+        settings.files.last_directory = str(path.parent)
+
+    settings_hub().update(change)
 
 
 def fill(menu: QMenu, key: str, open_path: Callable[[Path], object]) -> None:

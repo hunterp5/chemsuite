@@ -118,6 +118,10 @@ reason. Test table: Table 2 of PMC13181495 (one scaffold, 12 compounds).
 
 ## M6. Export
 
+**Built 2026-12-24**: `docs/extractor/m6-review.md`. What differs from the plan: the choice is Accepted
+or Not Rejected, since `RowsChoice` is for a table's rows; and a heading that two tables share stays
+two columns.
+
 - **SDF, CSV and Excel**, accepted compounds by default (`RowsChoice`), with label, data, document,
   page and review state.
 - **Open in Table** writes an SDF and starts the table on it (`children.start_sibling`; the table
