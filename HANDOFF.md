@@ -19,8 +19,6 @@ Items older than December were carried over and not all rechecked.
   Browser; export both formats and read them back.
 - **Docking:** a run on an ensemble column (one conformer each by default), flexible side chains, and
   Rescore with MM/GBSA on a prepared protein: panel, tooltip, clipboard and Copy to Table.
-- **MD on 5GNK:** 1 ns, played while it runs, stopped near 0.4 ns and resumed, extended by 0.5 ns;
-  chemsuite closed mid-run and Resume; restraints (hinge, a distance, a frozen loop); Analyze….
 - **Trajectory Analysis on 4UJ1:** Ligand Interactions, the Stability preset, PCA and DCCM, play PC1,
   two runs ticked, a count of waters near the ligand.
 - **System Builder:** each new box shape built, drawn and simulated for a few ps.
@@ -28,7 +26,9 @@ Items older than December were carried over and not all rechecked.
 - **Alignment:** fetch 1ATP and AlphaFold's P17612, align, superpose on the pocket with a docked run and
   linked rows, undo, save and reopen.
 - **Torsions:** the profile in the viewer's pane; Fix Bad Torsions in the Browser and on a column.
-- **Surfaces pane** and **Open Recent** in the viewer: not tried yet.
+- **Surfaces pane** and **Open Recent** in the viewer: not tried yet. With the exact surface
+  (2026-12-23), before/after screenshots of a pocket and a whole protein, in both themes, are owed:
+  the shape is the same and the shading is not.
 - **Table tools:** the four Similarity dialogs; Generate's objective grid without Permeability; Prepare
   Reagents from a file into R-Groups on a Core; a similarity file screen with 3D on, canceled midway
   (known gap: its second stage does not stop on cancel).
@@ -48,6 +48,10 @@ Items older than December were carried over and not all rechecked.
   Metal; save and reopen of a window layout; gate 1 of the simulation plan (the osx-arm64 env).
 - **On the Mac:** `pharm_bench.py fetch` fails with `CERTIFICATE_VERIFY_FAILED`; `curl` the file into
   `samples/pharmacophore/download/` first.
+- **Owed on the PC:** `surface_bench.py pockets` and `proteins` on the four pockets whose files live
+  only there (4AGC, 5GNK, 3QRI, 5C03) and on 8SE3, against the phase 2 targets in
+  `docs/SURFACE_DETAIL_PLAN.md`. Only 1ATP could be measured on the Mac. 3QRI is the one that had
+  83 false bubbles at Fine, so it is the one that shows the fix.
 - **Owed on the PC:** gnina's **Test** button (Settings ▸ External, G2) has never been pressed
   against the real 1.3.3 install — it was written on the Mac, where gnina is not offered. Set the
   two paths below and check that Test reports the version, and that clearing the libraries folder
@@ -68,6 +72,10 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
 - **Windows, `pytest -n`:** workers sometimes die with an access violation in shared GUI teardown
   (`tests/gui.py`), in `theme.py` `_set_style`, or in the viewer's `commands/md` and `commands/dock`
   tests, and the run may hang at 99%. Rerun the files that matter with `-n 0`.
+- **macOS, `pytest -n 8`, seen once (2026-12-23):**
+  `test_toggle_menu.py::test_interactions_are_ticked_one_after_another`: the Ligand toggle menu was
+  no longer visible after Show Interactions was clicked. The file passes on its own (5 of 5), and
+  nothing it touches was changed; it looks like menu visibility under load.
 - **macOS, intermittent:** a test process dies with a segmentation fault in shiboken's
   `mainThreadDeletionHandler`, in a main window's event (seen twice on 2026-12-23, one of them in
   `commands/md/test_minimize_ui.py`). PySide deletes there what another thread let go of.

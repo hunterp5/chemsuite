@@ -60,17 +60,20 @@ H0–H4 and the table screen (H7, H9–H11) are built; the engine is shared chem
 
 ## Surfaces ([SURFACE_DETAIL_PLAN.md](SURFACE_DETAIL_PLAN.md))
 
-Phase 1 of 6 is done (the benchmark, 2026-12-22). Real pockets are rougher than the two-atom case:
-RMS error 0.17–0.19 Å at Normal and still 0.05–0.06 Å at 0.15 Å.
+Phases 1 and 2 of 6 are done (the benchmark 2026-12-22; the exact surface 2026-12-23, approved by
+the user with the plan's targets). Every vertex of the SES, SAS and vdW kinds now sits on the true
+surface with the true normal — RMS 0.004 Å and 0.0° on the 1ATP pocket at Very Fine, from 0.17 Å and
+18° — and the false bubbles are gone. **The other four pockets' files are on the PC and the measured
+run there is owed** (`HANDOFF.md`).
 
-- **Phase 2, the exact surface** (Quan & Stamm's method, our own code in numba), starts with a
-  defect: `look/surface.py::_signed_distance` rounds centers to the grid, which makes false bubbles
-  inside the protein (3QRI: 83 vertices more than 1 Å off at Fine). A throwaway version with that
-  fixed cut the RMS error from 0.08–0.09 to 0.002–0.004 Å and made the normals exact.
-- Then the finer grid built in blocks, hydrogens as an option, and canceling a build that has
-  started. **Waiting on the user:** the proposed targets, and the go-ahead for phase 2.
-- **Waiting on the user** as well: whether the hydrophobicity colors (purple to green) change for
-  atoms and cartoons too, not only surfaces.
+- **Phase 3, the finer grid built in blocks**, is next, and is what is left between the surface and
+  the targets: at Normal a groove 0.08 Å wide is still missed, because detail is the grid's to
+  catch, and memory (500–760 MB at the fine spacings) is the grid's too. It adds **Very Fine**
+  (0.25 Å) and **Ultra** (0.15 Å), and cancel between blocks.
+- Then hydrogens as an option (phase 4), crisp creases (phase 5: the few vertices that keep the
+  mesh's normal rather than their own are the ones to split), and the docs (phase 6).
+- **Waiting on the user:** whether the hydrophobicity colors (purple to green) change for atoms and
+  cartoons too, not only surfaces.
 
 ## Simulation
 

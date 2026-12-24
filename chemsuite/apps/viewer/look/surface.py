@@ -38,6 +38,7 @@ the surface takes the atoms' colors and selection.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -47,6 +48,7 @@ from scipy.spatial import cKDTree
 from chemsuite.chem.molview.elements import vdw_radii
 
 from ..structure.model import Structure
+from . import exact
 from .mesh import VERTEX_FLOATS, Mesh
 
 SES, SAS, VDW, BLOB = "ses", "sas", "vdw", "blob"
@@ -136,8 +138,14 @@ def build(
     atoms: np.ndarray,
     model: int = 0,
     options: SurfaceOptions = BLOB_OPTIONS,
+    cut: Callable[[Mesh], Mesh] | None = None,
 ) -> Mesh:
-    """The surface of ``atoms`` (indices), owned by those atoms."""
+    """The surface of ``atoms`` (indices), owned by those atoms.
+
+    *cut* keeps a part of it (:func:`.mesh.carve`, for a pocket's wall). It is applied to the
+    mesh the grid gives, before each vertex is placed exactly, because a pocket keeps about an
+    eighth of the grid's vertices and only those kept are worth placing.
+    """
     atoms = np.asarray(atoms, np.int64)
     if not len(atoms):
         return Mesh.empty()
@@ -163,11 +171,54 @@ def build(
         triangles = _triangles(quads)
         positions = smooth(origin + vertices * step, triangles, SMOOTHING[options.smoothing])
         normals = vertex_normals(positions, triangles)
+    mesh = _owned(positions, normals, triangles, centers, atoms)
+    if cut is not None:
+        mesh = cut(mesh)
+    if options.kind == BLOB or not len(mesh):
+        return mesh
+    return _placed(mesh, centers, vdw, options, step)
+
+
+def _owned(
+    positions: np.ndarray,
+    normals: np.ndarray,
+    triangles: np.ndarray,
+    centers: np.ndarray,
+    atoms: np.ndarray,
+) -> Mesh:
+    """One mesh of the pieces the grid gives, each vertex owned by its nearest atom."""
     _, nearest = cKDTree(centers).query(positions)
     out = np.empty((len(positions), VERTEX_FLOATS), np.float32)
     out[:, :3] = positions
     out[:, 3:] = normals
     return Mesh(out, triangles, atoms[nearest])
+
+
+def _placed(
+    mesh: Mesh, centers: np.ndarray, vdw: np.ndarray, options: SurfaceOptions, step: float
+) -> Mesh:
+    """*mesh*, from the grid, with every vertex moved onto the exact surface and given its
+    true normal there (:func:`.exact.project`). A vertex the exact surface does not reach
+    keeps where the grid put it.
+
+    A crease has two true normals and the grid gives it one vertex, shared by the faces of
+    both sides, so for some of them the exact normal faces away from the face it lights.
+    Those vertices keep the mesh's own normal, the average of their faces, which is what
+    shading a shared vertex wants; splitting them is phase 5 of the plan.
+    """
+    grown = vdw + (0.0 if options.kind == VDW else options.probe)
+    depth = options.probe if options.kind == SES else 0.0
+    moved, exact_normals = exact.project(
+        mesh.positions.astype(np.float64), centers, grown, depth, 2 * step + 1.0
+    )
+    placed = (exact_normals != 0).any(axis=1)
+    positions = np.where(placed[:, None], moved, mesh.positions)
+    own = vertex_normals(positions, mesh.triangles)
+    facing = placed & (np.einsum("ij,ij->i", exact_normals, own) > 0)
+    vertices = np.empty_like(mesh.vertices)
+    vertices[:, :3] = positions
+    vertices[:, 3:] = np.where(facing[:, None], exact_normals, own)
+    return Mesh(vertices, mesh.triangles, mesh.owner)
 
 
 def _triangles(quads: np.ndarray) -> np.ndarray:
@@ -245,7 +296,32 @@ def _signed_distance(
             squared += (grid.reshape(shape_k) - centers[nearest, k].astype(np.float32)) ** 2
         region = tuple(slice(int(lo), int(h)) for lo, h in zip(low, high, strict=True))
         np.minimum(out[region], np.sqrt(squared) - np.float32(radius), out=out[region])
+    _refine(out, centers, rounded, origin, step)
     return out
+
+
+def _refine(
+    out: np.ndarray, centers: np.ndarray, rounded: np.ndarray, origin: np.ndarray, step: float
+) -> None:
+    """The points of *out* near the surface, worked out again against the true centers.
+
+    The transform above finds each point's nearest atom from centers rounded to the grid, so
+    the atom it hands back is sometimes not the nearest one and the distance comes out too
+    large — never too small — by at most ``sqrt(3) * step``, which puts small false bubbles of
+    'outside' inside the protein. Only points within that of the surface can have the wrong
+    sign, and for each radius one query of the true centers settles them exactly. The band is
+    twice that, because the SES reads the field again a grid step the other side of the
+    surface (:func:`_field`), and those points are to be right as well.
+    """
+    band = np.flatnonzero(np.abs(out.reshape(-1)) <= np.float32(2 * np.sqrt(3.0) * step))
+    if not len(band):
+        return
+    points = origin + np.stack(np.unravel_index(band, out.shape), axis=1) * step
+    best = np.full(len(points), np.inf)
+    for radius in np.unique(rounded):
+        away, _ = cKDTree(centers[rounded == radius]).query(points, workers=-1)
+        np.minimum(best, away - radius, out=best)
+    out.reshape(-1)[band] = best.astype(np.float32)
 
 
 def smooth(positions: np.ndarray, triangles: np.ndarray, passes: int) -> np.ndarray:

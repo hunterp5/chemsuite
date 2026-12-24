@@ -2838,6 +2838,11 @@ aligned.
     grid it is made on is), **Smoothing** (Off, Low or High; not for Gaussian), and
     **Distance**, how far from the ligand or selection a pocket's surface reaches (3, 5, 8 or
     12 Å). A molecular surface of a large protein takes a few seconds, in the background.
+
+    The grid decides what the surface's shape is; where each point of it goes is then worked
+    out from the atoms themselves, so a vertex sits on the true surface and is lit by the true
+    normal there whatever the Quality. Quality says how much detail is caught, not how
+    accurately it is placed: a narrow groove is missed at Coarse and found at Fine.
   - **Electrostatics** colors the surface by the Coulomb potential 1.4 Å above it (as
     ChimeraX does), by default red at −10 through white to blue at +10 kcal/(mol·e), with a
     dielectric of 4r and the charges within 15 Å. Amino acids and nucleotides take Amber's

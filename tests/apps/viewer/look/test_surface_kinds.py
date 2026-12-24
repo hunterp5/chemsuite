@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.spatial import cKDTree
 
 from chemsuite.apps.viewer.look import mesh, surface
 from chemsuite.apps.viewer.look.surface import SurfaceOptions
@@ -62,6 +63,29 @@ def test_a_lone_atom_is_a_sphere_of_the_right_size(kinase, kind, probe, area) ->
     assert distance.mean() == pytest.approx(radius, abs=0.05)
     assert np.abs(distance - radius).max() < 0.15
     assert _area(m) == pytest.approx(4 * np.pi * radius**2, rel=area)
+
+
+def test_the_grid_s_distances_are_the_true_ones_near_the_surface(lysozyme: Structure) -> None:
+    """The grid's nearest atom comes from centers rounded to it, which can only report a
+    point further from the surface than it is. Deep inside the protein that reads as
+    "outside", and those were the false bubbles the surface had before 2026-12-23.
+    """
+    atoms = np.flatnonzero((lysozyme.element != 1) & select(lysozyme, "protein"))
+    centers = lysozyme.xyz(0)[atoms].astype(np.float64)
+    radii = vdw_radii(lysozyme.element[atoms]).astype(np.float64) + surface.PROBE
+    spacing = 0.5
+    reach = float(radii.max()) + 3 * spacing
+    origin, step, shape = surface._grid(centers, reach, spacing, surface.MAX_FIELD_VOXELS)
+    field = surface._signed_distance(centers, radii, origin, step, shape)
+    band = np.abs(field) < 2 * step  # near enough to the surface to decide where it runs
+    points = origin + np.stack(np.nonzero(band), axis=1) * step
+    true = np.full(len(points), np.inf)
+    for radius in np.unique(radii):  # the true distance: no rounding anywhere
+        away, _ = cKDTree(centers[radii == radius]).query(points, workers=-1)
+        np.minimum(true, away - radius, out=true)
+    # the grid rounds radii to 0.05 Å, which is its own half of that and no more
+    assert np.abs(field[band] - true).max() < 0.03
+    assert (np.sign(field[band]) == np.sign(true)).mean() > 0.9999
 
 
 def test_the_ses_lies_between_the_atoms_and_the_probe_s_reach(lysozyme: Structure) -> None:

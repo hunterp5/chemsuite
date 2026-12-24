@@ -24,6 +24,7 @@ built from the atoms near enough to shape that piece, not from all of them, and 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import partial
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -74,7 +75,8 @@ def build(
         return meshes.Mesh.empty()
     away, _ = cKDTree(near).query(structure.xyz(model)[atoms])
     shaping = atoms[away <= reach + 2 * options.probe + MARGIN]
-    return meshes.carve(build_surface(structure, shaping, model, options), near, reach)
+    cut = partial(meshes.carve, points=near, distance=reach)
+    return build_surface(structure, shaping, model, options, cut)
 
 
 def potential(
