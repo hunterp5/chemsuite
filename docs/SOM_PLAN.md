@@ -525,7 +525,7 @@ blind one. It is labelled that way wherever it is quoted.
 
 ### The decision at the end of C1
 
-**What the numbers recommend, for the user to accept or overrule: ship 3A4, and only 3A4.**
+**Decided by the user 2026-12-23, as the numbers recommend: ship 3A4, and only 3A4.**
 
 3A4 at Spearman 0.753 and R² 0.570 ranks compounds well enough to be useful, has the most data
 by half again, and is the isoform a medicinal chemist asks about first — it is the one that

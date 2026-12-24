@@ -25,8 +25,8 @@ Packaging outranks all of them and is not this file's (see [ROADMAP.md](ROADMAP.
   `apps/table/metabolism/` or the app. Three things come first: **the OpenADMET source's license**,
   unsettled, and nothing fitted from it ships until it is answered; a held-out slice that is not
   the challenge test set; and the regression path through `apps/table/qsar/apply.py`, so phase C
-  writes no third runtime beside pKa's and the sites-of-metabolism trees'. **Waiting on the user:**
-  whether to ship 3A4 alone, as the plan recommends.
+  writes no third runtime beside pKa's and the sites-of-metabolism trees'. **Decided 2026-12-23:
+  3A4 ships alone**, as the plan recommends.
 - **Sites of metabolism in 3D**: the Browser shades nothing in its 3D view. Decide first whose atom
   numbering governs there.
 - **The endpoints nobody has started**: plasma protein binding, blood-brain barrier, Ames. hERG,
@@ -150,7 +150,6 @@ defects** phase 0 found are still worth reporting to MolecularAI.
 
 ## Waiting on the user
 
-- CYP inhibition: 3A4 only, as the plan recommends?
 - REINVENT's reaction filter: a box for retro SMARTS, a second template set, or leave it out?
 - Sketcher: where text and colors are saved (K6), and the ChemDraw hotkey list.
 - 2D-only work on a 3D column: the two options in [conformers/scale.md](conformers/scale.md).
