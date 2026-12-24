@@ -149,6 +149,43 @@ Measured only on macOS, where gnina is not offered: **the Test button has not be
 against the real 1.3.3 install**, which is owed on the PC (`HANDOFF.md`). The Dock dialog still
 has no Engine row; that is G4.
 
+## G3, built 2026-12-23
+
+`run.py` is both engines now: **which program docks a run is the options it is handed** —
+`vina.Options` or `gnina.Options`, the latter with the `Program` to run — so one pool, one
+progress count, one cancel and one "keep what finished" serve both, and `dock.py` needs no
+second path. `GninaError` joins `VinaError` as a failure of one ligand beside the others.
+Gnina's `score_only` gives back a whole pose with the network's numbers where Vina's gives an
+energy alone, so a rescore through gnina carries CNNscore and CNNaffinity with it.
+
+**Gnina runs one ligand at a time** (`run.engine_workers`). The work is on the GPU, which is
+one device that gnina offers no way to share: a second process takes a second copy of the
+network's memory on the same card and the two contend for it. Vina keeps filling the machine,
+one ligand per hardware thread but one. `--no_gpu` is one at a time as well, for want of a
+measurement — gate 3 timed one CPU ligand, not several at once.
+
+**The two engines disagree about which pose is best**, and that reaches further than the
+panel: a ligand docked as several conformers has their poses gathered and ranked afresh
+(`dock._merged`), which sorted by energy and so threw away the network's ordering. It sorts
+with `run.best_first` now — Vina's energy, or gnina's own `--pose_sort_order` — over the real
+disagreement this document measured, where the better energy carries the worse CNN score. A
+pose missing the number it would be sorted on goes last.
+
+**The flags, re-read against this document rather than the binary.** Everything the app sends
+is in the table above or in gate 1's own run: the box's six, `--seed`, `--exhaustiveness`,
+`--num_modes`, `--cpu=1`, `--cnn_scoring`, `--pose_sort_order`, `--min_rmsd_filter` (never
+`--energy_range`, which a test holds), `--device`/`--no_gpu`, `--receptor`, `--ligand`,
+`--out`, `--score_only`. Two have never been through the real 1.3.3: **`--flex`**, since G1
+was driven against a rigid receptor, and a **run of more than one ligand**. Both are owed on
+the PC (`HANDOFF.md`).
+
+**Open, and unmeasured: `--cpu`.** One ligand at a time with `--cpu=1` leaves the machine
+mostly idle while a search that dominates the time runs on one thread. Gate 3's 70.2 s was
+measured at `--cpu=1`, so raising it changes a frozen number and is not done here.
+
+`tests/apps/viewer/dock/test_run.py` (17) stands gnina in for itself as before: no test runs
+it. The Dock dialog still offers no choice of engine — that is G4.
+
 ## Notes for G1
 
 - **The ligand goes in as SDF and comes back as SDF.** Gnina writes the scores as the SD tags

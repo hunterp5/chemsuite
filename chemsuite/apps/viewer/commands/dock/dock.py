@@ -609,10 +609,10 @@ def _dock_job(
             results = many(receptor, [mol for _i, mol in usable], box, options,
                            progress=job.report, cancel=job.cancel_token, cache=cache)  # fmt: skip
         except Canceled as stop:  # the ligands that finished are still worth their rows
-            kept = _merged(canceled_partial(stop), usable, options.poses)
+            kept = _merged(canceled_partial(stop), usable, options.poses, options)
             measured = control_rmsd(kept, names, control)
             raise Canceled((receptor, kept, skipped, names, measured)) from stop
-        merged = _merged(results, usable, options.poses)
+        merged = _merged(results, usable, options.poses, options)
         return receptor, merged, skipped, names, control_rmsd(merged, names, control)
 
     def done(result) -> None:
@@ -662,15 +662,20 @@ def control_rmsd(
 
 
 def _merged(
-    results: Sequence[run.Docked], usable: Sequence[tuple[int, Chem.Mol]], keep: int
+    results: Sequence[run.Docked],
+    usable: Sequence[tuple[int, Chem.Mol]],
+    keep: int,
+    options: run.Settings | None = None,
 ) -> list[run.Docked]:
     """One result a ligand, with its ``index`` back on the input it came from.
 
     The engine counted only the conformers it was given, several of which can belong to one
     ligand (and blank inputs were not sent at all), so the poses of a ligand's conformers are
-    gathered here, sorted by affinity and ranked afresh, at most *keep* of them: the chemist
-    asked for that many poses of the ligand. A ligand fails only when every one of its
-    conformers did, and then it carries the first error.
+    gathered here and ranked afresh, at most *keep* of them: the chemist asked for that many
+    poses of the ligand. They are sorted as *options*' own engine sorts poses
+    (:func:`~...dock.run.best_first`) — Vina's energy, or gnina's ``--pose_sort_order``, which
+    is the network's score and not the energy at all. A ligand fails only when every one of
+    its conformers did, and then it carries the first error.
 
     Vina reports each pose's RMSD against the best pose of its own run, so where a ligand was
     docked as several conformers those numbers are each within one conformer's run.
@@ -690,7 +695,7 @@ def _merged(
             errors[row] = docked.error
     out: list[run.Docked] = []
     for row in order:
-        best = sorted(poses[row], key=lambda pose: pose.affinity)[: max(1, keep)]
+        best = run.best_first(poses[row], options)[: max(1, keep)]
         ranked = tuple(replace(pose, rank=k) for k, pose in enumerate(best, 1))
         out.append(run.Docked(row, ranked, "" if ranked else errors[row]))
     return out

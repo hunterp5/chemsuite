@@ -74,6 +74,11 @@ Items older than December were carried over and not all rechecked.
   against the real 1.3.3 install — it was written on the Mac, where gnina is not offered. Set the
   two paths below and check that Test reports the version, and that clearing the libraries folder
   makes it report the `libcudnn.so.9` failure instead.
+- **Owed on the PC:** gnina over **more than one ligand** (G3, 2026-12-23) and with a **flexible
+  receptor**. `run.py` docks a run with either engine now, gnina's ligands one at a time, but G1 was
+  driven against the real binary over a single rigid-receptor ligand, so `--flex` through gnina and
+  a library run have never happened. Nothing in the app can choose gnina yet (that is G4), so the
+  run has to be started from `scripts/review/gnina_bench.py` or a REPL until then.
 - **On the PC:** gnina is in WSL at `/usr/local/bin/gnina` and needs
   `/home/hp/miniconda3/envs/gnina-cuda/lib` on `LD_LIBRARY_PATH`. OpenMM is
   `C:/Users/hunte/miniforge3/envs/cs-sim-m0/python.exe` (`CHEMSUITE_OPENMM_PYTHON`). REINVENT is the WSL

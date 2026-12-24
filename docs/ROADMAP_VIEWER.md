@@ -15,7 +15,7 @@ interpreter. Each phase is usable on its own, and a big one starts in plan mode.
 
 ## The order worth working in
 
-1. **Docking's second half** — Gnina G3–G5, then pocket detection, receptor ensembles and PLIF
+1. **Docking's second half** — Gnina G4–G5, then pocket detection, receptor ensembles and PLIF
    across poses. Pocket detection is the step logically *before* docking and its absence means the
    user must already know where the site is.
 2. **Pharmacophore accuracy** (H8's open gates), then H5 and H6.
@@ -26,12 +26,13 @@ interpreter. Each phase is usable on its own, and a big one starts in plan mode.
 ## Docking ([dock/g0-review.md](dock/g0-review.md))
 
 Vina ships bundled and docks; gnina's gates are frozen, its Qt-free engine is written and it is
-configured in Settings ▸ External (G0 and G1, 2026-12-22; G2, 2026-12-23). Gnina redocks 80U into
-5GNK at **0.66 Å against Vina's 1.11 Å**. Nothing in the app can run it yet: the Dock dialog has no
-Engine row until G4.
+configured in Settings ▸ External (G0 and G1, 2026-12-22; G2 and G3, 2026-12-23). Gnina redocks
+80U into 5GNK at **0.66 Å against Vina's 1.11 Å**, and `dock/run.py` docks a whole run with either
+engine, gnina's ligands one at a time because they share one GPU. Nothing in the app can choose it
+yet: the Dock dialog has no Engine row until G4. **Open from G3:** gnina gets `--cpu=1`, which is
+what gate 3's 70.2 s was measured at, and one ligand at a time leaves the rest of the machine idle;
+whether that ligand's search should have more threads is unmeasured.
 
-- **G3**: one worker on the GPU. **Check every flag taken from Vina against the real binary**:
-  gnina has no `--energy_range`, and `Options.min_rmsd` replaces it.
 - **G4**: the Engine row in the dialog and the CNN columns —
   gnina's network reorders poses by `CNNscore` rather than energy. **G5**: covalent docking, which
   Vina 1.2.x cannot do at all and gnina 1.3 can (`--covalent_*`).

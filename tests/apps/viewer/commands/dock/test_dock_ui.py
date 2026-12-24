@@ -400,6 +400,25 @@ def test_a_ligand_fails_only_when_every_conformer_of_it_did() -> None:
     assert not merged[0].error and merged[1].error
 
 
+def test_a_gnina_runs_conformers_are_ranked_by_the_network_not_the_energy() -> None:
+    """A ligand docked as several conformers has their poses gathered and ranked afresh, and
+    for gnina that ranking is the network's score: the better Vina energy can sit below it."""
+    from chemsuite.apps.viewer.dock import gnina
+
+    mol = _mol()
+    usable = [(0, mol), (0, mol)]
+    results = [
+        dock_run.Docked(0, (Pose(mol, 1, -9.30, cnn_score=0.489),)),
+        dock_run.Docked(1, (Pose(mol, 1, -8.37, cnn_score=0.655),)),
+    ]
+    merged = dock._merged(results, usable, 9, gnina.Options())
+    assert [p.cnn_score for p in merged[0].poses] == [0.655, 0.489]
+    assert [p.rank for p in merged[0].poses] == [1, 2]
+    # the same poses from the bundled Vina rank by the energy instead
+    vina_merged = dock._merged(results, usable, 9)
+    assert [p.affinity for p in vina_merged[0].poses] == [-9.30, -8.37]
+
+
 def test_a_control_ligand_is_docked_with_the_run_and_measured(opened, qtbot, monkeypatch) -> None:
     """The protein's own ligand, redocked: it goes to Vina with the rest, and how far its
     best pose landed from where it started is kept with the run."""
