@@ -1,0 +1,60 @@
+compound,smiles,page,table,heading,value
+Dyngo-4a,Oc1cc(O)c(/C=N/NC(=O)c2cc3ccccc3cc2O)cc1O,2,,,
+23,OC(=O)c1cn(-c2ccc(-c3ccc(C(=O)N4CCNCC4)cc3)cc2)cc(O)c1=O,2,,,
+MU262,c1(CC)nn2c(O)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(F)cc7,2,,,
+MU876,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,2,,,
+1,c1(CC)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],5
+3,c1nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1,4,Table 1,MUS81 IC50 [μM],>50
+4,c1nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>50
+5,c1(CC)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1,4,Table 1,MUS81 IC50 [μM],>5
+6,c1(CC)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(C(F)(F)F)cc7,4,Table 1,MUS81 IC50 [μM],10.5
+7,c1(CC)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(OC)cc7,4,Table 1,MUS81 IC50 [μM],>25
+8,c1(CC)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(S(C)(=O)=O)cc7,4,Table 1,MUS81 IC50 [μM],12.2
+9,c1(CC)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(N8CCOCC8)cc7,4,Table 1,MUS81 IC50 [μM],10
+10,c1(CC)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1C7CCCCC7,4,Table 1,MUS81 IC50 [μM],12.6
+11,c1(C(C)C)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>10
+12,c1(-c7cccc8ccccc78)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1,4,Table 1,MUS81 IC50 [μM],1.8
+13,c1(-c7ccccc7Oc7ccccc7)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1,4,Table 1,MUS81 IC50 [μM],7.8
+14,c1(-c7cccc8ccccc78)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1,4,Table 1,MUS81 IC50 [μM],3.1
+15,c1(-c7ccccc7)nn2c(N)c(-c7nc8ccccc8[nH]7)nnc2c1,4,Table 1,MUS81 IC50 [μM],10
+16,c1(CC)nn2cc(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>10
+17,c1(CC)nn2c(C)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>10
+18,c1(CC)nn2c(O)c(-c7nc8ccccc8[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],<1
+19,c1(CC)nn2c(N)c(-c7ccc(F)cc7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>25
+20,c1(CC)nn2c(O)c(-c7ncccn7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>40
+21,c1(CC)nn2c(N)c(-C(N)=O)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>50
+22,c1(CC)nn2c(N)c(-c7nc8ccccc8n7Cc7ccccc7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],8
+23 (Table 1),c1(CC)nn2c(O)c(-c7nc8ccccc8n7CCN(C)C)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>10
+24,c1(CC)nn2c(O)c(-c7nc8ccccc8n7CCN7CCOCC7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>10
+25,c1(CC)nn2c(O)c(-c7nccn7C)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],>40
+26,c1(CC)nn2c(O)c(-c7nc8CNCCc8[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],30
+27,c1(CC)nn2c(N)c(-c7ncc[nH]7)nnc2c1-c7ccc(F)cc7,4,Table 1,MUS81 IC50 [μM],5
+28,Nc1c(-c2nc3ccccc3[nH]2)cnc2c(-c3ccc(F)cc3)c(CC)nn12,4,Table 1,MUS81 IC50 [μM],>10
+2,c1(-c7ccco7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],7.8
+29,c1(-c7cccs7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],1.5
+30,c1(-c7ccco7)cc(NC(=O)-c7cc(C8CCCCC8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],6.5
+31,c1(-c7occc7C)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],4.5
+32,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],0.5
+33,c1(Cc7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],4.5
+34,c1(C7CCCCC7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>10
+35,c1(-c7ccccc7)c(C)c(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>10
+36,c1(-c7ccccc7)cc(NC(=O)-c7cc(C)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],6
+37,c1(-c7ccco7)cc(NC(=O)-c7cc(C8CCCCC8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>10
+38,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8Br)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>10
+39,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccc(OC(F)(F)F)cc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],8
+40,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccc(OC)cc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>10
+41,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)no7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],1.8
+42,c1(-c7ccccc7)cc(NC(=O)-c7csc(-c8ccccc8)n7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>10
+43,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)sn7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>1
+44,c1(-c7ccccc7)cc(NC-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],>10
+46,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(C)n1,5,Table 2,MUS81 IC50 [μM],>10
+47,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-c7ccccc7)n1,5,Table 2,MUS81 IC50 [μM],>10
+48,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-c7ncccn7)n1,5,Table 2,MUS81 IC50 [μM],>10
+49,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-c7nc(C)cc(OC)n7)n1,5,Table 2,MUS81 IC50 [μM],>10
+50,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(=CC(=O)N7)C(F)(F)F)n1,5,Table 2,MUS81 IC50 [μM],8
+51,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(=CC(=O)N7)COC)n1,5,Table 2,MUS81 IC50 [μM],>10
+52,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=C(C)C(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],7.5
+53,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(C)=CC(=O)N7C)n1,5,Table 2,MUS81 IC50 [μM],12
+54,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-c7cccc(O)n7)n1,5,Table 2,MUS81 IC50 [μM],7.5
+55,c1(-c7ccccc7)cc(NC(=O)-c7cc(-c8ccccc8)on7)n(-C7=NC(CC)=CC(=O)N7)n1,5,Table 2,MUS81 IC50 [μM],1
+45,CN(C(=O)c1cc(-c2ccccc2)on1)c1cc(-c2ccccc2)nn1-c1nc(C)cc(=O)[nH]1,5,Table 2,MUS81 IC50 [μM],>10

@@ -1,0 +1,95 @@
+compound,smiles,page,table,heading,value
+Sildenafil,CCCc1nn(C)c2c1nc([nH]c2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1,1,Table 1,% PDE5 Inhibition ± SEM,58.23 ± 2.33
+Sildenafil,,,Table 1,PDE5 IC50 (μM) ± SEM,0.0035
+Tadalafil,CN1CC(=O)N2C(CC3C(C2c2ccc4OCOc4c2)Nc2ccccc23)C1=O,1,,,
+Vardenafil,CCCc1nc(C)c2c(=O)[nH]c(nn12)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(CC)CC1,1,,,
+Avanafil,COc1ccc(CNc2nc(ncc2C(=O)NCc2ncccn2)N2CCCC2CO)cc1Cl,1,,,
+1,COc1ccc(CNc2c(CO)cnc3c(cc(C#N)cc23)C2CC2)cc1Cl,1,Table 1,% PDE5 Inhibition ± SEM,N/A
+1,,,Table 1,PDE5 IC50 (μM) ± SEM,0.000277
+2,COc1ccc(CNc2c3CN(CCc3nc3ccc(C#N)cc23)C(C)=O)cc1Cl,1,Table 1,% PDE5 Inhibition ± SEM,N/A
+2,,,Table 1,PDE5 IC50 (μM) ± SEM,0.000056
+3,O=Cc1c[nH]c2ccc(C#N)cc12,2,,,
+4a,O=Cc1cn(C)c2ccc(C#N)cc12,2,,,
+4b,O=Cc1cn(CCC)c2ccc(C#N)cc12,2,,,
+4c,O=Cc1cn(CC9CC9)c2ccc(C#N)cc12,2,,,
+4d,O=Cc1cn(CC(C)C)c2ccc(C#N)cc12,2,,,
+4e,O=Cc1cn(CCN(C)C)c2ccc(C#N)cc12,2,,,
+4f,O=Cc1cn(CCOC)c2ccc(C#N)cc12,2,,,
+4g,O=Cc1cn(Cc9ccncc9)c2ccc(C#N)cc12,2,,,
+5a,c1(CNc9ccc(OC)c(Cl)c9)cn(C)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,77.0 ± 4.87
+5a,,,Table 1,PDE5 IC50 (μM) ± SEM,2.65 ± 0.48
+5b,c1(CNc9ccc(OC)c(Cl)c9)cn(CCC)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,94.82 ± 2.58
+5b,,,Table 1,PDE5 IC50 (μM) ± SEM,2.46 ± 0.13
+5c,c1(CNc9ccc(OC)c(Cl)c9)cn(CC9CC9)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,86.33 ± 1.97
+5c,,,Table 1,PDE5 IC50 (μM) ± SEM,1.37 ± 0.30
+5d,c1(CNc9ccc(OC)c(Cl)c9)cn(CC(C)C)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,99.24 ± 2.72
+5d,,,Table 1,PDE5 IC50 (μM) ± SEM,1.72 ± 0.72
+5e,c1(CNc9ccc(OC)c(Cl)c9)cn(CCN(C)C)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,26.16 ± 3.85
+5e,,,Table 1,PDE5 IC50 (μM) ± SEM,N/A
+5e,,,Table 2,ChemPLP score (nitrile group near Gln775),84.93
+5e,,,Table 2,ChemPLP score (nitrile group toward the solvent area),72.21
+5e,,,Table 3,Solubility (ESOL),Moderately soluble
+5e,,,Table 3,Consensus LogP,3.49
+5e,,,Table 3,H-bond acceptors,3
+5e,,,Table 3,H-bond donors,1
+5e,,,Table 3,Lipinski violations,0
+5e,,,Table 3,GI absorption,High
+5e,,,Table 3,BBB Permeant,Yes
+5e,,,Table 3,Bioavailability score,0.55
+5e,,,Table 3,Papp × 10−6 cm/s−1) (RSD),5.62 (24.80)
+5f,c1(CNc9ccc(OC)c(Cl)c9)cn(CCOC)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,74.54 ± 1.95
+5f,,,Table 1,PDE5 IC50 (μM) ± SEM,10.36 ± 0.15
+5g,c1(CNc9ccc(OC)c(Cl)c9)cn(Cc9ccncc9)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,54.45 ± 4.21
+5g,,,Table 1,PDE5 IC50 (μM) ± SEM,N/A
+5h,c1(CNCc9ccc(OC)c(Cl)c9)cn(C)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,72.2 ± 1.25
+5h,,,Table 1,PDE5 IC50 (μM) ± SEM,1.25 ± 0.15
+5i,c1(CNCc9ccc8OCOc8c9)cn(C)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,23.6 ± 2.24
+5i,,,Table 1,PDE5 IC50 (μM) ± SEM,N/A
+5j,c1(CNCCN9CCOCC9)cn(C)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,10.5 ± 1.69
+5j,,,Table 1,PDE5 IC50 (μM) ± SEM,N/A
+5k,c1(CNCc9ccc(Cl)c(C(F)(F)F)c9)cn(C)c2ccc(C#N)cc12,2,Table 1,% PDE5 Inhibition ± SEM,73.41 ± 4.13
+5k,,,Table 1,PDE5 IC50 (μM) ± SEM,1.77 ± 0.39
+6,N#Cc1ccc2[nH]ccc2c1,2,,,
+7,N#Cc3ccc4n(S(=O)(=O)c1ccc(C)cc1)ccc4c3,2,,,
+8,[Br-].CC[N+](CC)(CC)[C@@H]3[C@@H](O)N(S(=O)(=O)c1ccc(C)cc1)c4ccc(cc43)C#N,2,,,
+9,COc5ccc(cc5Cl)N[C@@H]3[C@@H](O)N(S(=O)(=O)c1ccc(C)cc1)c4ccc(cc43)C#N,2,,,
+10,COc5ccc(cc5Cl)Nc3cn(S(=O)(=O)c1ccc(C)cc1)c4ccc(cc43)C#N,2,Table 1,% PDE5 Inhibition ± SEM,73.43 ± 7.50
+10,,,Table 1,PDE5 IC50 (μM) ± SEM,N/A
+10,,,Table 3,Solubility (ESOL),Poorly soluble
+10,,,Table 3,Consensus LogP,4.65
+10,,,Table 3,H-bond acceptors,4
+10,,,Table 3,H-bond donors,1
+10,,,Table 3,Lipinski violations,0
+10,,,Table 3,GI absorption,Low
+10,,,Table 3,BBB Permeant,No
+10,,,Table 3,Bioavailability score,0.55
+10,,,Table 3,Papp × 10−6 cm/s−1) (RSD),n.d.
+11a,O=Cc1c[nH]c2ccc(C#N)cc12,3,,,
+11b,O=Cc1cn(C(=O)OC(C)(C)C)c2ccc(C#N)cc12,3,,,
+12a,OC(=O)c1c[nH]c2ccc(C#N)cc12,3,,,
+12b,OC(=O)c1cn(C(=O)OC(C)(C)C)c2ccc(C#N)cc12,3,,,
+12c,OC(=O)c1c[nH]c2ccccc12,3,,,
+13a,N(Cc9ccc(OC)c(Cl)c9)C(=O)c1c[nH]c2ccc(C#N)cc12,3,,,
+13b,N(c9ccc(OC)c(Cl)c9)C(=O)c1cn(C(=O)OC(C)(C)C)c2ccc(C#N)cc12,3,,,
+13c,N(c9ccc(OC)c(Cl)c9)C(=O)c1c[nH]c2ccc(C#N)cc12,3,,,
+13d,N(Cc9ccc(OC)c(Cl)c9)C(=O)c1c[nH]c2ccccc12,3,,,
+13e,CN(Cc9ccc(OC)c(Cl)c9)C(=O)c1c[nH]c2ccc(C#N)cc12,3,,,
+14a,N(Cc9ccc(OC)c(Cl)c9)C(=O)c1cn(CCN(C)C)c2ccc(C#N)cc12,3,Table 1,% PDE5 Inhibition ± SEM,101.13 ± 4.99
+14a,,,Table 1,PDE5 IC50 (μM) ± SEM,0.0161 ± 0.007
+14a,,,Table 2,ChemPLP score (nitrile group near Gln775),85.17
+14a,,,Table 2,ChemPLP score (nitrile group toward the solvent area),N/A
+14a,,,Table 3,Solubility (ESOL),Moderately soluble
+14a,,,Table 3,Consensus LogP,3.19
+14a,,,Table 3,H-bond acceptors,4
+14a,,,Table 3,H-bond donors,1
+14a,,,Table 3,Lipinski violations,0
+14a,,,Table 3,GI absorption,High
+14a,,,Table 3,BBB Permeant,Yes
+14a,,,Table 3,Bioavailability score,0.55
+14a,,,Table 3,Papp × 10−6 cm/s−1) (RSD),2.83 (22.08)
+14b,N(c9ccc(OC)c(Cl)c9)C(=O)c1cn(CCN(C)C)c2ccc(C#N)cc12,3,Table 1,% PDE5 Inhibition ± SEM,47.54 ± 2.33
+14b,,,Table 1,PDE5 IC50 (μM) ± SEM,10.60 ± 1.99
+14c,N(Cc9ccc(OC)c(Cl)c9)C(=O)c1cn(CCN(C)C)c2ccccc12,3,Table 1,% PDE5 Inhibition ± SEM,66.14 ± 2.34
+14c,,,Table 1,PDE5 IC50 (μM) ± SEM,3.65 ± 0.97
+14d,CN(Cc9ccc(OC)c(Cl)c9)C(=O)c1cn(CCN(C)C)c2ccc(C#N)cc12,3,Table 1,% PDE5 Inhibition ± SEM,52.00 ± 6.68
+14d,,,Table 1,PDE5 IC50 (μM) ± SEM,4.90 ± 0.68

@@ -1,0 +1,124 @@
+compound,smiles,page,table,heading,value
+GRL-0617,Cc1ccc(N)cc1C(=O)N[C@H](C)c1cccc2ccccc12,2,,,
+1,Cc1ccc(NC2CNC2)cc1C(=O)N[C@H](C)c1cccc(-c2ccc(CNC3CCCC3)s2)c1,2,,,
+2,CCn1ccc(n1)-c1cc(-c2cnn(C)c2)cc(c1)[C@@H](C)NC(=O)c1cc(OCCN(C)C)ccc1C,2,,,
+3,Cn1cc(cn1)-c1cc(C2(CC2)NC(=O)c2cc(N3CCN(C)CC3)ccc2C)c2ccccc2n1,2,,,
+4,COC(=O)/C=C/C(=O)NNC(=O)CCc1ccccc1C(=O)N[C@H](C)c1cccc2ccccc12,2,,,
+5,Cc1cccc(NC(=S)NCCN(C)C)c1,2,,,
+6,Cc1ccc(C)c(Nc2ncnc3n(C)ncc23)c1,2,,,
+7,CC(C)c1cc(O)n2ncc(-c3ccccc3)c2n1,2,,,
+8,COc1ccc(Cl)cc1-n1cnnn1,2,,,
+9,CN1CCC(CC1)NC(=O)c1cccc(F)c1,2,,,
+10,O=C1CC2(CCNCC2)Oc2ccccc12,2,,,
+11,O=C1CC2(CCN(C)CC2)Oc2ccccc12,2,Table 1,RLKGG IC50 (μM),304 ± 50
+11,,,Table 1,LE,0.29
+12,O=C7CC8(CCN(C)CC8)Oc9c(C)cccc79,3,Table 1,RLKGG IC50 (μM),102 ± 17
+12,,,Table 1,LE,0.31
+13,O=C7CC8(CCN(C)CC8)Oc9cc(C)ccc79,3,Table 1,RLKGG IC50 (μM),221 ± 13
+13,,,Table 1,LE,0.28
+14,O=C7CC8(CCN(C)CC8)Oc9cc(OC)ccc79,3,Table 1,RLKGG IC50 (μM),38 ± 15
+14,,,Table 1,LE,0.32
+15,O=C7CC8(CCN(C)CC8)Oc9c(C)c(C)ccc79,3,Table 1,RLKGG IC50 (μM),27 ± 6
+15,,,Table 1,LE,0.34
+15,,,Table 2,RLKGG IC50 (μM),27 ± 6
+15,,,Table 2,LE,0.34
+16,O=C7CC8(CCN(C)CC8)Oc9c(C)c(OC)ccc79,3,Table 1,RLKGG IC50 (μM),30 ± 7
+16,,,Table 1,LE,0.32
+17,O=C1CC2(CCN(C)CC2)Oc3c4ccccc4ccc13,3,Table 1,RLKGG IC50 (μM),18 ± 6
+17,,,Table 1,LE,0.32
+18,O=C1CC2(CCN(C)CC2)Oc3c4CCCc4ccc13,3,Table 1,RLKGG IC50 (μM),16 ± 1
+18,,,Table 1,LE,0.34
+19,O=C1CC2(CCN(C)CC2)Oc3c4ccn(C)c4ccc13,3,Table 1,RLKGG IC50 (μM),32 ± 5
+19,,,Table 1,LE,0.30
+20,O=C1CC2(CCN(C)CC2)Oc3c4ccoc4ccc13,3,Table 1,RLKGG IC50 (μM),84 ± 5
+20,,,Table 1,LE,0.30
+21,O=C7CC8(CCN(CCN)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),595 ± 4
+21,,,Table 2,LE,0.22
+22,O=C7CC8(CCN(CCN(C)C)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),993 ± 4
+22,,,Table 2,LE,0.18
+23,O=C7CC8(CCN(CCO)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),48 ± 14
+23,,,Table 2,LE,0.29
+24,O=C7CC8(CCN(CCOC)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),18 ± 7
+24,,,Table 2,LE,0.30
+25,O=C7CC8(CCN(CCOCc1ccccc1)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),15 ± 1
+25,,,Table 2,LE,0.24
+26,O=C7CC8(CCN(Cc1ccccc1)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),164 ± 3
+26,,,Table 2,LE,0.21
+27,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),14 ± 2
+27,,,Table 2,LE,0.27
+28,O=C7CC8(CCN(Cc1cccnc1)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),371 ± 17
+28,,,Table 2,LE,0.19
+29,O=C7CC8(CCN(Cc1cccc(N)n1)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),7 ± 1
+29,,,Table 2,LE,0.28
+30,O=C7CC8(CCN(Cc1ccc(N)cn1)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),12 ± 1
+30,,,Table 2,LE,0.26
+31,O=C7CC8(CCN(Cc1cc(N)ccn1)CC8)Oc9c(C)c(C)ccc79,4,Table 2,RLKGG IC50 (μM),54 ± 2
+31,,,Table 2,LE,0.23
+32,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1cccc(C)c1)ccc79,4,Table 2,RLKGG IC50 (μM),4.5 ± 0.6
+32,,,Table 2,LE,0.24
+33,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1ccc(C)c(C)c1)ccc79,4,Table 2,RLKGG IC50 (μM),3.2 ± 0.6
+33,,,Table 2,LE,0.24
+34,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1cccc(C(C)C)c1)ccc79,4,Table 2,RLKGG IC50 (μM),38 ± 4
+34,,,Table 2,LE,0.25
+35,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1cccnc1)ccc79,4,Table 2,RLKGG IC50 (μM),3.6 ± 0.9
+35,,,Table 2,LE,0.19
+36,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1ccncc1)ccc79,4,Table 2,RLKGG IC50 (μM),2.5 ± 0.7
+36,,,Table 2,LE,0.25
+37,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1ccnc(C)c1)ccc79,4,Table 2,RLKGG IC50 (μM),1.7 ± 0.7
+37,,,Table 2,LE,0.26
+38,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1cc(C)nc(C)c1)ccc79,4,Table 2,RLKGG IC50 (μM),2.4 ± 1.1
+38,,,Table 2,LE,0.26
+39,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1ccnc(OC)c1)ccc79,4,Table 2,RLKGG IC50 (μM),5.4 ± 0.6
+39,,,Table 2,LE,0.25
+40,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1cnn(C)c1)ccc79,4,Table 2,RLKGG IC50 (μM),4.6 ± 0.2
+40,,,Table 2,LE,0.24
+41,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1ccc2[nH]ccc2c1)ccc79,4,Table 2,RLKGG IC50 (μM),2.3 ± 0.2
+41,,,Table 2,LE,0.24
+42,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-c1ccc2ncccc2c1)ccc79,4,Table 2,RLKGG IC50 (μM),4.4 ± 1.3
+42,,,Table 2,LE,0.22
+43,O=C7CC8(CCN(Cc1ccccn1)CC8)Oc9c(C)c(-Nc1cccnc1C)ccc79,4,Table 2,RLKGG IC50 (μM),16 ± 5
+43,,,Table 2,LE,0.21
+44,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccccn6)CC%10,6,Table 3,RLKGG IC50 (μM),3.4 ± 1.0
+44,,,Table 3,A549 EC50 (μM),> 10
+45,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-c1cccnc1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),1.9 ± 0.2
+45,,,Table 3,A549 EC50 (μM),7.1
+46,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-N1CCN(C)CC1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),0.4 ± 0.1
+46,,,Table 3,A549 EC50 (μM),0.35
+47,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-c1cn[nH]c1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),1.5 ± 0.2
+47,,,Table 3,A549 EC50 (μM),5.1
+48,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-N1CCC(CC1)N(C)C)n6)CC%10,6,Table 3,RLKGG IC50 (μM),0.6 ± 0.1
+48,,,Table 3,A549 EC50 (μM),0.5
+49,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-N1CCN(C)C[C@@H]1C)n6)CC%10,6,Table 3,RLKGG IC50 (μM),0.6 ± 0.1
+49,,,Table 3,A549 EC50 (μM),0.6
+50,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-N1CCN(C)C(=O)C1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),1.4 ± 0.2
+50,,,Table 3,A549 EC50 (μM),> 10
+51,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-N1CCOCC1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),3.5 ± 0.3
+51,,,Table 3,A549 EC50 (μM),> 10
+52,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc([H])c(-N1CCC(C)CC1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),40 ± 1.8
+52,,,Table 3,A549 EC50 (μM),> 10
+53,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc(-N1CCN(C)CC1)c([H])n6)CC%10,6,Table 3,RLKGG IC50 (μM),0.5 ± 0.2
+53,,,Table 3,A549 EC50 (μM),0.83
+54,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc(-c1cn[nH]c1)c([H])n6)CC%10,6,Table 3,RLKGG IC50 (μM),1.6 ± 0.2
+54,,,Table 3,A549 EC50 (μM),6.0
+55,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc(-C(=O)NCc1cscn1)c([H])n6)CC%10,6,Table 3,RLKGG IC50 (μM),1.9 ± 0.1
+55,,,Table 3,A549 EC50 (μM),> 10
+56,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc(-C(=O)OC)c(-N1CCN(C)CC1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),0.3 ± 0.1
+57,C7Cc8ccc(-c9ccnc(C)c9)c(C)c8OC7%10CCN(Cc6ccc(-C(=O)NCc1cscn1)c(-N1CCN(C)CC1)n6)CC%10,6,Table 3,RLKGG IC50 (μM),0.5 ± 0.1
+I-1,Cc1cccc(O)c1C,7,,,
+I-2,Cc1c(O)cccc1Br,7,,,
+I-3,CC(=O)Oc1cccc(C)c1C,7,,,
+I-4,CC(=O)Oc1cccc(Br)c1C,7,,,
+I-5,CC(=O)c1ccc(C)c(C)c1O,7,,,
+I-6,CC(=O)c1ccc(Br)c(C)c1O,7,,,
+I-7,CC(C)(C)OC(=O)N1CCC2(CC1)CC(=O)c1ccc(C)c(C)c1O2,7,,,
+I-8,CC(C)(C)OC(=O)N1CCC2(CC1)CC(=O)c1ccc(Br)c(C)c1O2,7,,,
+I-9,O=C1CC2(CCNCC2)Oc2c(C)c(C)ccc12,7,,,
+I-10,O=C1CC2(CCNCC2)Oc2c(C)c(Br)ccc12,7,,,
+I-11,O=C1CC2(CCN(Cc3ccccn3)CC2)Oc2c(C)c(Br)ccc12,7,,,
+I-12,CC(C)(C)OC(=O)N1CCC2(CC1)CC(=O)c1ccc(-c3ccnc(C)c3)c(C)c1O2,7,,,
+I-13,CC(C)(C)OC(=O)N1CCC2(CC1)CC(O)c1ccc(-c3ccnc(C)c3)c(C)c1O2,7,,,
+I-14,Cc1cc(ccn1)-c1ccc2CCC3(CCNCC3)Oc2c1C,7,,,
+I-15,Cc1cc(ccn1)-c1ccc2CCC3(CCN(Cc4cccc(Cl)n4)CC3)Oc2c1C,7,,,
+I-16,Cc1cc(ccn1)-c1ccc2CCC3(CCN(Cc4ccc(Br)cn4)CC3)Oc2c1C,7,,,
+I-17,COC(=O)c1ccc(CN2CCC3(CC2)CCc2ccc(-c4ccnc(C)c4)c(C)c2O3)nc1,7,,,
+I-18,COC(=O)c1ccc(CN2CCC3(CC2)CCc2ccc(-c4ccnc(C)c4)c(C)c2O3)nc1Cl,7,,,
