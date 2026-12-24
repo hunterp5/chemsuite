@@ -212,16 +212,34 @@ def plain(texts: Iterable[str]) -> str:
 
 
 def heading(text: str) -> str:
-    """Its words in any order: a heading of two levels can be put in a line in two ways. A
-    footnote's letter is left out, wherever the printing puts it."""
+    """Its words in any order: a heading of two levels can be put in a line in two ways. The
+    footnote letter a heading is printed with is left on; `as_known` is what takes it off."""
     text = unicodedata.normalize("NFKC", TABLE.sub("", text)).replace("μ", "u").replace("µ", "u")
     words = re.findall(r"[^\W_]+|%", text.casefold())
-    return " ".join(sorted(_unmarked(word) for word in words if len(word) > 1))
+    return " ".join(sorted(word for word in words if len(word) > 1))
 
 
-def _unmarked(word: str) -> str:
-    """Without the footnote letter a heading ends in: RLKGGa, inhibitionb, Pappa."""
-    return word[:-1] if len(word) > 3 and word[-1].isalpha() and word[-2].isalpha() else word
+def _variants(head: str) -> set[str]:
+    """The heading, and the same with one word's last letter taken off. A footnote's letter cannot
+    be told from a word's own last letter (inhibition, inhibitionb), so both forms are kept and two
+    headings are the same when any of their forms meet."""
+    words = head.split()
+    found = {head}
+    for i, word in enumerate(words):
+        if len(word) > 3 and word[-1].isalpha() and word[-2].isalpha():
+            found.add(" ".join(sorted(words[:i] + [word[:-1]] + words[i + 1 :])))
+    return found
+
+
+def as_known(head: str, known: dict[str, set[str]]) -> str:
+    """*head* under the name the answers give it, where the two differ by a footnote letter only.
+    The answers are typed without the letter and the page prints it, so a heading read right would
+    otherwise count as a value that differs."""
+    mine = _variants(head)
+    for name, theirs in known.items():
+        if mine & theirs:
+            return name
+    return head
 
 
 def answers(document: Document) -> dict[str, Record]:
@@ -285,7 +303,9 @@ def compare(known: dict[str, Record], given: list[Record]) -> tuple[Score, list[
     score = Score(known=len(known), given=len(given))
     said, settled, drawn, exactly = [], set(), set(), set()
     values: dict[str, dict[str, str]] = defaultdict(dict)
+    heads = {head: _variants(head) for one in known.values() for head in one.values}
     for one in given:
+        one.values = {as_known(head, heads): text for head, text in one.values.items()}
         name = same(one.label)
         true = known.get(name) if name else None
         if true is not None:
