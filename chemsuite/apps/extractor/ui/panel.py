@@ -15,9 +15,11 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 """What extractor's window holds: a page to open a file from, then the article or patent that is
-open, then the structures found in it; and its own status bar."""
+open, then its pages and the structures found in them; and its own status bar."""
 
 from __future__ import annotations
+
+from collections import Counter
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
@@ -25,6 +27,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from chemsuite.apps.extractor.pages.source import KINDS, is_source
 from chemsuite.apps.extractor.workspace.document import Document
 from chemsuite.apps.extractor.workspace.file import is_extraction
+from chemsuite.apps.extractor.workspace.review import State
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell.job_host import JobHost
 from chemsuite.ui.shell.jobs_ui import JobsIndicator
@@ -35,7 +38,11 @@ from chemsuite.ui.widgets.panel import ToolPanel
 from chemsuite.ui.widgets.status_strip import StatusStrip
 
 from . import menubar
-from .found_list import FoundList
+from .page_pane import Draw
+from .review_view import ReviewView
+
+#: how long the status bar says why something was not done
+SAID_MS = 8000
 
 
 class Pages(FileStack):
@@ -46,7 +53,9 @@ class Pages(FileStack):
 class ExtractorPanel(ToolPanel):
     tool_id = "extractor"
 
-    def __init__(self, document: Document, jobs: JobHost, commands: menubar.Commands) -> None:
+    def __init__(
+        self, document: Document, jobs: JobHost, commands: menubar.Commands, draw: Draw
+    ) -> None:
         super().__init__()
         self.document = document
         self.jobs = jobs
@@ -64,13 +73,13 @@ class ExtractorPanel(ToolPanel):
         self.find_button = QPushButton("Find Structures")
         mark_primary(self.find_button)
         self.find_button.clicked.connect(lambda: commands[menubar.FIND]())
-        self.found_list = FoundList()
+        self.review = ReviewView(document, draw, lambda text: jobs.message(text, SAID_MS))
         self.pages = Pages()
         self.pages.setAcceptDrops(True)
         self.pages.filesDropped.connect(lambda paths: commands[menubar.OPEN_FILES](paths))
         self.pages.addWidget(_centered(self.open_button))
         self.pages.addWidget(_centered(self.title_label, self.find_button))
-        self.pages.addWidget(self.found_list)
+        self.pages.addWidget(self.review)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -82,16 +91,21 @@ class ExtractorPanel(ToolPanel):
 
     def refresh(self) -> None:
         source, found = self.document.source, self.document.findings
+        self.review.refresh()
         if source is None:
             self.pages.setCurrentIndex(0)
             self.title_label.setText("")
             self.status.set_detail("")
             return
         self.title_label.setText(source.name)
-        self.found_list.found.show(found, source.kind)
         self.pages.setCurrentIndex(2 if found.structures else 1)
-        count = f" · {plural(len(found.structures), 'structure')}" if found.searched else ""
-        self.status.set_detail(KINDS[source.kind] + count)
+        said = [KINDS[source.kind]]
+        if found.searched:
+            said.append(plural(len(found.structures), "structure"))
+        states = Counter(self.document.review_of(one).state for one in found.structures)
+        said += [f"{states[state]} {state.value}" for state in (State.ACCEPTED, State.REJECTED)
+                 if states[state]]  # fmt: skip
+        self.status.set_detail(" · ".join(said))
 
     def close_panel(self) -> None:
         self.jobs.detach(self)

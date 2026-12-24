@@ -24,10 +24,10 @@ from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QLabel, QWidget
 
-from chemsuite.apps.table.sketcher import clipboard, drawing, export
-from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 from chemsuite.chem.sketch.style import LIMITS, STYLES, TITLES, Style
 from chemsuite.ui.shell import ask
+from chemsuite.ui.sketcher import clipboard, drawing, export
+from chemsuite.ui.sketcher.canvas import SketchCanvas
 from chemsuite.ui.widgets.dialogs.kit import ToolDialog
 
 MM = 25.4 / 72

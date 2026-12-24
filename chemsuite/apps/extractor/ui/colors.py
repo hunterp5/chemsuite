@@ -14,10 +14,20 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
+"""The color of each state, in the list and on the page."""
 
-"""The native structure sketcher (Qt side). Chemistry lives in ``chemsuite.chem.sketch``."""
+from __future__ import annotations
 
-from chemsuite.apps.table.sketcher.canvas import SketchCanvas
-from chemsuite.apps.table.sketcher.dialog import SketcherDialog
+from PySide6.QtGui import QColor, QGuiApplication, QPalette
 
-__all__ = ["SketchCanvas", "SketcherDialog"]
+from chemsuite.apps.extractor.workspace.review import State
+from chemsuite.ui.shell.look import error_color, success_color
+
+
+def state_color(state: State) -> QColor:
+    palette = QGuiApplication.palette()
+    if state is State.ACCEPTED:
+        return success_color(palette)
+    if state is State.REJECTED:
+        return error_color(palette)
+    return palette.color(QPalette.ColorRole.Highlight)

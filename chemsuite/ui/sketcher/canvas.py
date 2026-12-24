@@ -31,10 +31,10 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QLineEdit, QToolTip, QWidget
 
-from chemsuite.apps.table.sketcher import clipboard, context_menu, hotspot, keys, painting
 from chemsuite.chem.sketch import edits, render, stereo, valence
 from chemsuite.chem.sketch.edits import Change, History
 from chemsuite.chem.sketch.model import Sketch
+from chemsuite.ui.sketcher import clipboard, context_menu, hotspot, keys, painting
 
 Point = tuple[float, float]
 
@@ -84,6 +84,8 @@ class SketchCanvas(QWidget):
 
     #: The drawing changed (an edit, undo or redo).
     changed = Signal()
+    #: An edit was made, undone or redone: not the steps of a drag, which ``changed`` tells too.
+    edited = Signal()
     #: The tool changed (its name), so a toolbar can follow keyboard tool picks.
     tool_changed = Signal(str)
     #: Shift+T: open the template library (the sketcher window owns it)
@@ -95,7 +97,7 @@ class SketchCanvas(QWidget):
 
     def __init__(self, history: History | None = None, parent: QWidget | None = None):
         super().__init__(parent)
-        from chemsuite.apps.table.sketcher.tools import SelectTool
+        from chemsuite.ui.sketcher.tools import SelectTool
 
         self.history = history if history is not None else History()
         self.history.listeners.append(self._history_changed)
@@ -177,6 +179,18 @@ class SketchCanvas(QWidget):
             self.history.discard(change)
             self.recompute()
 
+    def begin(self, sketch: Sketch) -> None:
+        """Start on another drawing: the last one's undo steps go with it."""
+        if self._label_editor is not None:
+            self._cancel_label()
+        self.cancel_preview()
+        self.history = History(sketch)
+        self.history.listeners.append(self._history_changed)
+        self.hover = NOTHING
+        self.clear_selection()
+        self.recompute()
+        self.fit()
+
     def set_sketch(self, sketch: Sketch, name: str = "Replace drawing") -> None:
         self.history.replace(sketch, name)
         self.clear_selection()
@@ -187,6 +201,7 @@ class SketchCanvas(QWidget):
         self.selected_bonds &= set(self.sketch.bonds)
         self.selected_objects &= set(self.sketch.arrows) | set(self.sketch.pluses)
         self.recompute()
+        self.edited.emit()
 
     def recompute(self) -> None:
         self.report = valence.check(self.sketch)

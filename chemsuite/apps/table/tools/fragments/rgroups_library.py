@@ -38,7 +38,6 @@ from chemsuite.apps.table.reactions.rgroup_library import (
     is_hydrogen,
     parse_group,
 )
-from chemsuite.apps.table.sketcher.reaction_text import ReactionText
 from chemsuite.apps.table.tools.shared.library import (
     FILE,
     FILE_FILTER,
@@ -46,6 +45,7 @@ from chemsuite.apps.table.tools.shared.library import (
     finish_library,
     load_blocks,
 )
+from chemsuite.apps.table.widgets.reaction_text import ReactionText
 from chemsuite.core.jobs import Canceled
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (

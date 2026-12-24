@@ -31,13 +31,13 @@ from PySide6.QtCore import QBuffer, QIODevice, QMarginsF, QPointF, QRect, QSize,
 from PySide6.QtGui import QColor, QFont, QImage, QPageSize, QPainter, QPdfWriter
 from PySide6.QtSvg import QSvgGenerator
 
-from chemsuite.apps.table.sketcher import drawing, painting
 from chemsuite.chem.sketch import render, stereo, valence
 from chemsuite.chem.sketch.model import ATOM_LIST, QUERY_ATOMS, RGROUP, Sketch
 from chemsuite.chem.sketch.style import ACS, STYLES, Style
+from chemsuite.ui.sketcher import drawing, painting
 
 if TYPE_CHECKING:
-    from chemsuite.apps.table.sketcher.canvas import SketchCanvas
+    from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 FONTS = ["Arial", "Helvetica", "Liberation Sans"]
 EDGE = 2.0  # points of space round the drawing
@@ -101,7 +101,7 @@ class Picture:
 
 def lay_out(canvas: SketchCanvas, part: Sketch, options: Options) -> Picture:
     """*part* of the canvas's drawing at its printed size, with the stereo labels it shows."""
-    from chemsuite.apps.table.sketcher.canvas import STEREO_ATOM_LIMIT
+    from chemsuite.ui.sketcher.canvas import STEREO_ATOM_LIMIT
 
     style = options.sizes
     font = QFont(FONTS[0])

@@ -6,7 +6,7 @@ The data table (`chemsuite`, `.csd` documents). The rules for the whole suite ar
 ## Structure
 
 - **Layers, lowest first** (`TABLE_LAYERS`): the Qt-free packages (`model`, and one per subject);
-  `widgets`; `sketcher`, `plots` and `browser`; `grid`; `document`; `tools`. `main.py` is above all.
+  `widgets`; `plots` and `browser`; `grid`; `document`; `tools`. `main.py` is above all.
   A dialog that drives the window lives in `document`, not beside the widget it uses.
 - **Computation is Qt-free**, in the subject's package (`sar`, `qsar`, `generate`, …). A tool in
   `tools/<name>` is its dialog, its panel and its `Tool` declaration.
@@ -31,7 +31,8 @@ The data table (`chemsuite`, `.csd` documents). The rules for the whole suite ar
 - **QSAR** is chemsuite's own engine, fitted with scikit-learn and applied in numpy. A `.csqm` is an
   `.npz` and a JSON manifest; the export refuses to write when numpy and scikit-learn differ by more
   than 1e-9. No neural candidates; QSARtuna is a design reference, never a dependency.
-- **The sketcher** is original code; Ketcher (Apache-2.0) is a reference for its rules only.
+- **The sketcher** (`chemsuite/ui/sketcher`, shared with extractor) is original code; Ketcher
+  (Apache-2.0) is a reference for its rules only.
 - **Generative design** drives REINVENT's command line in its own interpreter; `generate` never
   imports it.
 - **A molecule being matched to a pharmacophore** offers what `perceive.probe` finds, more than a

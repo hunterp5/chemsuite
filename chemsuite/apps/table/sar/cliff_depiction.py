@@ -31,7 +31,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdFMCS
 from rdkit.Geometry import Point2D
 
-from chemsuite.apps.table.model.depict import depiction_mol, pinned_layout
+from chemsuite.chem.depict import depiction_mol, pinned_layout
 
 #: a shared part not found in this long is not used: each compound is drawn as usual
 MCS_TIMEOUT_S = 1

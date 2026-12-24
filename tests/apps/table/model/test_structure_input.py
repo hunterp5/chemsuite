@@ -19,7 +19,8 @@ from __future__ import annotations
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.table.model.structure_input import molblock_of, read_structure
+from chemsuite.apps.table.model.structure_input import read_structure
+from chemsuite.core.mols import molblock_of
 
 
 @pytest.mark.parametrize(

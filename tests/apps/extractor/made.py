@@ -106,6 +106,12 @@ def patent(*drawings: tuple[Image.Image, bytes]) -> bytes:
     return held.getvalue()
 
 
+def png(wide: int = 90, high: int = 60) -> bytes:
+    held = io.BytesIO()
+    Image.new("RGB", (wide, high), "white").save(held, "PNG")
+    return held.getvalue()
+
+
 ETHANOL = Reading(("C", "C", "O"), ((0.0, 0.0), (0.5, 1.0), (1.0, 0.0)),
                   ((0, 1, 1), (1, 2, 1)), "CCO", 0.9)  # fmt: skip
 

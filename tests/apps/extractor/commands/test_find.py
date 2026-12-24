@@ -54,7 +54,7 @@ def test_structures_are_found_shown_saved_and_reopened(
     found(host, qtbot)
     assert panel.status.text() == "Found 2 structures"
     assert panel.pages.currentIndex() == 2 and host.document.modified
-    model = panel.found_list.found
+    model = panel.review.list.found
     assert model.rowCount() == 2
     assert model.data(model.index(1)) == "Page 3\nCCO"
     assert files.write(host, tmp_path / "a.csxt") and not host.document.modified
@@ -66,6 +66,7 @@ def test_structures_are_found_shown_saved_and_reopened(
     assert files.new(host) and panel.pages.currentIndex() == 0
     opened(host, qtbot, tmp_path / "a.csxt")
     assert host.document.findings == before and not host.document.modified
+    qtbot.waitUntil(lambda: bool(panel.review.page.view.scene().items()), timeout=10_000)
 
 
 def test_leaving_unsaved_structures_asks(host, qtbot, article, ready, monkeypatch) -> None:

@@ -26,7 +26,7 @@ from collections.abc import Callable
 
 from PySide6.QtWidgets import QWidget
 
-from chemsuite.apps.table.model.depict import alignment_core
+from chemsuite.chem.depict import alignment_core
 from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, ToolDialog
 
 from .structure_search import QueryInput

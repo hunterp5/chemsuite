@@ -23,11 +23,13 @@ is beside it, and there only because two of them use it.
   files as plain cells; the table makes its `Table` in `apps/table/model/load.py` and writes files
   in `save.py`), `sketch`, `ionization`, `conformers`, `torsions`, `pharmacophore` (the
   hypothesis, perception, matching and the `.ph4`/`.pml` formats; what needs a protein
-  structure stays in `apps/viewer/pharmacophore`), `molview`, `kabsch.py`.
+  structure stays in `apps/viewer/pharmacophore`), `molview`, `depict.py` (2D
+  pictures), `kabsch.py`.
 - `chemsuite/ui`: the Qt they share, layered (`UI_LAYERS`): `shell` (what every window uses: jobs
   and `JobHost`, errors, notifications, settings, themes, commands, glyphs, `ToolWindow`) and
   `render3d` (the `RhiView` base and the shared shaders), then `widgets` (the dialog kit,
-  `ToolPanel`, flow layout, docks, and `program.py`, the program of an application with one window).
+  `ToolPanel`, flow layout, docks, and `program.py`, the program of an application with one window),
+  then `sketcher` (the structure editor).
 - `chemsuite/bridge`: what two applications tell each other (`protocols.py`, `messages.py`,
   `link.py`, `remote.py`, the socket, and how two programs meet). It knows neither.
 - `chemsuite/apps/table`: the table. `main.py` starts it.
@@ -39,7 +41,7 @@ is beside it, and there only because two of them use it.
     library, and the table edits it can hold (`edits.py`, read from the operations an undo step
     keeps); which of its settings are files is worked out in `files.py`, never read from the macro.
     `document/macros` records and runs them.
-  - With Qt, lowest first (`TABLE_LAYERS`): `widgets`; `sketcher`, `plots` and `browser` (the
+  - With Qt, lowest first (`TABLE_LAYERS`): `widgets`; `plots` and `browser` (the
     Structure Viewer panel); `grid` (the table view and model, column actions, search and
     filters); `document` (the table window: main window, session, `ToolContext`, panels and docks,
     and the dialogs that drive the window, such as Structure Search); `tools`, one package per menu
@@ -69,7 +71,7 @@ is beside it, and there only because two of them use it.
 | Code is shared only when two applications use it; until then it is in the one that does. A package of `chem` counts as one piece, elsewhere a module. | The shared part stays small, and what is in it is meant to be. | `test_code_is_shared_only_when_two_applications_use_it` |
 | An application is listed by hand in `core/suite.py`: a fixed list of plain data, no plugins. That is all one knows of another. | Starting the other program, and its Settings pages, need no import of it. | `tests/core/test_suite.py` |
 | Everything is Qt-free but the parts named in `QT_PARTS`: `ui`, the bridge's socket and wait, and each application's windows. Qt-free code imports neither Qt nor those parts. The list is default-deny, so a new package is held to it without being named. | It stays testable, scriptable and fast to import. | `test_everything_but_the_named_parts_is_qt_free` |
-| A package with Qt imports only its own and lower layers: in `ui`, `shell` and `render3d`, then `widgets`; in the table, `widgets`, then `sketcher`, `plots` and `browser`, then `grid`, then `document`, then `tools`; `main.py` above all. A dialog that drives the window lives in `document`, not beside the widget it uses. | No cycles: each layer can be read, tested and changed knowing only what is beneath it. | `test_the_qt_layers_point_down` (`UI_LAYERS`, `TABLE_LAYERS`) |
+| A package with Qt imports only its own and lower layers: in `ui`, `shell` and `render3d`, then `widgets`, then `sketcher`; in the table, `widgets`, then `plots` and `browser`, then `grid`, then `document`, then `tools`; `main.py` above all. A dialog that drives the window lives in `document`, not beside the widget it uses. | No cycles: each layer can be read, tested and changed knowing only what is beneath it. | `test_the_qt_layers_point_down` (`UI_LAYERS`, `TABLE_LAYERS`) |
 | `core` imports nothing above it, `chem` and `bridge` only `core`, `ui` only `core` and `chem`. The table window never imports a tool: it reaches one through its `Tool` declaration (`open_at` for Data ▸ Browser). | Layers only point down; tools plug in. | `test_the_shared_packages_point_down` (`MAY_USE`), `test_the_qt_layers_point_down` |
 | Tools use the app only through `ToolContext` (`chemsuite.apps.table.document.tool_api`) and a short list of shared widgets. | Tools never depend on the window, so adding one never means editing it. | `test_tools_use_the_app_only_through_its_tool_api` (`TOOL_APP_IMPORTS`) |
 | The viewer never imports the table: it reads proteins through an `AssetHost` and the table's current row through a `LinkedRow` (`apps/viewer/ui/host.py`). Its engine's packages are layered (`VIEWER_LAYERS`) and never import `ui`, nor `ui` the `commands`. | It runs without a table, with no cycles. | `test_an_application_never_loads_another`, `test_an_applications_layers_point_down`, `test_everything_but_the_named_parts_is_qt_free` |

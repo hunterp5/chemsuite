@@ -23,7 +23,6 @@ import pytest
 from rdkit import Chem
 
 from chemsuite.apps.table.descriptors.compute import compute_chunk
-from chemsuite.apps.table.model.depict import depiction_mol
 from chemsuite.apps.table.model.save import write_sdf
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import StructureColumn
@@ -33,6 +32,7 @@ from chemsuite.chem.conformers.etkdg import (
     generate_chunk,
     generate_conformers,
 )
+from chemsuite.chem.depict import depiction_mol
 from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
 

@@ -785,8 +785,8 @@ def test_pinned_cards_keep_clear_of_the_other_points() -> None:
 def test_card_drawings_fit_the_molecule() -> None:
     from rdkit import Chem
 
-    from chemsuite.apps.table.model.depict import fitted_size
     from chemsuite.apps.table.plots.cards import SIZES
+    from chemsuite.chem.depict import fitted_size
 
     largest = SIZES["medium"][1]
     small = fitted_size(Chem.MolFromSmiles("CCO"), largest.width(), largest.height())

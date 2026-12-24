@@ -30,9 +30,8 @@ from PySide6.QtCore import QMimeData
 from PySide6.QtGui import QGuiApplication, QImage
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.table.model.depict import render_png
-from chemsuite.apps.table.model.structure_input import molblock_of
-from chemsuite.core.mols import as_drawn, smiles_of
+from chemsuite.chem.depict import render_png
+from chemsuite.core.mols import as_drawn, molblock_of, smiles_of
 
 #: (key, menu title) in menu order
 FORMATS = (
@@ -104,7 +103,7 @@ def copy_reactions(reactions: Sequence[object | None], fmt: str) -> str:
     ``chemical/x-mdl-rxnfile`` clipboard format (ChemDraw, Marvin and Ketcher paste it as a
     drawing); several reactions copy as an RD file's text. An image copies the first.
     """
-    from chemsuite.apps.table.model.depict import render_reaction_png
+    from chemsuite.chem.depict import render_reaction_png
     from chemsuite.chem.io.rdf import rxn_blocks
     from chemsuite.core.reactions import reaction_smiles, reaction_to_blob
 

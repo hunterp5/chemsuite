@@ -23,9 +23,8 @@ from PySide6.QtCore import QMimeData
 from PySide6.QtGui import QGuiApplication
 from rdkit import Chem
 
-from chemsuite.apps.table.model.structure_input import molblock_of
 from chemsuite.chem.sketch import chemdraw, convert, reaction
-from chemsuite.core.mols import looks_like_molblock, smiles_of, without_hydrogens
+from chemsuite.core.mols import looks_like_molblock, molblock_of, smiles_of, without_hydrogens
 from chemsuite.core.reactions import looks_like_rxn_block
 
 #: Clipboard formats that carry a molfile (ChemDraw, MarvinSketch, Biovia Draw and others).

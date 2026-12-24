@@ -55,8 +55,8 @@ def test_a_large_fill_is_quick(qtbot) -> None:
 def test_drawing_cells_sort_and_copy_by_text_and_draw_once_per_size(qtbot) -> None:
     from rdkit import Chem
 
-    from chemsuite.apps.table.model.depict import render_png
     from chemsuite.apps.table.widgets.result_table import DRAWING_ROLE, Drawing
+    from chemsuite.chem.depict import render_png
 
     def drawing(smiles: str) -> Drawing:
         mol = Chem.MolFromSmiles(smiles)

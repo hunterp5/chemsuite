@@ -32,14 +32,14 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QDialog, QGridLayout, QVBoxLayout, QWidget
 from rdkit import Chem
 
-from chemsuite.apps.table.sketcher import menus as sketch_menus
-from chemsuite.apps.table.sketcher.canvas import SketchCanvas
-from chemsuite.apps.table.sketcher.shortcuts import ShortcutSheet
-from chemsuite.apps.table.sketcher.toolbar import SketchToolBar
 from chemsuite.chem.sketch import convert, losses, reaction, style
 from chemsuite.chem.sketch.edits import History
 from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.shell.warning_label import WarningLabel
+from chemsuite.ui.sketcher import menus as sketch_menus
+from chemsuite.ui.sketcher.canvas import SketchCanvas
+from chemsuite.ui.sketcher.shortcuts import ShortcutSheet
+from chemsuite.ui.sketcher.toolbar import SketchToolBar
 
 
 class SketcherDialog(QDialog):
@@ -137,9 +137,9 @@ class SketcherDialog(QDialog):
 
     def open_library(self):
         """The template library; the template picked becomes the drawing tool."""
-        from chemsuite.apps.table.sketcher.library import TemplateLibrary
-        from chemsuite.apps.table.sketcher.tools import TemplateTool
         from chemsuite.chem.sketch import library
+        from chemsuite.ui.sketcher.library import TemplateLibrary
+        from chemsuite.ui.sketcher.tools import TemplateTool
 
         window = TemplateLibrary(self)
         window.chosen.connect(
@@ -179,7 +179,7 @@ class SketcherDialog(QDialog):
         if report.valid and unkept:
             kinds = " or ".join(unkept)
             warnings.append(
-                f"The table does not keep {kinds}: export an image or save a ChemDraw file."
+                f"A structure does not keep {kinds}: export an image or save a ChemDraw file."
             )
         if warnings:
             self._show_message("\n".join(warnings))

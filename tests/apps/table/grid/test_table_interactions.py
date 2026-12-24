@@ -175,7 +175,7 @@ def test_sorting_from_the_menu_keeps_a_column_selection(qtbot, window) -> None:
 
 
 def test_double_click_on_a_structure_opens_the_sketcher(structures) -> None:
-    from chemsuite.apps.table.sketcher import SketcherDialog
+    from chemsuite.ui.sketcher import SketcherDialog
 
     window = structures
     table = window.workspace.table
@@ -214,9 +214,10 @@ def test_double_click_on_a_structure_opens_the_sketcher(structures) -> None:
 def test_editing_a_cell_keeps_its_dative_bonds_and_polymer_brackets(structures) -> None:
     from rdkit import Chem
 
-    from chemsuite.apps.table.model.structure_input import molblock_of, read_structure
-    from chemsuite.apps.table.sketcher import SketcherDialog
+    from chemsuite.apps.table.model.structure_input import read_structure
     from chemsuite.chem.sketch import edits
+    from chemsuite.core.mols import molblock_of
+    from chemsuite.ui.sketcher import SketcherDialog
 
     window = structures
     table = window.workspace.table
@@ -241,7 +242,7 @@ def test_editing_a_cell_keeps_its_dative_bonds_and_polymer_brackets(structures) 
 
 
 def test_double_click_on_an_invalid_structure_opens_an_empty_sketcher(structures) -> None:
-    from chemsuite.apps.table.sketcher import SketcherDialog
+    from chemsuite.ui.sketcher import SketcherDialog
 
     window = structures
     model = window.workspace.model
@@ -464,9 +465,9 @@ def test_color_is_not_offered_for_structures(structures) -> None:
 
 
 def test_the_sketcher_window_has_file_and_edit_menus(window, tmp_path) -> None:
-    from chemsuite.apps.table.sketcher import SketcherDialog
-    from chemsuite.apps.table.sketcher import menus as sketch_menus
     from chemsuite.chem.sketch.convert import from_text
+    from chemsuite.ui.sketcher import SketcherDialog
+    from chemsuite.ui.sketcher import menus as sketch_menus
 
     table = window.workspace.table
     dialog = window.open_tool("sketcher")

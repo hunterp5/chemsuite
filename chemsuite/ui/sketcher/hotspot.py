@@ -30,7 +30,7 @@ from PySide6.QtGui import QKeyEvent
 from chemsuite.chem.sketch import edits, hotkeys
 
 if TYPE_CHECKING:
-    from chemsuite.apps.table.sketcher.canvas import SketchCanvas
+    from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 #: The pointer has to move this far (pixels) to take the hotspot back from the keyboard.
 SLACK = 6.0
@@ -53,7 +53,7 @@ TURNS = {
 
 def pin(canvas: SketchCanvas, kind: str, id_: int) -> None:
     """Put the hotspot on an atom or bond and keep it there while the mouse rests."""
-    from chemsuite.apps.table.sketcher.canvas import Hit
+    from chemsuite.ui.sketcher.canvas import Hit
 
     canvas.clear_selection()
     canvas.hover = Hit(kind, id_)
@@ -67,7 +67,7 @@ def pin(canvas: SketchCanvas, kind: str, id_: int) -> None:
 
 def release(canvas: SketchCanvas) -> None:
     """Give the hotspot back to the mouse."""
-    from chemsuite.apps.table.sketcher.canvas import NOTHING
+    from chemsuite.ui.sketcher.canvas import NOTHING
 
     if canvas.pinned:
         canvas.pinned = False
@@ -90,7 +90,7 @@ def held(canvas: SketchCanvas, pos: QPointF) -> bool:
 
 def fall_back(canvas: SketchCanvas) -> None:
     """The pinned atom is gone (undone or erased): back to the last one still there."""
-    from chemsuite.apps.table.sketcher.canvas import NOTHING, Hit
+    from chemsuite.ui.sketcher.canvas import NOTHING, Hit
 
     canvas.trail = [a for a in canvas.trail if a in canvas.sketch.atoms]
     canvas.hover = Hit("atom", canvas.trail[-1]) if canvas.trail else NOTHING

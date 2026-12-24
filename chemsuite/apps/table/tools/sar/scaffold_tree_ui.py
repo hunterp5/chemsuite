@@ -42,7 +42,6 @@ from rdkit import Chem
 
 from chemsuite.apps.table.column_math.selectivity import looks_like_assay
 from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
-from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.sar.matrix import AGGREGATES
 from chemsuite.apps.table.sar.scaffold_tree import MEANINGS, ScaffoldTree, build
@@ -55,6 +54,7 @@ from chemsuite.apps.table.widgets.result_table import (
     DrawingDelegate,
     TreeTableModel,
 )
+from chemsuite.chem.depict import render_png
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
 

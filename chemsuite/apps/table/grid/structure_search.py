@@ -251,7 +251,7 @@ class QueryInput(QWidget):
         """Draw the query in the sketcher. A drawing with query features comes back as SMARTS
         (``drawn_query_text``); drawing again reopens the drawing, not the SMARTS."""
         from chemsuite.apps.table.model.structure_input import read_structure
-        from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.ui.sketcher import SketcherDialog
 
         start = self.edit.text()
         if self._drawn is not None and self._drawn[1] == start:

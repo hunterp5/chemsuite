@@ -418,7 +418,7 @@ class SuperposeDialog(ToolDialog):
         return reference_asset(new_reference_id(self.ctx), name, mol, meta)
 
     def draw_into(self, field: QLineEdit, title: str) -> None:
-        from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.ui.sketcher import SketcherDialog
 
         dialog = SketcherDialog(field.text(), title, self)
         if not dialog.exec() or not dialog.molblock:

@@ -51,7 +51,7 @@ class Atoms:
 
 def _layout(smiles: str) -> np.ndarray:
     """The 2D layout by RDKit's own depictor, as upstream's training data, whatever the global
-    preference (:mod:`chemsuite.apps.table.model.depict` prefers CoordGen, which would change the
+    preference (:mod:`chemsuite.chem.depict` prefers CoordGen, which would change the
     free energy with whether it had been imported)."""
     mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
     prefer = rdDepictor.GetPreferCoordGen()

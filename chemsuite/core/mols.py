@@ -26,6 +26,7 @@ a bad cell is reported through the cell's status, not through stderr.
 from __future__ import annotations
 
 from rdkit import Chem, rdBase
+from rdkit.Chem import rdDepictor
 
 #: Exact pickle content, independent of any global RDKit default another module might change.
 _PICKLE_FLAGS = Chem.PropertyPickleOptions.NoProps
@@ -206,3 +207,11 @@ def named_structures(text: str) -> list[tuple[str, Chem.Mol | None]]:
         name = fields[1].strip() if len(fields) > 1 else ""
         out.append((name or structure, mol_from_text(structure)))
     return out
+
+
+def molblock_of(mol: Chem.Mol) -> str:
+    """A V2000 molfile (2D coordinates computed when the molecule has none)."""
+    if mol.GetNumConformers() == 0:
+        mol = Chem.Mol(mol)
+        rdDepictor.Compute2DCoords(mol)
+    return Chem.MolToMolBlock(mol)

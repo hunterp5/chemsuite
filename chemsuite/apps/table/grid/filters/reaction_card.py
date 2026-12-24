@@ -55,7 +55,7 @@ class ReactionCard(FilterCard):
         searcher: StructureSearcher,
         parent: QWidget | None = None,
     ) -> None:
-        from chemsuite.apps.table.sketcher.reaction_text import ReactionText
+        from chemsuite.apps.table.widgets.reaction_text import ReactionText
 
         super().__init__(table, column, parent)
         self.searcher = searcher

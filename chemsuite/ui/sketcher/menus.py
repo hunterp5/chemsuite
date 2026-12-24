@@ -29,10 +29,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar, QWidget
 
-from chemsuite.apps.table.sketcher import clipboard, object_menu
-from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 from chemsuite.chem.sketch import convert, files, reaction
 from chemsuite.ui.shell import ask
+from chemsuite.ui.sketcher import clipboard, object_menu
+from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 
 def invert_selection(canvas: SketchCanvas) -> None:
@@ -107,7 +107,7 @@ def open_drawing(parent: QWidget, canvas: SketchCanvas, path: str = "") -> bool:
 
 def export_image(parent: QWidget, canvas: SketchCanvas):
     """The Export Image dialog, for the selection or the whole drawing."""
-    from chemsuite.apps.table.sketcher.image_dialog import ImageDialog
+    from chemsuite.ui.sketcher.image_dialog import ImageDialog
 
     if canvas.sketch.is_empty():
         return None

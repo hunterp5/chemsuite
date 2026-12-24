@@ -58,12 +58,12 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.apps.table.document.tool_api import OptionsPopup, ToolContext, ToolPanel
-from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.model.table.columns import STRUCTURE
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP
 from chemsuite.apps.table.sar.cliff_depiction import CliffDrawing, cliff_depiction
 from chemsuite.apps.table.sar.sali import Cliffs
 from chemsuite.apps.table.widgets.result_table import Drawing, ResultTable
+from chemsuite.chem.depict import render_png
 from chemsuite.ui.shell.glyphs import flat_buttons, glyph
 
 from .common import cell_mol

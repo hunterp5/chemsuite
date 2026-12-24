@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QKeySequence
 
-from chemsuite.apps.table.sketcher import object_menu
 from chemsuite.chem.sketch import edits, sgroups, stereo
 from chemsuite.chem.sketch.model import (
     ARROW_TITLES,
@@ -40,9 +39,10 @@ from chemsuite.chem.sketch.model import (
     next_rgroup,
     parse_enhanced,
 )
+from chemsuite.ui.sketcher import object_menu
 
 if TYPE_CHECKING:
-    from chemsuite.apps.table.sketcher.canvas import Hit, SketchCanvas
+    from chemsuite.ui.sketcher.canvas import Hit, SketchCanvas
 
 
 def shortcut(portable: str) -> str:

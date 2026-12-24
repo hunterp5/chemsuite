@@ -296,7 +296,10 @@ class _Reader:
         if kind in ("Element", "LinkNode"):
             return {"symbol": element(_integer(node, "Element", 6)),
                     "isotope": _integer(node, "Isotope")}  # fmt: skip
-        label = (node.get("GenericNickname") or _text(node.find("t"))).strip()
+        label, shown = node.get("GenericNickname", ""), _text(node.find("t"))
+        if not label or (label == "R" and shown.strip()[1:].isdigit()):  # R5 is filed as an R
+            label = shown
+        label = label.strip()
         label = _PUNCTUATION.sub("", label)
         lines = label.split("\n")
         label = " ".join(lines)

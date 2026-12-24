@@ -31,14 +31,14 @@ from PySide6.QtGui import (
 from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
-from chemsuite.apps.table.sketcher import drawing
 from chemsuite.chem.sketch import render
 from chemsuite.chem.sketch.model import ATOM_LIST, QUERY_ATOMS, RGROUP
 from chemsuite.ui.shell.look import error_color, warning_color
 from chemsuite.ui.shell.theme import is_dark
+from chemsuite.ui.sketcher import drawing
 
 if TYPE_CHECKING:
-    from chemsuite.apps.table.sketcher.canvas import SketchCanvas
+    from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 
 @lru_cache(maxsize=256)

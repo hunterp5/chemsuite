@@ -16,7 +16,7 @@
 
 """The structure sketcher's chemistry: drawing model, undoable edits and rules.
 
-Qt-free, like ``chemsuite.core``. The Qt canvas in ``chemsuite.apps.table.sketcher`` only turns
+Qt-free, like ``chemsuite.core``. The Qt canvas in ``chemsuite.ui.sketcher`` only turns
 mouse and key input into the edits defined here, so every rule is testable without a GUI. RDKit is
 the chemistry oracle (valence, aromaticity, stereo); the rules for where things go on the page
 follow Ketcher (Apache-2.0), cited per rule. See docs/SKETCHER_PLAN.md.

@@ -66,8 +66,8 @@ from rdkit import Chem, rdBase
 
 from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.grid.structure_copy import FORMATS, copy_structures
-from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.retro.routes import leaf_stock_counts, route_tree, sort_routes
+from chemsuite.chem.depict import render_png
 from chemsuite.ui.shell.metrics import splitter as make_splitter
 from chemsuite.ui.widgets.dialogs import success_color, warning_color
 from chemsuite.ui.widgets.flow_layout import FlowRow, compact, field
@@ -619,7 +619,7 @@ class RoutesPanel(ToolPanel):
             self.ctx.show_message(f"Added {card.smiles} as a new row")
 
     def _draw_reaction(self, smiles: str) -> None:
-        from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.ui.sketcher import SketcherDialog
 
         dialog = SketcherDialog(smiles, "Reaction Step", self, reaction_only=True)
         self.ctx.show_dialog(dialog)

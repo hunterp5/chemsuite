@@ -51,14 +51,14 @@ from chemsuite.apps.table.model.load import (
     parse_chunks,
     pending_structure_chunks,
 )
-from chemsuite.apps.table.model.structure_input import molblock_of, read_structure
+from chemsuite.apps.table.model.structure_input import read_structure
 from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table import events as ev
 from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
 from chemsuite.apps.table.structures.structure_search import StructureQuery
 from chemsuite.chem.io.formats import read_filter, readable
 from chemsuite.core.logbook import audit
-from chemsuite.core.mols import smiles_of
+from chemsuite.core.mols import molblock_of, smiles_of
 from chemsuite.core.settings import TABLE_RECENT, Settings, add_recent
 from chemsuite.core.suite import TABLE
 from chemsuite.core.wording import plural
@@ -72,6 +72,7 @@ from chemsuite.ui.shell.log_window import JOBS, LogWindow, show_log
 from chemsuite.ui.shell.metrics import SEPARATOR_STYLE
 from chemsuite.ui.shell.settings_hub import PAGES, settings_hub
 from chemsuite.ui.widgets.panel_dock import HIDE_DOCK_TABS, PanelDock
+from chemsuite.ui.widgets.structure_clipboard import copy_structure
 
 from ..grid.advanced_search import AdvancedSearchPanel
 from ..grid.cells import StructureImages
@@ -86,7 +87,6 @@ from ..grid.structure_copy import FORMATS as COPY_FORMATS
 from ..grid.structure_copy import REACTION_FORMATS, copy_reactions, copy_structures
 from ..grid.structure_search import StructureSearcher
 from ..grid.table_view import TableView
-from ..widgets.structure_clipboard import copy_structure
 from . import column_dialogs, dock_layout, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
 from .macros.menu import Macros
@@ -1079,7 +1079,7 @@ class MainWindow(QMainWindow):
         A cell whose text is not a valid structure opens an empty sketcher; its text stays in the
         cell until a drawing replaces it.
         """
-        from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.ui.sketcher import SketcherDialog
 
         table = self.workspace.table
         column = table.column(name)
@@ -1110,9 +1110,9 @@ class MainWindow(QMainWindow):
         """Open the sketcher on one reaction cell; OK writes it back (one undo step). A cell
         whose text is not a valid reaction opens with that text in an inline editor instead."""
         from chemsuite.apps.table.model.table.columns import ReactionColumn
-        from chemsuite.apps.table.sketcher import SketcherDialog
         from chemsuite.chem.io.rdf import rxn_blocks
         from chemsuite.core.reactions import parse_reaction
+        from chemsuite.ui.sketcher import SketcherDialog
 
         table = self.workspace.table
         column = table.column(name)
@@ -1149,7 +1149,7 @@ class MainWindow(QMainWindow):
 
     def add_compound(self):
         """Draw a structure in the sketcher and append it as a new row."""
-        from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.ui.sketcher import SketcherDialog
 
         dialog = SketcherDialog("", "Add Compound", self, ok_text="Add")
 

@@ -28,7 +28,7 @@ from functools import cached_property
 from typing import Literal
 
 from rdkit import Chem, rdBase
-from rdkit.Chem import Descriptors, rdDepictor, rdMolDescriptors
+from rdkit.Chem import Descriptors, rdMolDescriptors
 
 from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import looks_like_molblock, mol_to_blob, smiles_of
@@ -124,11 +124,3 @@ def _explain(kind: InputKind, raw: Chem.Mol | None) -> str:
         )
     message = problem.Message()
     return message[:1].upper() + message[1:] + ("" if message.endswith(".") else ".")
-
-
-def molblock_of(mol: Chem.Mol) -> str:
-    """A V2000 molfile (2D coordinates computed when the molecule has none)."""
-    if mol.GetNumConformers() == 0:
-        mol = Chem.Mol(mol)
-        rdDepictor.Compute2DCoords(mol)
-    return Chem.MolToMolBlock(mol)

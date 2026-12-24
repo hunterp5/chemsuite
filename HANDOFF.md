@@ -29,8 +29,8 @@ Items older than December were carried over and not all rechecked.
 - **Surfaces pane** and **Open Recent** in the viewer: not tried yet. With the exact surface
   (2026-12-23), before/after screenshots of a pocket and a whole protein, in both themes, are owed:
   the shape is the same and the shading is not.
-- **extractor:** open an article, find its structures, stop halfway and go on, save, reopen; the same
-  with a patent's zip.
+- **extractor:** open an article, find its structures, stop halfway and go on, review them with the
+  keys and the mouse, correct one in the sketcher, undo, save, reopen; the same with a patent's zip.
 - **Table tools:** the four Similarity dialogs; Generate's objective grid without Permeability; Prepare
   Reagents from a file into R-Groups on a Core; a similarity file screen with 3D on, canceled midway
   (known gap: its second stage does not stop on cancel).
@@ -42,7 +42,7 @@ Items older than December were carried over and not all rechecked.
 ## The two machines
 
 - **After pulling extractor's M2:** run `pip install -e .[dev]` again (onnxruntime, pypdfium2).
-- **extractor's M2** has not been tried on Windows or Linux.
+- **extractor's M2 and M3** have not been tried on Windows or Linux.
 - **After pulling the suite's folders (S6):** run `pip install -e .[dev]` again, and delete leftover
   `chemsuite/{simulate,protein}` and `tests/{simulate,protein}` folders. They hold only `__pycache__`
   but still import as empty packages.

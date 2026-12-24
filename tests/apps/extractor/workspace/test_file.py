@@ -21,27 +21,40 @@ import pytest
 from chemsuite.apps.extractor.pages import source
 from chemsuite.apps.extractor.recognize.found import Findings, Structure
 from chemsuite.apps.extractor.workspace import file as extraction
+from chemsuite.apps.extractor.workspace.review import Contents, Review, State, key_of
+from chemsuite.chem.sketch.model import Atom, Bond, Sketch
 from chemsuite.core import container
 from tests.apps.extractor.made import ETHANOL
 
 
 def test_a_document_reopens_with_its_article(article, tmp_path) -> None:
     before, path = source.read(article), tmp_path / "a.csxt"
-    extraction.save(path, before)
+    extraction.save(path, Contents(before))
     article.unlink()
-    after, found = extraction.read(path)
-    assert found == Findings()
+    contents = extraction.read(path)
+    assert contents.findings == Findings() and not contents.reviews
+    after = contents.source
     assert (after.name, after.kind, after.data) == (before.name, before.kind, before.data)
-    extraction.save(path, None)
-    assert extraction.read(path) == (None, Findings())
+    extraction.save(path, Contents())
+    assert extraction.read(path) == Contents()
 
 
 def test_what_was_found_reopens_exactly(article, tmp_path) -> None:
     read = Structure(2, (1, 2, 3, 4), b"png", ETHANOL, 1, "CCO")
     found = Findings((read, Structure(3, (5, 6, 7, 8), b"other")), frozenset({0, 2, 3}))
     path = tmp_path / "a.csxt"
-    extraction.save(path, source.read(article), found)
-    assert extraction.read(path)[1] == found
+    extraction.save(path, Contents(source.read(article), found))
+    assert extraction.read(path).findings == found
+
+
+def test_a_review_reopens_exactly(article, tmp_path) -> None:
+    ones = tuple(Structure(n, (1, 2, 3, 4), b"png", ETHANOL) for n in range(4))
+    changed = Sketch({3: Atom(0.1, 1 / 3, "N", charge=1), 4: Atom(1.1, 0.0)}, {5: Bond(3, 4)}, 9)
+    reviews = {key_of(ones[0]): Review(State.ACCEPTED), key_of(ones[1]): Review(State.REJECTED),
+               key_of(ones[2]): Review(State.ACCEPTED, changed)}  # fmt: skip
+    path = tmp_path / "a.csxt"
+    extraction.save(path, Contents(source.read(article), Findings(ones), reviews))
+    assert extraction.read(path).reviews == reviews
 
 
 def test_other_files_are_refused(article, tmp_path) -> None:
@@ -60,8 +73,8 @@ def test_other_files_are_refused(article, tmp_path) -> None:
 
 def test_a_file_from_a_newer_chemsuite_is_refused(article, tmp_path, monkeypatch) -> None:
     path = tmp_path / "a.csxt"
-    monkeypatch.setattr(extraction, "VERSION", 2)
-    extraction.save(path, source.read(article))
-    monkeypatch.setattr(extraction, "VERSION", 1)
+    monkeypatch.setattr(extraction, "VERSION", extraction.VERSION + 1)
+    extraction.save(path, Contents(source.read(article)))
+    monkeypatch.undo()
     with pytest.raises(extraction.ExtractionFileError, match="newer"):
         extraction.read(path)

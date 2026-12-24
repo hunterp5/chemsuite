@@ -31,8 +31,11 @@ from chemsuite.core import container
 from chemsuite.core.assets import Asset
 from chemsuite.core.jobs import CancelToken
 
+from . import drawing
+from .review import UNTOUCHED, Contents, Review, State, key_of
+
 FORMAT = "chemsuite-extraction"
-VERSION = 1  # the newest format this version reads
+VERSION = 2  # the newest format this version reads
 SUFFIX = ".csxt"
 WHAT = "chemsuite extraction"
 #: the asset that is the article or patent; its meta says which kind of file it is
@@ -49,14 +52,9 @@ class ExtractionFileError(container.ContainerError):
     """Not an extractor file, a damaged one, or one from a newer chemsuite."""
 
 
-def save(
-    path: str | Path,
-    source: Source | None,
-    findings: Findings | None = None,
-    cancel: CancelToken | None = None,
-) -> None:
-    """Write the document to *path*, replacing the file there in one step."""
-    findings = findings or Findings()
+def save(path: str | Path, contents: Contents, cancel: CancelToken | None = None) -> None:
+    """Write *contents* to *path*, replacing the file there in one step."""
+    source, findings = contents.source, contents.findings
     meta = {
         "format": FORMAT.encode(),
         "version": str(VERSION).encode(),
@@ -74,18 +72,25 @@ def save(
         connection.execute(STRUCTURES)
         connection.executemany(
             "INSERT INTO structures VALUES (?, ?, ?)",
-            [(i, json.dumps(_facts(s)), s.picture) for i, s in enumerate(findings.structures)],
+            [
+                (i, json.dumps(_facts(s, contents.reviews.get(key_of(s), UNTOUCHED))), s.picture)
+                for i, s in enumerate(findings.structures)
+            ],  # fmt: skip
         )
 
     container.atomic_save(path, write)
 
 
-def _facts(one: Structure) -> dict:
+def _facts(one: Structure, review: Review) -> dict:
     facts = {"place": one.place, "box": one.box, "marks": one.marks, "filed": one.filed}
     if one.reading is not None:
         read = one.reading
         facts["reading"] = {"labels": read.labels, "places": read.places, "bonds": read.bonds,
                             "smiles": read.smiles, "confidence": read.confidence}  # fmt: skip
+    if review != UNTOUCHED:
+        facts["state"] = review.state.value
+    if review.drawing is not None:
+        facts["drawing"] = drawing.to_plain(review.drawing)
     return facts
 
 
@@ -104,13 +109,17 @@ def _structure(facts: dict, picture: bytes) -> Structure:
                      int(facts["marks"]), str(facts["filed"]))  # fmt: skip
 
 
-def read(path: str | Path) -> tuple[Source | None, Findings]:
-    """The article or patent in the file at *path* (None: it was saved empty) and what was found
-    in it. Raises
-    :class:`ExtractionFileError` for a file that is not one, is damaged, or was saved by a newer
-    chemsuite."""
+def _review(facts: dict) -> Review:
+    drawn = facts.get("drawing")
+    return Review(State(facts.get("state", State.UNREVIEWED.value)),
+                  None if drawn is None else drawing.from_plain(drawn))  # fmt: skip
 
-    def load(connection) -> tuple[Source | None, Findings]:
+
+def read(path: str | Path) -> Contents:
+    """What the file at *path* holds. Raises :class:`ExtractionFileError` for a file that is not
+    one, is damaged, or was saved by a newer chemsuite."""
+
+    def load(connection) -> Contents:
         meta = container.read_meta(connection)
         container.check_version(meta, FORMAT, VERSION, error=ExtractionFileError, what=WHAT)
         source = None
@@ -121,9 +130,14 @@ def read(path: str | Path) -> tuple[Source | None, Findings]:
                     raise ExtractionFileError(f"damaged file: a source of kind {kind!r}")
                 source = Source(asset.name, kind, asset.data())
         rows = connection.execute("SELECT facts, picture FROM structures ORDER BY position")
-        structures = tuple(_structure(json.loads(facts), picture) for facts, picture in rows)
+        structures, reviews = [], {}
+        for text, picture in rows:
+            facts = json.loads(text)
+            structures.append(_structure(facts, picture))
+            if (review := _review(facts)) != UNTOUCHED:
+                reviews[key_of(structures[-1])] = review
         searched = frozenset(int(place) for place in json.loads(meta[SEARCHED]))
-        return source, Findings(structures, searched)
+        return Contents(source, Findings(tuple(structures), searched), reviews)
 
     return container.read_container(path, load, error=ExtractionFileError, what=WHAT)
 

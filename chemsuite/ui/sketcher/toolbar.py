@@ -41,9 +41,9 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QToolButton, QVBoxLayout, QWidget
 
-from chemsuite.apps.table.sketcher import tools
 from chemsuite.chem.sketch.model import Order, Stereo
 from chemsuite.chem.sketch.templates import RING_BAR
+from chemsuite.ui.sketcher import tools
 
 GRID = 20.0
 STROKE = 1.6

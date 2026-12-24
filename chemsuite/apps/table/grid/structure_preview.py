@@ -26,7 +26,7 @@ from PySide6.QtGui import QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
 from rdkit import Chem
 
-from chemsuite.apps.table.model.depict import aligned_mol, fitted_size, render_png
+from chemsuite.chem.depict import aligned_mol, fitted_size, render_png
 
 from .highlights import AtomHighlight, Highlight, marked
 

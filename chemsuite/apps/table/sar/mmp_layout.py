@@ -34,7 +34,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdFMCS
 from rdkit.Geometry import Point2D
 
-from chemsuite.apps.table.model.depict import pinned_layout
+from chemsuite.chem.depict import pinned_layout
 
 #: a shared part that takes longer than this to find is not used (groups are small)
 MCS_TIMEOUT_S = 1

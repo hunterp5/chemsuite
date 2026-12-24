@@ -27,11 +27,11 @@ from xml.etree import ElementTree as ET
 import pytest
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 
-from chemsuite.apps.table.sketcher import SketcherDialog, clipboard, export, image_dialog, menus
 from chemsuite.chem.sketch import edits, style
 from chemsuite.chem.sketch.convert import from_text, to_smiles
 from chemsuite.chem.sketch.model import Look, Order, Stereo
 from chemsuite.chem.sketch.style import ACS, STYLES, Style
+from chemsuite.ui.sketcher import SketcherDialog, clipboard, export, image_dialog, menus
 
 WIDE = Style(bond=20, line=1.1, bold=3, margin=1, hash=3, spacing=15, label=8)
 RED = style.COLORS["Red"]
@@ -271,7 +271,7 @@ def test_the_object_menu_styles_and_colors_the_selection(dialog):
     assert [b.look for _, b in sorted(canvas.sketch.bonds.items())] == [Look.BOLD, Look.PLAIN]
     assert [a.color for _, a in sorted(canvas.sketch.atoms.items())] == [RED, RED, ""]
     assert _menu(dialog, "&Color", "Red").isChecked()
-    assert "The table does not keep colors or bold" in dialog.info.text()
+    assert "A structure does not keep colors or bold" in dialog.info.text()
     canvas.undo()
     canvas.undo()
     assert not style.lost(canvas.sketch) and not dialog.info.text()

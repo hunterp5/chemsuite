@@ -168,7 +168,7 @@ def test_rdkit_layout_is_rdkits_own_even_when_coordgen_is_preferred():
         rdDepictor.SetPreferCoordGen(False)
         plain = Chem.Mol(mol)
         layout.rdkit_coords(plain)
-        rdDepictor.SetPreferCoordGen(True)  # as chemsuite.apps.table.model.depict sets it
+        rdDepictor.SetPreferCoordGen(True)  # as chemsuite.chem.depict sets it
         again = Chem.Mol(mol)
         layout.rdkit_coords(again)
         assert rdDepictor.GetPreferCoordGen()  # restored

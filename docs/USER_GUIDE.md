@@ -5981,8 +5981,8 @@ You can change any of these in Edit ▸ Settings ▸ Hotkeys.
 
 Extractor is a program of its own for journal articles and US patents, started with the command
 `chemsuite-extractor` (`chemsuite-extractor article.pdf` opens that file). It is being built: so
-far it finds and reads the structures in a document and keeps them; checking them, their compound
-numbers and data, and exporting come next.
+far it finds and reads the structures in a document, and you check and correct them; their compound
+numbers and data, and exporting, come next.
 
 - **File ▸ Open…** (Ctrl+O), or the button in the empty window, opens an article's PDF, a patent's
   zip as the USPTO publishes it, or an extraction saved before (`.csxt`). You can also drop a file on
@@ -5992,24 +5992,53 @@ numbers and data, and exporting come next.
 - **File ▸ Open Recent ▸** lists the files last opened or saved here, apart from the other
   programs' lists.
 - **File ▸ Save** (Ctrl+S) and **Save As…** (Ctrl+Shift+S) write a `.csxt` file. It holds the article
-  or patent itself and the structures found in it, so it opens without the original. A file is open
-  in one window at a time. Closing, or opening something else, asks about unsaved structures.
+  or patent itself, the structures found in it and your review of them, so it opens without the
+  original and as you left it. A file is open
+  in one window at a time. Closing, or opening something else, asks about unsaved work.
 - **Extract ▸ Find Structures** (Ctrl+Return), or the button under the document's name, searches
   every page of an article for drawings of molecules, then reads each one; in a patent it takes the
   drawings in its text. An article of ten pages takes one to two minutes; a patent
-  with hundreds of drawings can take half an hour or more. The structures are listed
-  in the order of the document, each with its picture, its page (or the number of the patent's
-  drawing) and its SMILES. **They are not checked: a drawing can be misread.** An open end marked by
+  with hundreds of drawings can take half an hour or more. **A drawing can be misread**, so each
+  structure is there for you to check (see below). An open end marked by
   a wavy or dashed line becomes an attachment point (`*`). Stop the job in the Log and what it has
-  is kept; Find Structures then goes on from there.
-- A patent's drawings come with the ChemDraw files they were made from. These separate the molecules
-  in one drawing, and **Patent’s file** shows what the file says beside what was read from the
-  picture. The foot of the window counts those that differ, stereochemistry aside. Either can be
-  wrong.
+  is kept; Find Structures then goes on from there, and what you have reviewed stays reviewed.
 - The first time, Find Structures asks to download the recognition models (664 MB), which are kept
   in chemsuite's cache folder. **Extract ▸ Install Models from Folder…** takes them from a folder
   instead, for a computer without the network. Nothing in your document is sent anywhere.
 - **File ▸ New** (Ctrl+N) empties the window.
+
+### Checking the structures
+
+The window has three parts: the page with a box on each structure (blue: not reviewed yet, green:
+accepted, red: rejected), the list of structures, and the current one, with its picture from the
+document above the structure it was read as. Click a box or a line of the list to make it the current
+one. Ctrl+scroll zooms the page and double-click fits its width again.
+
+- **Accept** (A in the list, Ctrl+Shift+Return anywhere) keeps the structure as it is drawn, and
+  **Reject** (R, Ctrl+Shift+Backspace) leaves it out. Both go on to the next one that is not
+  reviewed. Nothing is accepted for you, and only a molecule can be accepted. Press the button that is
+  down again, or **Review ▸ Clear Review** (Ctrl+Shift+U), to take it back. Select several in the list to
+  reject them together; they are accepted one at a time.
+- **To correct a structure**, edit it where it is drawn: it is the table's sketcher, with the same tools
+  and keys. **Review ▸ Edit Structure** (E, Ctrl+E) goes there from the list. A structure you change
+  after accepting it has to be accepted again.
+- **Next Structure** and **Previous Structure** (Ctrl+Down, Ctrl+Up) go through the list.
+- **Edit ▸ Undo** (Ctrl+Z) and **Redo** take back every step, reviews and corrections alike, and show
+  the structure they are about.
+- **⚠ says why to look**, the worst first:
+  - **Attachment point**: an open end was marked. Check that the `*` is on the right atom.
+  - **Unlike the patent’s file**: a patent's drawings come with the ChemDraw files they were made from,
+    and this one's says something else, stereochemistry and R-group numbers aside. The file's structure
+    is shown beside the picture, and **Use Patent’s** takes it. Either can be wrong.
+  - **Not a molecule**: atoms with impossible bonds, circled in the drawing.
+  - **Several molecules**: there is more than one, often a piece that was misread.
+  - **Low confidence**: about half of these are wrong. Without this mark, about one in eleven still is.
+  - **Perhaps not a structure**: a logo, a curve or a picture of a protein. Look, then reject it.
+- **The boxes over the list** choose which to show (**All**, **Unreviewed**, **Flagged**, **Accepted**,
+  **Rejected**) and in which order (**Document Order**, or **Worst First**).
+
+### Settings and Log
+
 - **Settings** has the **General** and **Theme** pages, and **Log** shows this program's own jobs and
   messages (Window ▸ Log on macOS). Its log files are `chemsuite-extractor.log` and
   `crash-extractor.log`.

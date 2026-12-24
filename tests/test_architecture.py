@@ -76,11 +76,11 @@ TOOL_APP_IMPORTS = {
     "chemsuite.ui.shell.metrics",  # the chrome's measurements: one resizable gap everywhere
     "chemsuite.ui.shell.settings_hub",  # read-only settings (fingerprint defaults)
     "chemsuite.apps.table.grid.structure_copy",  # Copy as SMILES / molfile
-    "chemsuite.apps.table.sketcher",  # the structure editor, opened by tools that draw
+    "chemsuite.ui.sketcher",  # the structure editor, opened by tools that draw
     "chemsuite.apps.table.plots.panel",  # plots opened by analysis tools
     "chemsuite.apps.table.plots.log_axis",  # the plots' log-axis labels (the dose-response curve)
     "chemsuite.apps.table.browser.panel",  # the Browser, opened by its tool
-    "chemsuite.apps.table.sketcher.reaction_text",  # the reaction field (shared with a filter card)
+    "chemsuite.apps.table.widgets.reaction_text",  # the reaction field (shared with a filter card)
     "chemsuite.apps.table.widgets.result_table",  # the sortable results table of analysis panels
     "chemsuite.apps.table.widgets.curve_view",  # the desirability curve (MPO, objectives)
 }
@@ -90,7 +90,7 @@ TOOL_APP_IMPORTS = {
 WINDOW_CODE = (
     "chemsuite.ui",
     *(f"chemsuite.apps.table.{p}"
-      for p in ("widgets", "sketcher", "plots", "browser", "grid", "document")),
+      for p in ("widgets", "plots", "browser", "grid", "document")),
 )  # fmt: skip
 
 

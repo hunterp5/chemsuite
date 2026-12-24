@@ -36,7 +36,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdDepictor, rdMMPA
 from rdkit.Geometry import Point2D
 
-from chemsuite.apps.table.model.depict import depiction_mol
+from chemsuite.chem.depict import depiction_mol
 from chemsuite.core.jobs import CancelToken, check
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text

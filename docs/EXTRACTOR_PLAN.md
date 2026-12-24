@@ -78,6 +78,10 @@ window lists what was found; M3 replaces the list. The weights were published th
 
 ## M3. Review
 
+**Built 2026-12-23**: `docs/extractor/m3-review.md`. What was added to the plan: a flag for several
+molecules in one picture, and the drawing, not the reading's text, is the structure from here on. The
+sketcher's `reaction_text.py` stayed with the table, which alone uses it.
+
 One window: pages on the left with a box on each structure; the list of compounds; and the selected
 one as source crop beside the editable structure (the shared sketcher).
 

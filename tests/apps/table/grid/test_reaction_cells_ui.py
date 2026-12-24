@@ -54,7 +54,7 @@ def _index(window, row: int):
 
 
 def _sketcher(window):
-    from chemsuite.apps.table.sketcher import SketcherDialog
+    from chemsuite.ui.sketcher import SketcherDialog
 
     return window.findChild(SketcherDialog)
 

@@ -21,8 +21,8 @@ from PySide6.QtCore import QMimeData, Qt
 from PySide6.QtGui import QGuiApplication
 from rdkit import Chem
 
-from chemsuite.apps.table.model.structure_input import molblock_of
 from chemsuite.chem.sketch import convert
+from chemsuite.core.mols import molblock_of
 from tests.gui import gui
 
 pytestmark = gui
@@ -53,14 +53,14 @@ def set_clipboard_molfile(smiles: str) -> str:
 
 
 def test_clipboard_reads_a_molfile_before_plain_text(qapp) -> None:
-    from chemsuite.apps.table.widgets.structure_clipboard import clipboard_structure_text
+    from chemsuite.ui.widgets.structure_clipboard import clipboard_structure_text
 
     block = set_clipboard_molfile(ASPIRIN_SMILES)
     assert clipboard_structure_text() == block
 
 
 def test_mdlct_clipboard_format() -> None:
-    from chemsuite.apps.table.widgets.structure_clipboard import _mdlct_to_text
+    from chemsuite.ui.widgets.structure_clipboard import _mdlct_to_text
 
     lines = ["", "  ChemDraw", "", "  0  0  0  0  0  0  0  0  0  0999 V2000", "M  END"]
     data = b"".join(bytes([len(line)]) + line.encode() for line in lines)
@@ -68,7 +68,7 @@ def test_mdlct_clipboard_format() -> None:
 
 
 def _sketcher(window):
-    from chemsuite.apps.table.sketcher import SketcherDialog
+    from chemsuite.ui.sketcher import SketcherDialog
 
     return window.findChild(SketcherDialog)
 
@@ -177,7 +177,7 @@ def test_copy_structure_as_molfile(structures) -> None:
 def test_a_3d_structure_copies_as_smiles_without_its_hydrogens(qapp) -> None:
     from rdkit.Chem import AllChem
 
-    from chemsuite.apps.table.widgets.structure_clipboard import copy_structure
+    from chemsuite.ui.widgets.structure_clipboard import copy_structure
 
     pose = Chem.AddHs(Chem.MolFromSmiles("CCO"))
     AllChem.EmbedMolecule(pose, randomSeed=7)
@@ -189,8 +189,8 @@ def test_a_3d_structure_copies_as_smiles_without_its_hydrogens(qapp) -> None:
 
 
 def test_chemdraws_own_format_pastes_into_a_cell(qapp) -> None:
-    from chemsuite.apps.table.widgets import structure_clipboard as clip
     from chemsuite.chem.sketch import chemdraw, convert, reaction
+    from chemsuite.ui.widgets import structure_clipboard as clip
 
     mime = QMimeData()
     drawn = convert.from_text("C[C@@H](N)C(=O)O")

@@ -149,7 +149,7 @@ class CoreFinder(Finder):
 @lru_cache(maxsize=256)
 def core_image(smiles: str, width: int, height: int, ratio: float, dark: bool) -> QImage | None:
     """A drawing of a core for its hover card."""
-    from chemsuite.apps.table.model.depict import fitted_size, render_png
+    from chemsuite.chem.depict import fitted_size, render_png
 
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:

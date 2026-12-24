@@ -233,7 +233,7 @@ class References(QObject):
         self._update()
 
     def draw(self) -> None:
-        from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.ui.sketcher import SketcherDialog
 
         dialog = SketcherDialog(self.smiles.text(), "Reference", self.list.window())
         if not dialog.exec():

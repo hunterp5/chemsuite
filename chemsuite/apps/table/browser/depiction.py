@@ -25,7 +25,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QLabel, QSizePolicy
 from rdkit import Chem
 
-from chemsuite.apps.table.model.depict import (
+from chemsuite.chem.depict import (
     depiction_mol,
     drawn_highlight,
     drawn_index,
@@ -43,7 +43,7 @@ RESIZE_MS = 60
 @dataclass(frozen=True)
 class Marks:
     """Atoms marked on a drawing, in the molecule's own numbering: *scores* shades them (best
-    first, as :func:`~chemsuite.apps.table.model.depict.scored_colors` wants them) and *notes*
+    first, as :func:`~chemsuite.chem.depict.scored_colors` wants them) and *notes*
     writes a small label beside each. *emphasis*, when it is not -1, is one of them brought forward:
     drawn larger and in full strength, the others faded back. The colors themselves are left
     to the drawing, which alone knows whether it is drawn light or dark."""

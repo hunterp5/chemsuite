@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.reactions.templates import GROUPS, Template, by_id, in_group
-from chemsuite.apps.table.sketcher.reaction_text import ReactionText as ReactionText
+from chemsuite.apps.table.widgets.reaction_text import ReactionText as ReactionText
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 CUSTOM = ""  # the chooser's data for "Custom", a template typed or drawn by hand

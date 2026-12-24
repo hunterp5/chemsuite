@@ -492,7 +492,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     disagree with no `_depictSourceAtom` tags to catch it. **This is the M5 question again**
     (see below, "The index shift is real"): decide whose numbering governs in 3D before
     building it.
-  - Tests: `tests/apps/table/browser/test_sites_overlay.py` (9) and two in `tests/apps/table/model/test_depict.py`;
+  - Tests: `tests/apps/table/browser/test_sites_overlay.py` (9) and two in `tests/chem/test_depict.py`;
     the floor, the cache and the copy were each checked to fail without their code.
 
 - **Package layout tidied (2026-12-08, Windows), on `dev` and `main`.** Moved with
@@ -1650,7 +1650,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
       the hydrogens out and `depiction_mol`'s `_depictSourceAtom` tags carry each site to the
       atom it means. A molblock pasted into a cell goes the other way (`core/mols.py`,
       RDKit's default `removeHs=True`), so that column has no hydrogens to shift.
-      `tests/apps/table/model/test_depict.py` now renumbers a molecule with its hydrogens *between* the
+      `tests/chem/test_depict.py` now renumbers a molecule with its hydrogens *between* the
       heavy atoms — the earlier test used `AddHs`, which appends them and so never moved an
       index; without the tags it marks a carbon instead of the nitrogen.
     - Sites columns are named for the molecules of the column the run saw, so pointing a 3D

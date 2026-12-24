@@ -29,7 +29,7 @@ from chemsuite.chem.sketch import edits, style
 from chemsuite.chem.sketch.model import Stereo
 
 if TYPE_CHECKING:
-    from chemsuite.apps.table.sketcher.canvas import SketchCanvas
+    from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 
 def fill(canvas: SketchCanvas, menu: QMenu) -> None:

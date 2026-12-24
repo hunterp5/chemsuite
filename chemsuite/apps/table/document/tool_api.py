@@ -598,7 +598,7 @@ class ToolContext:
         slot = int(table.slots_of([oid])[0])
         structures = table.column(column)
         if fit:
-            from chemsuite.apps.table.model.depict import fitted_size
+            from chemsuite.chem.depict import fitted_size
 
             mol = structures.obj(slot)
             if mol is None:

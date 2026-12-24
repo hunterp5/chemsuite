@@ -26,12 +26,12 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QKeyEvent, QMouseEvent
 from rdkit import Chem
 
-from chemsuite.apps.table.sketcher import SketcherDialog, context_menu
-from chemsuite.apps.table.sketcher import canvas as sk_canvas
-from chemsuite.apps.table.sketcher import tools as sk_tools
 from chemsuite.chem.sketch import convert, edits
 from chemsuite.chem.sketch.convert import from_text, to_smiles
 from chemsuite.chem.sketch.model import Order
+from chemsuite.ui.sketcher import SketcherDialog, context_menu
+from chemsuite.ui.sketcher import canvas as sk_canvas
+from chemsuite.ui.sketcher import tools as sk_tools
 from tests.gui import gui
 
 pytestmark = gui
@@ -468,7 +468,7 @@ def test_label_editor_accepts_atom_lists(dialog):
 
 
 def _menu(canvas, kind, id_):
-    from chemsuite.apps.table.sketcher.canvas import Hit
+    from chemsuite.ui.sketcher.canvas import Hit
 
     return canvas.context_menu(Hit(kind, id_))
 
@@ -688,8 +688,8 @@ def test_drawn_query_reaches_structure_search_as_smarts(qapp, monkeypatch):
     from dataclasses import replace
 
     from chemsuite.apps.table.grid.structure_search import QueryInput
-    from chemsuite.apps.table.sketcher import SketcherDialog
     from chemsuite.chem.sketch.model import ATOM_LIST
+    from chemsuite.ui.sketcher import SketcherDialog
 
     sketch = from_text("Clc1ccccc1")
     halogen = convert.atom_order(sketch)[0]
@@ -817,7 +817,7 @@ def test_dialog_accepts_reactions_only_when_asked(qapp):
 
 
 def test_template_library_picks_a_drawing_tool(dialog, qapp) -> None:
-    from chemsuite.apps.table.sketcher.library import TemplateLibrary
+    from chemsuite.ui.sketcher.library import TemplateLibrary
 
     opened: list = []
     dialog.canvas.library_requested.disconnect()
@@ -975,8 +975,8 @@ def test_two_arrows_copy_and_paste_with_their_arrows(dialog):
 
 
 def test_copy_as_image_is_dark_ink_on_white_and_holds_the_whole_drawing(dialog):
-    from chemsuite.apps.table.sketcher import clipboard
     from chemsuite.chem.sketch import reaction
+    from chemsuite.ui.sketcher import clipboard
 
     canvas = dialog.canvas
     canvas.set_sketch(reaction.from_text("CCO.CC(=O)O>>CC(=O)OCC"))
@@ -994,8 +994,8 @@ def test_copy_as_image_is_dark_ink_on_white_and_holds_the_whole_drawing(dialog):
 
 
 def test_open_replaces_the_drawing_as_one_undo_step(dialog, tmp_path):
-    from chemsuite.apps.table.sketcher import menus
     from chemsuite.chem.sketch import files
+    from chemsuite.ui.sketcher import menus
 
     canvas = dialog.canvas
     canvas.set_sketch(from_text("CCC"))
@@ -1008,7 +1008,7 @@ def test_open_replaces_the_drawing_as_one_undo_step(dialog, tmp_path):
 
 
 def test_a_file_that_cannot_be_opened_says_so_and_leaves_the_drawing(dialog, tmp_path, monkeypatch):
-    from chemsuite.apps.table.sketcher import menus
+    from chemsuite.ui.sketcher import menus
 
     told = []
     monkeypatch.setattr(menus.ask, "tell", lambda *a, **k: told.append(k["detail"]))
@@ -1022,7 +1022,7 @@ def test_a_file_that_cannot_be_opened_says_so_and_leaves_the_drawing(dialog, tmp
 
 @pytest.mark.parametrize("suffix", [".cdxml", ".cdx"])
 def test_a_name_without_a_suffix_takes_the_chosen_types(dialog, monkeypatch, suffix):
-    from chemsuite.apps.table.sketcher import menus
+    from chemsuite.ui.sketcher import menus
 
     dialog.canvas.set_sketch(from_text("CCC"))
     chosen = {".cdxml": "ChemDraw XML (*.cdxml)", ".cdx": "ChemDraw (*.cdx)"}[suffix]
@@ -1239,8 +1239,8 @@ def test_equals_lists_the_abbreviations_and_typing_goes_on_after_one(dialog, qap
 
 
 def test_the_shortcut_sheet_lists_every_key_and_finds_one(dialog):
-    from chemsuite.apps.table.sketcher import shortcuts
     from chemsuite.chem.sketch import hotkeys
+    from chemsuite.ui.sketcher import shortcuts
 
     canvas = dialog.canvas
     hover(canvas, (50.0, 50.0))
@@ -1294,3 +1294,20 @@ def test_a_new_drawing_forgets_the_hotspot(dialog):
     assert not canvas.hover and not canvas.pinned
     key(canvas, "\r", Qt.Key.Key_Return)
     assert canvas.sketch.atoms[canvas.hover.id].symbol == "O"
+
+
+def test_a_canvas_starts_on_another_drawing_without_the_last_ones_undo(qtbot) -> None:
+    canvas = sk_canvas.SketchCanvas()
+    qtbot.addWidget(canvas)
+    seen = []
+    canvas.edited.connect(lambda: seen.append(to_smiles(canvas.sketch)))
+    canvas.set_sketch(from_text("CCO"))
+    canvas.undo()
+    assert seen == ["CCO", ""]
+    canvas.redo()
+    canvas.select_atoms(canvas.sketch.atoms)
+    del seen[:]
+    canvas.begin(from_text("c1ccccc1"))
+    assert not seen and not canvas.selected_atoms and not canvas.history.can_undo
+    canvas.set_sketch(from_text("CC"))
+    assert seen == ["CC"]

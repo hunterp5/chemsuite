@@ -27,7 +27,7 @@ from chemsuite.core.settings import EXTRACTOR_RECENT
 from chemsuite.core.suite import EXTRACTOR
 from chemsuite.ui.widgets.program import Program, ProgramWindow
 
-from . import files, find
+from . import draw, files, find
 
 if TYPE_CHECKING:
     from chemsuite.ui.shell.jobs import Job, JobRunner
@@ -41,6 +41,7 @@ class ExtractorHost:
     def __init__(self, runner: JobRunner) -> None:
         self.document = Document()
         self.finding: Job | None = None  # the last search for structures
+        self.drawing: Job | None = None  # the last page asked for
         self.program = Program(runner, EXTRACTOR, recents=EXTRACTOR_RECENT,
                                current=lambda: self.document.generation,
                                name=lambda: self.document.name)  # fmt: skip
@@ -55,7 +56,8 @@ class ExtractorHost:
             menubar.FIND: lambda: find.find(self),
             menubar.INSTALL: lambda: find.install(self),
         }
-        panel = ExtractorPanel(self.document, self.program.jobs, commands)
+        panel = ExtractorPanel(self.document, self.program.jobs, commands,
+                               lambda place, then: draw.draw(self, place, then))  # fmt: skip
         window = self.program.add_window(panel, TITLE, menu_bar=panel.menu_bar,
                                          on_close=panel.close_panel, status=panel.status,
                                          name=lambda: self.document.name,

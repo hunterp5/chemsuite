@@ -24,12 +24,12 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication, QKeyEvent, QKeySequence
 
-from chemsuite.apps.table.sketcher import hotspot
 from chemsuite.chem.sketch import convert, edits, hotkeys
 from chemsuite.chem.sketch.model import Order
+from chemsuite.ui.sketcher import hotspot
 
 if TYPE_CHECKING:
-    from chemsuite.apps.table.sketcher.canvas import SketchCanvas
+    from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 #: Keys that pick an atom tool when nothing is under the pointer (Ketcher).
 ATOM_TOOLS = {
@@ -62,8 +62,8 @@ def handle(canvas: SketchCanvas, event: QKeyEvent) -> bool:
 
 def _next_ring(tool):
     """``t`` cycles the ring bar, starting from benzene (Ketcher)."""
-    from chemsuite.apps.table.sketcher.tools import TemplateTool
     from chemsuite.chem.sketch.templates import RING_BAR
+    from chemsuite.ui.sketcher.tools import TemplateTool
 
     if isinstance(tool, TemplateTool) and tool.template in RING_BAR:
         return RING_BAR[(RING_BAR.index(tool.template) + 1) % len(RING_BAR)]
@@ -103,7 +103,7 @@ def _command(canvas: SketchCanvas, event: QKeyEvent) -> bool:
         horizontal = key == Qt.Key.Key_H
         canvas.edit("Flip", lambda ch: edits.flip(ch, atoms, horizontal))
     elif key == Qt.Key.Key_Escape or (key == Qt.Key.Key_Backtab):
-        from chemsuite.apps.table.sketcher.tools import SelectTool
+        from chemsuite.ui.sketcher.tools import SelectTool
 
         canvas.cancel_preview()
         hotspot.release(canvas)
@@ -173,7 +173,7 @@ def _atom_key(canvas: SketchCanvas, atom: int, key: hotkeys.Key) -> None:
 
 def _tool_key(canvas: SketchCanvas, event: QKeyEvent) -> bool:
     """Without hovering, the same keys pick the matching tool (as in Ketcher)."""
-    from chemsuite.apps.table.sketcher import tools
+    from chemsuite.ui.sketcher import tools
 
     if event.modifiers() & ~(
         Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier

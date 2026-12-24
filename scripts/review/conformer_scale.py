@@ -48,12 +48,12 @@ from rdkit.Chem import Descriptors, Lipinski
 from chemsuite.apps.table.descriptors.compute import compute_descriptors
 from chemsuite.apps.table.descriptors.fingerprints import compute_fingerprints
 from chemsuite.apps.table.model.csd import load_document, save_document
-from chemsuite.apps.table.model.depict import depiction_mol
 from chemsuite.apps.table.model.save import write_sdf
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.structures.structure_search import SCREEN_KIND, StructureQuery, search
 from chemsuite.chem.conformers.etkdg import ConformerSettings, generate_conformers
+from chemsuite.chem.depict import depiction_mol
 from chemsuite.core.jobs.parallel import process_pool
 
 ROOT = Path(__file__).resolve().parents[2]

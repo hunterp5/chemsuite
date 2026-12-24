@@ -49,17 +49,30 @@ _WAYS = {WEDGE: Chem.BondDir.BEGINWEDGE, HASH: Chem.BondDir.BEGINDASH}
 _NOT_CHEMISTRY = (ValueError, RuntimeError, TypeError, KeyError)
 
 
+#: on an atom of the molecule made: which one of the drawing it is
+SOURCE = "_drawnAtom"
+
+
 def smiles_from(labels: list[str], places: list, bonds: list[Bond], shape: float = 1.0) -> str:
     """The SMILES of a drawing; "" when it is no molecule. *places* are 0 to 1 across the picture
     and down it, *shape* is its width over its height. Abbreviations are written out."""
+    mol = molecule_from(labels, places, bonds, shape)
+    return "" if mol is None else Chem.MolToSmiles(mol)
+
+
+def molecule_from(
+    labels: list[str], places: list, bonds: list[Bond], shape: float = 1.0
+) -> Chem.Mol | None:
+    """The same as a molecule, not sanitized where RDKit objects; its atoms that stand in the
+    drawing have its index as ``SOURCE``."""
     with rdBase.BlockLogs():
         try:
             mol = _drawn(labels, bonds)
             points = [(x * shape * 10, y * 10) for x, y in places]
-            return Chem.MolToSmiles(_expanded(_with_stereo(mol, points, bonds)))
+            return _expanded(_with_stereo(mol, points, bonds))
         except _NOT_CHEMISTRY as error:
             log.info("not a molecule: %s", str(error).strip().splitlines()[:1])
-            return ""
+            return None
 
 
 def agree(one: str, other: str) -> bool:
@@ -95,6 +108,7 @@ def _drawn(labels: list[str], bonds: list[Bond]) -> Chem.RWMol:
                 atom.SetIsotope(int(name[1:]))
             Chem.SetAtomAlias(atom, name)
         atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        atom.SetIntProp(SOURCE, mol.GetNumAtoms())
         mol.AddAtom(atom)
     for first, second, kind in bonds:
         mol.AddBond(first, second, _ORDERS[kind])
@@ -159,6 +173,14 @@ def _wedges(bonds: list[Bond]) -> dict[int, dict[int, Chem.BondDir]]:
     return seen
 
 
+def _bond_goes_last(center: Chem.Atom, other: int) -> None:
+    """Keep the handedness of *center*, which RDKit counts by the order of its bonds, when the
+    bond to *other* is about to be made anew. MolScribe does not, and turns such centers over."""
+    order = [bond.GetOtherAtomIdx(center.GetIdx()) for bond in center.GetBonds()]
+    if (len(order) - 1 - order.index(other)) % 2:
+        center.InvertChirality()
+
+
 def _expanded(mol: Chem.Mol) -> Chem.Mol:
     """The molecule with abbreviations and condensed formulas written out as atoms."""
     named = [a.GetIdx() for a in mol.GetAtoms() if Chem.GetAtomAlias(a)]
@@ -182,6 +204,7 @@ def _expanded(mol: Chem.Mol) -> Chem.Mol:
             continue
         first = made.GetNumAtoms()
         for other in orders:
+            _bond_goes_last(made.GetAtomWithIdx(other), index)
             made.RemoveBond(index, other)
         made = Chem.RWMol(Chem.CombineMols(made, group))
         for other, order in orders.items():

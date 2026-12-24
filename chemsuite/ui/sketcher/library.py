@@ -52,7 +52,7 @@ ZOOM = 1.35  # drawings a little larger than in table cells
 def _drawing(smiles: str, dark: bool, ratio: float) -> QPixmap:
     from rdkit import Chem
 
-    from chemsuite.apps.table.model.depict import fitted_size, render_png
+    from chemsuite.chem.depict import fitted_size, render_png
 
     # a little larger than the table's bond length, so small rings stay small but readable;
     # the list centers each drawing in its tile

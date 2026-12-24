@@ -53,7 +53,6 @@ QT_PARTS = (
     "chemsuite.bridge.local_socket",  # the socket between two programs
     "chemsuite.bridge.meeting",  # and the wait for one to start
     f"{TABLE}.widgets",
-    f"{TABLE}.sketcher",
     f"{TABLE}.plots",
     f"{TABLE}.browser",
     f"{TABLE}.grid",
@@ -255,10 +254,10 @@ def test_importing_the_shared_qt_free_code_does_not_load_qt() -> None:
 
 #: The Qt layers, lowest first: a package imports only its own and those in lower layers. The
 #: table's tools plug in at the top (their registry lists them by name); its ``main`` is above all.
-UI_LAYERS = (("shell", "render3d"), ("widgets",))
+UI_LAYERS = (("shell", "render3d"), ("widgets",), ("sketcher",))
 TABLE_LAYERS = (
     ("widgets",),
-    ("sketcher", "plots", "browser"),  # editors and panels any window opens
+    ("plots", "browser"),  # editors and panels any window opens
     ("grid",),  # the table view and its filters
     ("document",),  # the table window, which assembles all of the above
     ("tools",),

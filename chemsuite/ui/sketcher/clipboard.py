@@ -24,16 +24,16 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QMimeData, QPointF
 from PySide6.QtGui import QGuiApplication, QImage
 
-from chemsuite.apps.table.widgets.structure_clipboard import (
+from chemsuite.chem.sketch import chemdraw, convert, edits, losses, reaction, style
+from chemsuite.chem.sketch.model import Sketch
+from chemsuite.ui.widgets.structure_clipboard import (
     CHEMDRAW_FORMAT,
     chemdraw_from_mime,
     structure_text_from_mime,
 )
-from chemsuite.chem.sketch import chemdraw, convert, edits, losses, reaction, style
-from chemsuite.chem.sketch.model import Sketch
 
 if TYPE_CHECKING:
-    from chemsuite.apps.table.sketcher.canvas import SketchCanvas
+    from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 #: Marks a copy whose molfile holds all of the drawing, so that pasting it back does not go
 #: through the ChemDraw copy, which has no attached data or repeated groups. An RXN file holds
@@ -100,7 +100,7 @@ def copy_image(canvas: SketchCanvas) -> bool:
 
 def image_of(canvas: SketchCanvas, part: Sketch) -> QImage:
     """*part* on white at its printed size, in the style Export Image was last used with."""
-    from chemsuite.apps.table.sketcher import export
+    from chemsuite.ui.sketcher import export
 
     options = export.Options.load()
     picture = export.lay_out(canvas, part, options)

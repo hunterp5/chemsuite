@@ -22,8 +22,8 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.table.model import depict
-from chemsuite.apps.table.model.depict import cip_labeled, depiction_mol, render_png
+from chemsuite.chem import depict
+from chemsuite.chem.depict import cip_labeled, depiction_mol, render_png
 from tests.core.conftest import DRUGS
 
 
@@ -93,7 +93,7 @@ def test_unkekulizable_structure_still_draws() -> None:
 
 
 def test_aligned_drawings_put_the_core_where_the_core_is_drawn() -> None:
-    from chemsuite.apps.table.model.depict import aligned_mol, alignment_core
+    from chemsuite.chem.depict import aligned_mol, alignment_core
 
     core = alignment_core("c1ccc2ncccc2c1")
     assert core is not None and core.GetNumConformers() == 1
@@ -115,7 +115,7 @@ def test_aligned_drawings_put_the_core_where_the_core_is_drawn() -> None:
 
 
 def test_graded_highlight_fades_with_the_ranking_and_ties_share_a_color() -> None:
-    from chemsuite.apps.table.model.depict import graded_colors
+    from chemsuite.chem.depict import graded_colors
 
     def faded(color: tuple[float, float, float]) -> float:
         """How far the color has blended away from the full-strength highlight."""
@@ -134,7 +134,7 @@ def test_graded_highlight_fades_with_the_ranking_and_ties_share_a_color() -> Non
 
 
 def test_highlighted_atoms_follow_the_hydrogens_a_drawing_leaves_out() -> None:
-    from chemsuite.apps.table.model.depict import drawn_highlight
+    from chemsuite.chem.depict import drawn_highlight
 
     flat = Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1")
     atoms, colors = drawn_highlight(depiction_mol(flat), ((3, 0.81), (9, 0.05), (99, 0.01)))
@@ -165,7 +165,7 @@ def test_highlighted_atoms_follow_the_hydrogens_a_drawing_leaves_out() -> None:
 
 
 def test_scored_highlight_shades_by_the_score_itself_not_the_ranking() -> None:
-    from chemsuite.apps.table.model.depict import graded_colors, scored_colors
+    from chemsuite.chem.depict import graded_colors, scored_colors
 
     colors = scored_colors(((7, 0.80), (3, 0.40), (9, 0.08)))
     best, half, weak = colors[7], colors[3], colors[9]
@@ -186,7 +186,7 @@ def test_scored_highlight_shades_by_the_score_itself_not_the_ranking() -> None:
 
 
 def test_an_emphasized_atom_comes_forward_and_the_others_fade_back_in_order() -> None:
-    from chemsuite.apps.table.model.depict import emphasis_radii, emphasized, scored_colors
+    from chemsuite.chem.depict import emphasis_radii, emphasized, scored_colors
 
     colors = scored_colors(((7, 0.80), (3, 0.40), (9, 0.08)))
     shown = emphasized(colors, 9)
@@ -208,7 +208,7 @@ def test_an_emphasized_atom_comes_forward_and_the_others_fade_back_in_order() ->
 def test_atom_notes_follow_the_hydrogens_a_drawing_leaves_out_and_leave_the_molecule_alone() -> (
     None
 ):
-    from chemsuite.apps.table.model.depict import drawn_notes, render_png
+    from chemsuite.chem.depict import drawn_notes, render_png
 
     flat = Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1")
     AllChem.Compute2DCoords(flat)  # as a structure cell holds it, laid out already

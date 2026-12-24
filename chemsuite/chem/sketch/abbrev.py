@@ -232,7 +232,7 @@ def _layout(entry: Abbreviation) -> tuple[Chem.Mol, list[Point]]:
     """The group as a Kekulé molecule with 2D positions in bond lengths; atom 0 is the ``*``."""
     mol = Chem.MolFromSmiles(entry.smiles)
     Chem.Kekulize(mol, clearAromaticFlags=True)
-    # RDKit's own depictor, whatever the global preference (chemsuite.apps.table.model.depict
+    # RDKit's own depictor, whatever the global preference (chemsuite.chem.depict
     # prefers CoordGen, which crowds bulky groups such as trityl and TIPS onto each other).
     prefer = rdDepictor.GetPreferCoordGen()
     rdDepictor.SetPreferCoordGen(False)

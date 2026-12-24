@@ -348,7 +348,7 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
     is the only way a tool reaches it.
   - Saved with the window layout (`atom_highlights`), as Align Drawings is, so a reopened
     document still marks them.
-  - Tests: `tests/apps/table/model/test_atom_names.py`, two in `tests/apps/table/model/test_depict.py`,
+  - Tests: `tests/apps/table/model/test_atom_names.py`, two in `tests/chem/test_depict.py`,
     `tests/apps/table/grid/test_atom_highlight_ui.py` and one in `tests/apps/table/tools/metabolism`. The full
     suite was run (shared rendering).
 - **M5's by-hand check, done 2026-11-23 (Windows).** A script drove the real window offscreen

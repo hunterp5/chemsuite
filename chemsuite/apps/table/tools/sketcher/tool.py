@@ -23,7 +23,7 @@ from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 
 
 def _open(ctx: ToolContext):
-    from chemsuite.apps.table.sketcher import SketcherDialog
+    from chemsuite.ui.sketcher import SketcherDialog
 
     dialog = SketcherDialog("", "Sketcher", ctx.parent, ok_text="Add to Table", keep_open=True)
 

@@ -314,6 +314,17 @@ def test_a_label_that_could_mean_anything_is_not_guessed(text):
     assert read.lost == [f"the label “{text}” (drawn as any atom)"]
 
 
+@pytest.mark.parametrize(("shown", "smiles"), [("R5", "[5*]"), ("R", "[1*]"), ("Rx", "[1*]")])
+def test_an_r_groups_number_is_read_from_its_label(shown, smiles):
+    """ChemDraw files R5 under the nickname R, with the number only in the text."""
+    text = f'<t p="0 0"><s>{shown[0]}</s><s face="64">{shown[1:]}</s></t>'
+    data = (
+        '<CDXML><page id="1"><fragment id="2"><n id="3" p="0 0" NodeType="GenericNickname" '
+        f'GenericNickname="R">{text}</n></fragment></page></CDXML>'
+    )
+    assert convert.to_smiles(chemdraw.read(data.encode()).sketch) == smiles
+
+
 def test_what_the_page_has_besides_structures_is_named():
     page = (
         '<curve/><tlcplate/><t p="9 9"><s>reflux</s></t>'

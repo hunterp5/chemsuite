@@ -14,24 +14,53 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""extractor's document: one article or patent, and the file it is saved in."""
+"""extractor's document: one article or patent, what was found in it, what a person made of that,
+and the file it is saved in."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from chemsuite.apps.extractor.pages.source import Source
-from chemsuite.apps.extractor.recognize.found import Findings
+from chemsuite.apps.extractor.recognize.found import Findings, Structure
+from chemsuite.chem.sketch.model import Sketch
 from chemsuite.core.held_file import HeldFile
+from chemsuite.core.history import Command, History, Op
+
+from .review import UNTOUCHED, Contents, Key, Review, State, key_of
+
+#: steps of undo: reviewing is one short step after another
+STEPS = 2000
+_LABELS = {State.ACCEPTED: "Accept", State.REJECTED: "Reject", State.UNREVIEWED: "Clear Review"}
+
+
+@dataclass(frozen=True)
+class SetReview(Op):
+    key: Key
+    before: Review
+    after: Review
+
+    def apply(self, target: Document) -> None:
+        target._put(self.key, self.after)
+
+    def inverse(self) -> SetReview:
+        return SetReview(self.key, self.after, self.before)
+
+    @property
+    def nbytes(self) -> int:
+        drawings = (self.before.drawing, self.after.drawing)
+        return 200 + sum(400 * len(d.atoms) for d in drawings if d is not None)
 
 
 class Document:
     def __init__(self) -> None:
         self.source: Source | None = None
         self.findings = Findings()
-        #: whether there is anything the file does not hold
-        self.modified = False
+        self.reviews: dict[Key, Review] = {}
+        self.history = History(limit=STEPS)
+        self._found_more = False  # since it was saved
         self.file = HeldFile()
         #: which document this is: work begun on an earlier one is not applied to it
         self.generation = 0
@@ -43,35 +72,87 @@ class Document:
             return self.file.path.name
         return self.source.name if self.source is not None else "Untitled"
 
+    @property
+    def modified(self) -> bool:
+        """Whether there is anything the file does not hold."""
+        return self._found_more or not self.history.is_clean
+
+    @property
+    def contents(self) -> Contents:
+        return Contents(self.source, self.findings, self.reviews)
+
     def watch(self, changed: Callable[[], None]) -> None:
-        """Call *changed* when another article takes its place, it is saved, or more is
-        found in it."""
+        """Call *changed* when another article takes its place, it is saved, more is found in it,
+        or a structure is reviewed."""
         self._watchers.append(changed)
 
-    def open(
-        self, source: Source | None, path: Path | None, findings: Findings | None = None
-    ) -> None:
-        """Put *source* in place of what is here; *path* is the ``.csxt`` file it came from."""
+    def open(self, contents: Contents, path: Path | None) -> None:
+        """Put *contents* in place of what is here; *path* is the ``.csxt`` file they came from."""
         self.generation += 1
-        self.source = source
-        self.findings = findings or Findings()
-        self._settled(path)
+        self.source, self.findings = contents.source, contents.findings
+        self.reviews = dict(contents.reviews)
+        self.history.clear()
+        self.file.settle(path)
+        self._found_more = False
+        self._changed()
 
     def found(self, findings: Findings) -> None:
+        """More was found; what is reviewed stays so."""
         self.findings = findings
-        self.modified = True
+        self._found_more = True
         self._changed()
 
-    def saved(self, path: Path, findings: Findings) -> None:
-        """*path* now holds the document with *findings*; more may have been found meanwhile."""
-        self._settled(path)
-        if findings is not self.findings:
-            self.found(self.findings)
-
-    def _settled(self, path: Path | None) -> None:
+    def saved(self, path: Path, contents: Contents, checkpoint: object) -> None:
+        """*path* now holds *contents*, written at the history's *checkpoint*; more may have been
+        found or done meanwhile."""
         self.file.settle(path)
-        self.modified = False
+        self.history.mark_clean(checkpoint)
+        self._found_more = contents.findings is not self.findings
         self._changed()
+
+    # -- review --------------------------------------------------------------------------------
+
+    def review_of(self, one: Structure) -> Review:
+        return self.reviews.get(key_of(one), UNTOUCHED)
+
+    def set_state(self, structures: Iterable[Structure], state: State) -> None:
+        self._do(_LABELS[state], [(one, replace(self.review_of(one), state=state))
+                                  for one in structures])  # fmt: skip
+
+    def redraw(self, one: Structure, drawing: Sketch, label: str) -> None:
+        """Change what *one* is. It has to be reviewed again: what was accepted is another."""
+        self._do(label, [(one, Review(State.UNREVIEWED, drawing))])
+
+    def undo(self) -> Key | None:
+        """Undo the last step; which structure it was about."""
+        if not self.history.can_undo:
+            return None
+        return self._run(self.history.take_undo().inverted())
+
+    def redo(self) -> Key | None:
+        return self._run(self.history.take_redo()) if self.history.can_redo else None
+
+    def _do(self, label: str, wanted: list[tuple[Structure, Review]]) -> None:
+        ops: list[Op] = [SetReview(key_of(one), self.review_of(one), review)
+                         for one, review in wanted if review != self.review_of(one)]  # fmt: skip
+        if ops:
+            command = Command(label, ops)
+            self.history.push(command)
+            self._run(command)
+
+    def _run(self, command: Command) -> Key | None:
+        self.reviews = dict(self.reviews)  # who holds the last ones keeps them as they were
+        for op in command.ops:
+            op.apply(self)
+        self._changed()
+        first = command.ops[0]
+        return first.key if isinstance(first, SetReview) else None
+
+    def _put(self, key: Key, review: Review) -> None:
+        if review == UNTOUCHED:
+            self.reviews.pop(key, None)
+        else:
+            self.reviews[key] = review
 
     def _changed(self) -> None:
         for changed in self._watchers:

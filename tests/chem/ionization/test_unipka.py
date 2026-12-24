@@ -120,7 +120,7 @@ def test_the_network_runs_in_float32() -> None:
 
 
 def test_the_2d_layout_ignores_the_global_coordgen_preference() -> None:
-    """chemsuite.apps.table.model.depict prefers CoordGen; the model's 2D conformer must not change
+    """chemsuite.chem.depict prefers CoordGen; the model's 2D conformer must not change
     with it."""
     from rdkit.Chem import rdDepictor
 

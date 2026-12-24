@@ -117,7 +117,7 @@ class ReactionText(QWidget):
             self.edit.setText(text)
 
     def draw(self) -> None:
-        from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.ui.sketcher import SketcherDialog
 
         if not self.reactions:
             return self._draw_structure()
@@ -131,8 +131,8 @@ class ReactionText(QWidget):
 
     def _draw_structure(self) -> None:
         from chemsuite.apps.table.model.structure_input import read_structure
-        from chemsuite.apps.table.sketcher import SketcherDialog
         from chemsuite.apps.table.structures.structure_search import drawn_query_text
+        from chemsuite.ui.sketcher import SketcherDialog
 
         title = "Query Structure" if self._drawn_text is None else "Structure"
         dialog = SketcherDialog(self.text(), title, self)

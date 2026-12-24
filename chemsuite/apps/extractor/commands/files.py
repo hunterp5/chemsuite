@@ -25,8 +25,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QFileDialog
 
 from chemsuite.apps.extractor.pages import source as sources
-from chemsuite.apps.extractor.recognize.found import Findings
 from chemsuite.apps.extractor.workspace import file as extraction
+from chemsuite.apps.extractor.workspace.review import Contents
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import ask
 
@@ -37,7 +37,6 @@ OPEN_FILTER = (
     f"Articles, patents and extractions (*.pdf *.zip *{extraction.SUFFIX});;"
     f"Articles (*.pdf);;USPTO patents (*.zip);;Extractions (*{extraction.SUFFIX})"
 )
-Opened = tuple[sources.Source | None, Findings]
 SAVE_FILTER = f"Extractions (*{extraction.SUFFIX})"
 
 
@@ -58,7 +57,7 @@ def may_leave(host: ExtractorHost) -> bool:
 def new(host: ExtractorHost) -> bool:
     if not may_leave(host):
         return False
-    _replace(host, None, Findings(), None)
+    _replace(host, Contents(), None)
     host.say("")
     return True
 
@@ -76,13 +75,13 @@ def open_files(host: ExtractorHost, paths: list[str]) -> None:
     path = Path(paths[0])
     saved = extraction.is_extraction(path)
 
-    def work(_job) -> Opened | str:
+    def work(_job) -> Contents | str:
         try:
-            return extraction.read(path) if saved else (sources.read(path), Findings())
+            return extraction.read(path) if saved else Contents(sources.read(path))
         except (extraction.ExtractionFileError, sources.SourceError, OSError) as error:
             return str(error)  # a file that is not one: said, not a crash box
 
-    def done(found: Opened | str) -> None:
+    def done(found: Contents | str) -> None:
         if isinstance(found, str):
             host.say(f"Could not open {path.name}: {found}")
             return
@@ -91,7 +90,7 @@ def open_files(host: ExtractorHost, paths: list[str]) -> None:
         if saved and not host.document.file.claim(path):
             host.say(f"{path.name} is open in another window")
             return
-        _replace(host, *found, path if saved else None)
+        _replace(host, found, path if saved else None)
         others = f"; {plural(len(paths) - 1, 'other file')} not opened" if paths[1:] else ""
         host.say(f"Opened {path.name}{others}")
         host.program.remember_files([path])
@@ -99,12 +98,10 @@ def open_files(host: ExtractorHost, paths: list[str]) -> None:
     host.program.run(f"Opening {path.name}…", work, done)
 
 
-def _replace(
-    host: ExtractorHost, source: sources.Source | None, findings: Findings, path: Path | None
-) -> None:
+def _replace(host: ExtractorHost, contents: Contents, path: Path | None) -> None:
     for job in host.program.runner.active_jobs:
         job.cancel()
-    host.document.open(source, path, findings)
+    host.document.open(contents, path)
 
 
 def save(host: ExtractorHost) -> bool:
@@ -131,13 +128,13 @@ def write(host: ExtractorHost, path: Path) -> bool:
     if not document.file.claim(path):
         host.say(f"{path.name} is open in another window: save under another name")
         return False
-    source, findings, done = document.source, document.findings, []
+    contents, checkpoint, done = document.contents, document.history.checkpoint(), []
 
     def work(job) -> None:
-        extraction.save(path, source, findings, job.cancel_token)
+        extraction.save(path, contents, job.cancel_token)
 
     def saved(_result: None) -> None:
-        document.saved(path, findings)
+        document.saved(path, contents, checkpoint)
         host.say(f"Saved {path.name}")
         host.program.remember_files([path])
         done.append(True)

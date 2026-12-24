@@ -17,6 +17,12 @@ and the measurements behind it `docs/extractor/`.
 - The networks (`recognize/models.py`) are not in the repository. Tests use the stand-ins in
   `tests/apps/extractor/made.py`; `scripts/review/extractor_check.py` measures the real ones
   against the originals, from `samples/ocsr`. Run it after a change in `recognize`.
+- **The structure is its drawing** (`review.drawing_of`), not `Reading.smiles`, which leaves out most
+  E/Z: `recognize/redraw.py` makes the drawing from the reading, atoms where the picture has them.
+- `workspace/review.py` holds the states and the flags. A review belongs to a place and a box
+  (`key_of`), so that searching on does not lose it, and a drawing in one is never edited in place.
+  Every change goes through `Document.set_state` or `Document.redraw`: one undo stack, the canvas's
+  own undo included.
 - `ui` knows no command: `commands/host.py` hands it a dictionary of them.
 - The document holds the article or patent itself, so it reopens anywhere as it was saved.
 

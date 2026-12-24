@@ -44,12 +44,12 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.apps.table.document.tool_api import OptionsPopup, ToolContext, ToolPanel
-from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.sar.mmp import Pair, Transform, pair_depiction, readable
 from chemsuite.apps.table.sar.mmp_layout import group_layout
 from chemsuite.apps.table.tools.shared.colors import HIGH, LOW
 from chemsuite.apps.table.tools.shared.features import labels
 from chemsuite.apps.table.widgets.result_table import Drawing, ResultTable
+from chemsuite.chem.depict import render_png
 from chemsuite.ui.shell.glyphs import flat_buttons, glyph
 from chemsuite.ui.shell.metrics import splitter as make_splitter
 
