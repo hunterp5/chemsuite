@@ -446,15 +446,15 @@ def _trimmed(found, keep: int):
         pool = [item for item in keepable if item[0] == rank]
         while pool and len(chosen) < keep:
             if not chosen:
-                pick = pool[0]
+                at = 0
             else:
                 taken = np.array([p for _r, p, _f in chosen])
                 apart = [min(np.linalg.norm(taken - p, axis=1)) for _r, p, _f in pool]
                 if max(apart) < SAME_PLACE:  # only duplicates of what is already kept are left
                     break
-                pick = pool[int(np.argmax(apart))]
-            chosen.append(pick)
-            pool.remove(pick)
+                at = int(np.argmax(apart))
+            chosen.append(pool[at])
+            pool.pop(at)  # by place: an item holds a numpy point, so == on it is ambiguous
         if len(chosen) >= keep:
             break
     out = Pharm.BasicPharmacophore()
