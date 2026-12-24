@@ -266,6 +266,7 @@ TABLE_LAYERS = (
 VIEWER_LAYERS = (
     ("structure", "density"),  # what is read: a protein, a map
     ("ligands", "align"),
+    ("pockets",),  # where a ligand could bind, from the geometry alone
     ("dock", "families", "pharmacophore", "prepare"),
     ("look",),  # what is drawn of it all, still without Qt
     ("workspace",),  # the session and the document
