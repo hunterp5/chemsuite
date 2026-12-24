@@ -19,18 +19,29 @@ from __future__ import annotations
 import pytest
 
 from chemsuite.apps.extractor.pages import source
+from chemsuite.apps.extractor.recognize.found import Findings, Structure
 from chemsuite.apps.extractor.workspace import file as extraction
 from chemsuite.core import container
+from tests.apps.extractor.made import ETHANOL
 
 
 def test_a_document_reopens_with_its_article(article, tmp_path) -> None:
     before, path = source.read(article), tmp_path / "a.csxt"
     extraction.save(path, before)
     article.unlink()
-    after = extraction.read(path)
+    after, found = extraction.read(path)
+    assert found == Findings()
     assert (after.name, after.kind, after.data) == (before.name, before.kind, before.data)
     extraction.save(path, None)
-    assert extraction.read(path) is None
+    assert extraction.read(path) == (None, Findings())
+
+
+def test_what_was_found_reopens_exactly(article, tmp_path) -> None:
+    read = Structure(2, (1, 2, 3, 4), b"png", ETHANOL, 1, "CCO")
+    found = Findings((read, Structure(3, (5, 6, 7, 8), b"other")), frozenset({0, 2, 3}))
+    path = tmp_path / "a.csxt"
+    extraction.save(path, source.read(article), found)
+    assert extraction.read(path)[1] == found
 
 
 def test_other_files_are_refused(article, tmp_path) -> None:

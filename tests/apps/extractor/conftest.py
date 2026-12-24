@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A small PDF and a small patent, made here."""
+"""A small article (drawings on its first and third pages) and a small patent, made here."""
 
 from __future__ import annotations
 
@@ -23,7 +23,9 @@ import zipfile
 
 import pytest
 
-PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
+from .made import pdf
+
+PDF = pdf("2 w 20 50 m 32 57 l 44 50 l S", "", "2 w 90 20 m 102 27 l 114 20 l S")
 
 
 def zipped(*names: str) -> bytes:

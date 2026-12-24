@@ -14,8 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""extractor's menu bar: File, and the Log at the far right (in a Window menu on macOS). The
-program adds Settings and Help."""
+"""extractor's menu bar: File, Extract, and the Log at the far right (in a Window menu on macOS).
+The program adds Settings and Help."""
 
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from .panel import ExtractorPanel
 
 NEW, OPEN, SAVE, SAVE_AS = "new", "open", "save", "save_as"
+FIND, INSTALL = "find", "install"
 OPEN_FILES = "open_files"  # files dropped on the window, or chosen in Open Recent: (paths)
 Commands = Mapping[str, Callable[..., object]]
 
@@ -57,9 +58,14 @@ def build(panel: ExtractorPanel, commands: Commands) -> QMenuBar:
     save.setShortcut(keys.Save)
     save_as = menu.addAction("Save As…", commands[SAVE_AS])
     save_as.setShortcut(QKeySequence("Ctrl+Shift+S"))
+    extract = bar.addMenu("Extract")
+    find = extract.addAction("Find Structures", commands[FIND])
+    find.setShortcut(QKeySequence("Ctrl+Return"))
+    extract.addSeparator()
+    extract.addAction("Install Models from Folder…", commands[INSTALL])
 
     def refresh() -> None:
-        for action in (save, save_as):
+        for action in (save, save_as, find):
             action.setEnabled(panel.document.source is not None)
 
     panel.document.watch(refresh)

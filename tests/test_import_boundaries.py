@@ -275,8 +275,9 @@ VIEWER_LAYERS = (
     ("commands",),
 )
 
-#: extractor's packages, lowest first: what is read, the document, its window, its commands.
-EXTRACTOR_LAYERS = (("pages",), ("workspace",), ("ui",), ("commands",))
+#: extractor's packages, lowest first: what is read, the structures in it, the document, its
+#: window, its commands.
+EXTRACTOR_LAYERS = (("pages",), ("recognize",), ("workspace",), ("ui",), ("commands",))
 
 
 def _points_down(package: str, layers: tuple[tuple[str, ...], ...]) -> None:

@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 """What extractor's window holds: a page to open a file from, then the article or patent that is
-open; and its own status bar."""
+open, then the structures found in it; and its own status bar."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from chemsuite.apps.extractor.pages.source import KINDS, is_source
 from chemsuite.apps.extractor.workspace.document import Document
 from chemsuite.apps.extractor.workspace.file import is_extraction
+from chemsuite.core.wording import plural
 from chemsuite.ui.shell.job_host import JobHost
 from chemsuite.ui.shell.jobs_ui import JobsIndicator
 from chemsuite.ui.shell.log_window import JOBS, show_log
@@ -34,6 +35,7 @@ from chemsuite.ui.widgets.panel import ToolPanel
 from chemsuite.ui.widgets.status_strip import StatusStrip
 
 from . import menubar
+from .found_list import FoundList
 
 
 class Pages(FileStack):
@@ -59,11 +61,16 @@ class ExtractorPanel(ToolPanel):
         self.open_button.clicked.connect(lambda: commands[menubar.OPEN]())
         self.title_label = QLabel()
         self.title_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.find_button = QPushButton("Find Structures")
+        mark_primary(self.find_button)
+        self.find_button.clicked.connect(lambda: commands[menubar.FIND]())
+        self.found_list = FoundList()
         self.pages = Pages()
         self.pages.setAcceptDrops(True)
         self.pages.filesDropped.connect(lambda paths: commands[menubar.OPEN_FILES](paths))
         self.pages.addWidget(_centered(self.open_button))
-        self.pages.addWidget(_centered(self.title_label))
+        self.pages.addWidget(_centered(self.title_label, self.find_button))
+        self.pages.addWidget(self.found_list)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -74,17 +81,29 @@ class ExtractorPanel(ToolPanel):
         self.refresh()
 
     def refresh(self) -> None:
-        source = self.document.source
-        self.pages.setCurrentIndex(0 if source is None else 1)
-        self.title_label.setText(source.name if source is not None else "")
-        self.status.set_detail(KINDS[source.kind] if source is not None else "")
+        source, found = self.document.source, self.document.findings
+        if source is None:
+            self.pages.setCurrentIndex(0)
+            self.title_label.setText("")
+            self.status.set_detail("")
+            return
+        self.title_label.setText(source.name)
+        self.found_list.found.show(found, source.kind)
+        self.pages.setCurrentIndex(2 if found.structures else 1)
+        count = f" · {plural(len(found.structures), 'structure')}" if found.searched else ""
+        self.status.set_detail(KINDS[source.kind] + count)
 
     def close_panel(self) -> None:
         self.jobs.detach(self)
         super().close_panel()
 
 
-def _centered(widget: QWidget) -> QWidget:
+def _centered(*widgets: QWidget) -> QWidget:
     page = QWidget()
-    QVBoxLayout(page).addWidget(widget, 0, Qt.AlignmentFlag.AlignCenter)
+    layout = QVBoxLayout(page)
+    layout.setSpacing(12)
+    layout.addStretch()
+    for widget in widgets:
+        layout.addWidget(widget, 0, Qt.AlignmentFlag.AlignHCenter)
+    layout.addStretch()
     return page

@@ -22,51 +22,13 @@ import subprocess
 import sys
 import time
 
-import pytest
-
 from chemsuite.ui.shell.settings_hub import settings_hub
 from chemsuite.ui.widgets.dialogs import ask
 from tests.gui import gui
 
+from .conftest import opened
+
 pytestmark = gui
-
-
-@pytest.fixture
-def new_host(qtbot):
-    from chemsuite.apps.extractor.commands.host import ExtractorHost
-    from chemsuite.ui.shell.jobs import EXTRACTOR, JobRunner
-
-    made = []
-
-    def make() -> ExtractorHost:
-        host = ExtractorHost(JobRunner(origin=EXTRACTOR))
-        qtbot.waitExposed(host.open())
-        made.append(host)
-        return host
-
-    yield make
-    for host in made:
-        host.program.runner.cancel_all()
-        host.program.window.may_close = lambda: True
-        host.program.window.close()
-        host.document.close()
-        host.program.runner.shutdown()
-
-
-@pytest.fixture
-def host(new_host):
-    return new_host()
-
-
-def opened(host, qtbot, path) -> str:
-    """Open *path*; what the window's foot says of it."""
-    from chemsuite.apps.extractor.commands import files
-
-    host.say("")
-    files.open_files(host, [str(path)])
-    status = host.program.window.panel.status
-    qtbot.waitUntil(lambda: path.name in status.text(), timeout=10_000)
-    return status.text()
 
 
 def test_an_article_opens_is_saved_and_reopens(host, qtbot, article, tmp_path) -> None:
@@ -74,11 +36,11 @@ def test_an_article_opens_is_saved_and_reopens(host, qtbot, article, tmp_path) -
 
     window = host.program.window
     panel = window.panel
-    assert panel.pages.currentIndex() == 0 and window.windowTitle() == "Extractor — Untitled"
+    assert panel.pages.currentIndex() == 0 and window.windowTitle() == "Extractor — Untitled[*]"
     assert opened(host, qtbot, article) == "Opened article.pdf"
-    assert panel.pages.currentIndex() == 1 and window.windowTitle() == "Extractor — article.pdf"
+    assert panel.pages.currentIndex() == 1 and window.windowTitle() == "Extractor — article.pdf[*]"
     assert files.write(host, tmp_path / "kept")
-    assert window.windowTitle() == "Extractor — kept.csxt"
+    assert window.windowTitle() == "Extractor — kept.csxt[*]"
     article.unlink()
     assert files.new(host)
     assert host.document.source is None and panel.pages.currentIndex() == 0
@@ -179,6 +141,8 @@ def test_the_program_opens_a_file_and_ends_with_its_window(tmp_path, monkeypatch
     monkeypatch.setenv("CHEMSUITE_LOG_DIR", str(tmp_path / "logs"))
     found = subprocess.run([sys.executable, str(script), str(article)],
                            capture_output=True, text=True, timeout=90)  # fmt: skip
-    assert found.stdout.strip() == "Extractor — article.pdf extractor", found.stdout + found.stderr
+    assert found.stdout.strip() == "Extractor — article.pdf[*] extractor", (
+        found.stdout + found.stderr
+    )
     assert found.returncode == 0, found.stderr
     assert (tmp_path / "logs" / "chemsuite-extractor.log").is_file()

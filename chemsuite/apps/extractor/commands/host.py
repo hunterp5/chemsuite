@@ -27,10 +27,10 @@ from chemsuite.core.settings import EXTRACTOR_RECENT
 from chemsuite.core.suite import EXTRACTOR
 from chemsuite.ui.widgets.program import Program, ProgramWindow
 
-from . import files
+from . import files, find
 
 if TYPE_CHECKING:
-    from chemsuite.ui.shell.jobs import JobRunner
+    from chemsuite.ui.shell.jobs import Job, JobRunner
 
 TITLE = "Extractor"
 #: the window: this share of the screen, centered on it
@@ -40,6 +40,7 @@ SHARE = 0.85
 class ExtractorHost:
     def __init__(self, runner: JobRunner) -> None:
         self.document = Document()
+        self.finding: Job | None = None  # the last search for structures
         self.program = Program(runner, EXTRACTOR, recents=EXTRACTOR_RECENT,
                                current=lambda: self.document.generation,
                                name=lambda: self.document.name)  # fmt: skip
@@ -51,12 +52,14 @@ class ExtractorHost:
             menubar.OPEN_FILES: lambda paths: files.open_files(self, paths),
             menubar.SAVE: lambda: files.save(self),
             menubar.SAVE_AS: lambda: files.save_as(self),
+            menubar.FIND: lambda: find.find(self),
+            menubar.INSTALL: lambda: find.install(self),
         }
         panel = ExtractorPanel(self.document, self.program.jobs, commands)
         window = self.program.add_window(panel, TITLE, menu_bar=panel.menu_bar,
                                          on_close=panel.close_panel, status=panel.status,
                                          name=lambda: self.document.name,
-                                         modified=None)  # fmt: skip
+                                         modified=lambda: self.document.modified)  # fmt: skip
         self.document.watch(window.retitle)
         frame = self.program.anchor.geometry()
         size = frame.size() * SHARE
@@ -64,6 +67,9 @@ class ExtractorHost:
         window.move(frame.center() - window.rect().center())
         window.may_close = self._may_close
         return window
+
+    def is_finding(self) -> bool:
+        return self.finding in self.program.runner.active_jobs
 
     def _may_close(self) -> bool:
         if not files.may_leave(self):

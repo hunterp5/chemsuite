@@ -1,0 +1,17 @@
+The networks extractor downloads (release extractor-weights-1)
+
+encoder.onnx, step.onnx, bonds.onnx
+    MolScribe, checkpoint swin_base_char_aux_1m680k. Copyright (c) 2022 Yujie Qian. MIT License
+    (LICENSE-MolScribe.txt). Y. Qian, J. Guo, Z. Tu, Z. Li, C. W. Coley, R. Barzilay, J. Chem.
+    Inf. Model. 2023, 63, 1925-1934. https://huggingface.co/yujieq/MolScribe
+    Changed: converted to ONNX in three parts.
+
+detector_backbone.onnx, detector_boxes.onnx, detector_masks.onnx
+    DECIMER Segmentation, mask_rcnn_molecule.h5. Creative Commons Attribution 4.0 International
+    (https://creativecommons.org/licenses/by/4.0/). K. Rajan, H. O. Brinkhaus, M. Sorokina,
+    A. Zielesny, C. Steinbeck, J. Cheminform. 2021, 13, 20.
+    https://doi.org/10.5281/zenodo.10663579
+    Changed: converted to ONNX in three parts.
+
+marks.onnx
+    chemsuite's own, trained on drawings made by scripts/review/ocsr_marks.py. GPL-3.0-or-later.

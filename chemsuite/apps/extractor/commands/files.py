@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QFileDialog
 
 from chemsuite.apps.extractor.pages import source as sources
+from chemsuite.apps.extractor.recognize.found import Findings
 from chemsuite.apps.extractor.workspace import file as extraction
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import ask
@@ -36,22 +37,28 @@ OPEN_FILTER = (
     f"Articles, patents and extractions (*.pdf *.zip *{extraction.SUFFIX});;"
     f"Articles (*.pdf);;USPTO patents (*.zip);;Extractions (*{extraction.SUFFIX})"
 )
+Opened = tuple[sources.Source | None, Findings]
 SAVE_FILTER = f"Extractions (*{extraction.SUFFIX})"
 
 
 def may_leave(host: ExtractorHost) -> bool:
-    """Ask whether to stop the document's jobs: False when canceled."""
+    """Ask whether to stop the document's jobs, then whether to save: False when canceled."""
     working = [job for job in host.program.runner.active_jobs if not job.background]
-    return not working or ask.confirm(
+    if working and not ask.confirm(
         host.program.front(), "Stop Jobs",
         f"Stop {plural(len(working), 'job')} of this document?", "Stop",
-    )  # fmt: skip
+    ):  # fmt: skip
+        return False
+    if not host.document.modified:
+        return True
+    answer = ask.save_changes(host.program.front(), f"“{host.document.name}”")
+    return answer == ask.DISCARD or (answer == ask.SAVE and save(host))
 
 
 def new(host: ExtractorHost) -> bool:
     if not may_leave(host):
         return False
-    _replace(host, None, None)
+    _replace(host, None, Findings(), None)
     host.say("")
     return True
 
@@ -69,13 +76,13 @@ def open_files(host: ExtractorHost, paths: list[str]) -> None:
     path = Path(paths[0])
     saved = extraction.is_extraction(path)
 
-    def work(_job) -> sources.Source | str | None:
+    def work(_job) -> Opened | str:
         try:
-            return extraction.read(path) if saved else sources.read(path)
+            return extraction.read(path) if saved else (sources.read(path), Findings())
         except (extraction.ExtractionFileError, sources.SourceError, OSError) as error:
             return str(error)  # a file that is not one: said, not a crash box
 
-    def done(found: sources.Source | str | None) -> None:
+    def done(found: Opened | str) -> None:
         if isinstance(found, str):
             host.say(f"Could not open {path.name}: {found}")
             return
@@ -84,7 +91,7 @@ def open_files(host: ExtractorHost, paths: list[str]) -> None:
         if saved and not host.document.file.claim(path):
             host.say(f"{path.name} is open in another window")
             return
-        _replace(host, found, path if saved else None)
+        _replace(host, *found, path if saved else None)
         others = f"; {plural(len(paths) - 1, 'other file')} not opened" if paths[1:] else ""
         host.say(f"Opened {path.name}{others}")
         host.program.remember_files([path])
@@ -92,10 +99,12 @@ def open_files(host: ExtractorHost, paths: list[str]) -> None:
     host.program.run(f"Opening {path.name}…", work, done)
 
 
-def _replace(host: ExtractorHost, source: sources.Source | None, path: Path | None) -> None:
+def _replace(
+    host: ExtractorHost, source: sources.Source | None, findings: Findings, path: Path | None
+) -> None:
     for job in host.program.runner.active_jobs:
         job.cancel()
-    host.document.open(source, path)
+    host.document.open(source, path, findings)
 
 
 def save(host: ExtractorHost) -> bool:
@@ -122,13 +131,13 @@ def write(host: ExtractorHost, path: Path) -> bool:
     if not document.file.claim(path):
         host.say(f"{path.name} is open in another window: save under another name")
         return False
-    source, done = document.source, []
+    source, findings, done = document.source, document.findings, []
 
     def work(job) -> None:
-        extraction.save(path, source, job.cancel_token)
+        extraction.save(path, source, findings, job.cancel_token)
 
     def saved(_result: None) -> None:
-        document.saved(path)
+        document.saved(path, findings)
         host.say(f"Saved {path.name}")
         host.program.remember_files([path])
         done.append(True)

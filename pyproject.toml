@@ -19,6 +19,9 @@ dependencies = [
     "meeko>=0.8",               # docking: the PDBQT files AutoDock Vina reads and writes
     "numpy>=2.0",
     "scipy>=1.16",
+    "pillow>=11",               # the extractor: pictures in patents, and cut-outs
+    "pypdfium2>=5.0",           # the extractor: draws an article's pages (PDFium, BSD-3)
+    "onnxruntime>=1.23",        # the extractor: runs the recognition networks on the CPU (MIT)
     "scikit-learn>=1.5",
     "numba>=0.60",              # protein alignment's DP kernels (BSD); also pulled by umap/pacmap
     "umap-learn>=0.5.7",        # base install by decision (docs/PLAN.md §5); imported lazily
@@ -65,6 +68,7 @@ include = ["chemsuite*"]
 "chemsuite.apps.viewer.align" = ["data/*"]  # BLOSUM/PAM substitution matrices from NCBI BLAST (cited)
 "chemsuite.apps.viewer.families" = ["data/*"]  # profiles from Pfam seeds (CC0), PKA from UniProt (CC BY 4.0), NOTICE
 "chemsuite.apps.viewer.dock" = ["bin/*", "bin/*/*"]  # the AutoDock Vina binaries, their licence and notice
+"chemsuite.apps.extractor.recognize" = ["data/*"]  # licenses of the code and networks it uses
 "chemsuite.ui.render3d" = ["shaders/*"]  # 3D Viewer shaders: sources and compiled .qsb
 "chemsuite.apps.viewer.ui" = ["shaders/*"]  # Protein Viewer shaders
 

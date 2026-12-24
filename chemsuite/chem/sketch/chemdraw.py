@@ -28,6 +28,7 @@ Whatever a drawing cannot hold is named in :attr:`Read.lost`, never dropped sile
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from statistics import median
@@ -76,6 +77,9 @@ _WEDGES = {
 _LOOKS = {name: look for look, name in LOOK_NAMES.items()}
 _DIRECTIONS = {Chem.BondDir.BEGINWEDGE: Stereo.WEDGE, Chem.BondDir.BEGINDASH: Stereo.HASH}
 _ENHANCED = {"Absolute": "abs", "And": "and", "Or": "or"}
+
+#: The end of a sentence or a list, which patents write into the last label: “Cl,”, “O, and”.
+_PUNCTUATION = re.compile(r"(?<=\w|\))(\s*[,;.]\s*(and|or)?)+\s*$")
 
 #: What is reported for page objects the drawing has no place for.
 _OTHER_OBJECTS = {
@@ -293,6 +297,7 @@ class _Reader:
             return {"symbol": element(_integer(node, "Element", 6)),
                     "isotope": _integer(node, "Isotope")}  # fmt: skip
         label = (node.get("GenericNickname") or _text(node.find("t"))).strip()
+        label = _PUNCTUATION.sub("", label)
         lines = label.split("\n")
         label = " ".join(lines)
         if kind == "ElementList" and node.get("ElementList"):

@@ -22,12 +22,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 from chemsuite.apps.extractor.pages.source import Source
+from chemsuite.apps.extractor.recognize.found import Findings
 from chemsuite.core.held_file import HeldFile
 
 
 class Document:
     def __init__(self) -> None:
         self.source: Source | None = None
+        self.findings = Findings()
+        #: whether there is anything the file does not hold
+        self.modified = False
         self.file = HeldFile()
         #: which document this is: work begun on an earlier one is not applied to it
         self.generation = 0
@@ -40,20 +44,36 @@ class Document:
         return self.source.name if self.source is not None else "Untitled"
 
     def watch(self, changed: Callable[[], None]) -> None:
-        """Call *changed* when another article takes its place, or it is saved."""
+        """Call *changed* when another article takes its place, it is saved, or more is
+        found in it."""
         self._watchers.append(changed)
 
-    def open(self, source: Source | None, path: Path | None) -> None:
+    def open(
+        self, source: Source | None, path: Path | None, findings: Findings | None = None
+    ) -> None:
         """Put *source* in place of what is here; *path* is the ``.csxt`` file it came from."""
         self.generation += 1
         self.source = source
+        self.findings = findings or Findings()
         self._settled(path)
 
-    def saved(self, path: Path) -> None:
+    def found(self, findings: Findings) -> None:
+        self.findings = findings
+        self.modified = True
+        self._changed()
+
+    def saved(self, path: Path, findings: Findings) -> None:
+        """*path* now holds the document with *findings*; more may have been found meanwhile."""
         self._settled(path)
+        if findings is not self.findings:
+            self.found(self.findings)
 
     def _settled(self, path: Path | None) -> None:
         self.file.settle(path)
+        self.modified = False
+        self._changed()
+
+    def _changed(self) -> None:
         for changed in self._watchers:
             changed()
 

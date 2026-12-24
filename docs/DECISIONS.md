@@ -90,6 +90,22 @@ read with `allow_pickle=False`, and the export refuses to write when the numpy p
 differs from scikit-learn's by more than 1e-9. The app never loads a pickle; "Export for
 Python" writes one for use outside chemsuite and nothing reads it back.
 
+## The extractor
+
+### Recognition
+
+- **MolScribe reads, DECIMER Segmentation finds** (`docs/extractor/bench.md`, `m0-review.md`). Both
+  run as ONNX graphs in `onnxruntime` (MIT); torch and TensorFlow stay out of the app. Their code is
+  MIT and is ported in part; MolScribe's weights are MIT, DECIMER's CC BY 4.0. The marks network is
+  ours. Licenses and changes: `recognize/data/`.
+- **The weights are downloaded, not shipped** (664 MB): release `extractor-weights-1`, each file
+  pinned by SHA-256. A changed file gets a new release and folder name, never the same one.
+- **pypdfium2** (Apache-2.0 or BSD-3, PDFium BSD-3) draws pages; PyMuPDF is AGPL. **Pillow** reads
+  the patents' TIFFs. No OpenCV: what is needed of it is a few lines of numpy and SciPy.
+- **A patent's ChemDraw file is used, its MOL file is not:** on 150 patent drawings the
+  first agreed with MolScribe on 145, the second on 122, because it drops labels such as OMe and Boc.
+  Neither is the truth: both readings are kept.
+
 ## The Protein Viewer
 
 ### Protein preparation and simulation dependencies

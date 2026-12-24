@@ -5960,7 +5960,8 @@ You can change any of these in Edit ▸ Settings ▸ Hotkeys.
 
 Extractor is a program of its own for journal articles and US patents, started with the command
 `chemsuite-extractor` (`chemsuite-extractor article.pdf` opens that file). It is being built: so
-far it opens and keeps documents, and does not yet find the structures in them.
+far it finds and reads the structures in a document and keeps them; checking them, their compound
+numbers and data, and exporting come next.
 
 - **File ▸ Open…** (Ctrl+O), or the button in the empty window, opens an article's PDF, a patent's
   zip as the USPTO publishes it, or an extraction saved before (`.csxt`). You can also drop a file on
@@ -5970,7 +5971,23 @@ far it opens and keeps documents, and does not yet find the structures in them.
 - **File ▸ Open Recent ▸** lists the files last opened or saved here, apart from the other
   programs' lists.
 - **File ▸ Save** (Ctrl+S) and **Save As…** (Ctrl+Shift+S) write a `.csxt` file. It holds the article
-  or patent itself, so it opens without the original. A file is open in one window at a time.
+  or patent itself and the structures found in it, so it opens without the original. A file is open
+  in one window at a time. Closing, or opening something else, asks about unsaved structures.
+- **Extract ▸ Find Structures** (Ctrl+Return), or the button under the document's name, searches
+  every page of an article for drawings of molecules, then reads each one; in a patent it takes the
+  drawings in its text. An article of ten pages takes one to two minutes; a patent
+  with hundreds of drawings can take half an hour or more. The structures are listed
+  in the order of the document, each with its picture, its page (or the number of the patent's
+  drawing) and its SMILES. **They are not checked: a drawing can be misread.** An open end marked by
+  a wavy or dashed line becomes an attachment point (`*`). Stop the job in the Log and what it has
+  is kept; Find Structures then goes on from there.
+- A patent's drawings come with the ChemDraw files they were made from. These separate the molecules
+  in one drawing, and **Patent’s file** shows what the file says beside what was read from the
+  picture. The foot of the window counts those that differ, stereochemistry aside. Either can be
+  wrong.
+- The first time, Find Structures asks to download the recognition models (664 MB), which are kept
+  in chemsuite's cache folder. **Extract ▸ Install Models from Folder…** takes them from a folder
+  instead, for a computer without the network. Nothing in your document is sent anywhere.
 - **File ▸ New** (Ctrl+N) empties the window.
 - **Settings** has the **General** and **Theme** pages, and **Log** shows this program's own jobs and
   messages (Window ▸ Log on macOS). Its log files are `chemsuite-extractor.log` and

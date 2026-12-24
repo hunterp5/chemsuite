@@ -7,10 +7,16 @@ and the measurements behind it `docs/extractor/`.
 
 ## Structure
 
-- Lowest first: `pages` (the files read), `workspace` (the document and its file), `ui`, `commands`.
-  Only `ui`, `commands` and `main` use Qt. The order is `EXTRACTOR_LAYERS` in
-  `tests/test_import_boundaries.py`; `recognize`, `tables` and `compounds` go between `pages` and
-  `workspace` when they are built.
+- Lowest first: `pages` (the files read), `recognize` (the structures in them), `workspace` (the
+  document and its file), `ui`, `commands`. Only `ui`, `commands` and `main` use Qt. The order is
+  `EXTRACTOR_LAYERS` in `tests/test_import_boundaries.py`; `tables` and `compounds` go between
+  `recognize` and `workspace` when they are built.
+- `recognize/extract.py` is the whole job. An article: `detect` → `cutout` → `read` → `marks`. A
+  patent: `filed` splits each drawing by its ChemDraw file, then `read` → `marks`. The detector is
+  let go before the reader is opened: together they need 2.6 GB.
+- The networks (`recognize/models.py`) are not in the repository. Tests use the stand-ins in
+  `tests/apps/extractor/made.py`; `scripts/review/extractor_check.py` measures the real ones
+  against the originals, from `samples/ocsr`. Run it after a change in `recognize`.
 - `ui` knows no command: `commands/host.py` hands it a dictionary of them.
 - The document holds the article or patent itself, so it reopens anywhere as it was saved.
 

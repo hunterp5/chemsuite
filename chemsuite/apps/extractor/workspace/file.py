@@ -15,15 +15,18 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 """extractor's files (``.csxt``): the SQLite container every chemsuite file uses
-(:mod:`chemsuite.core.container`), holding the article or patent itself, so a document opens
-anywhere as it was saved."""
+(:mod:`chemsuite.core.container`), holding the article or patent itself and what was found in it,
+so a document opens anywhere as it was saved."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from chemsuite import __version__
 from chemsuite.apps.extractor.pages.source import KINDS, Source
+from chemsuite.apps.extractor.recognize.found import Findings, Structure
+from chemsuite.apps.extractor.recognize.read import Reading
 from chemsuite.core import container
 from chemsuite.core.assets import Asset
 from chemsuite.core.jobs import CancelToken
@@ -35,18 +38,30 @@ WHAT = "chemsuite extraction"
 #: the asset that is the article or patent; its meta says which kind of file it is
 SOURCE = "source"
 KIND = "kind"
+SEARCHED = "searched"
+#: one structure a row, in order: its picture, and the rest of it as JSON
+STRUCTURES = """
+CREATE TABLE structures (position INTEGER PRIMARY KEY, facts TEXT NOT NULL, picture BLOB NOT NULL);
+"""
 
 
 class ExtractionFileError(container.ContainerError):
     """Not an extractor file, a damaged one, or one from a newer chemsuite."""
 
 
-def save(path: str | Path, source: Source | None, cancel: CancelToken | None = None) -> None:
+def save(
+    path: str | Path,
+    source: Source | None,
+    findings: Findings | None = None,
+    cancel: CancelToken | None = None,
+) -> None:
     """Write the document to *path*, replacing the file there in one step."""
+    findings = findings or Findings()
     meta = {
         "format": FORMAT.encode(),
         "version": str(VERSION).encode(),
         "app_version": __version__.encode(),
+        SEARCHED: json.dumps(sorted(findings.searched)).encode(),
     }
     assets = []
     if source is not None:
@@ -56,25 +71,59 @@ def save(path: str | Path, source: Source | None, cancel: CancelToken | None = N
         connection.executescript(container.META)
         container.write_meta(connection, meta)
         container.write_assets(connection, assets, cancel=cancel)
+        connection.execute(STRUCTURES)
+        connection.executemany(
+            "INSERT INTO structures VALUES (?, ?, ?)",
+            [(i, json.dumps(_facts(s)), s.picture) for i, s in enumerate(findings.structures)],
+        )
 
     container.atomic_save(path, write)
 
 
-def read(path: str | Path) -> Source | None:
-    """The article or patent in the file at *path* (None: it was saved empty). Raises
+def _facts(one: Structure) -> dict:
+    facts = {"place": one.place, "box": one.box, "marks": one.marks, "filed": one.filed}
+    if one.reading is not None:
+        read = one.reading
+        facts["reading"] = {"labels": read.labels, "places": read.places, "bonds": read.bonds,
+                            "smiles": read.smiles, "confidence": read.confidence}  # fmt: skip
+    return facts
+
+
+def _structure(facts: dict, picture: bytes) -> Structure:
+    reading = None
+    if (read := facts.get("reading")) is not None:
+        reading = Reading(
+            tuple(str(label) for label in read["labels"]),
+            tuple((float(x), float(y)) for x, y in read["places"]),
+            tuple((int(a), int(b), int(kind)) for a, b, kind in read["bonds"]),
+            str(read["smiles"]),
+            float(read["confidence"]),
+        )
+    top, left, low, right = (int(v) for v in facts["box"])
+    return Structure(int(facts["place"]), (top, left, low, right), bytes(picture), reading,
+                     int(facts["marks"]), str(facts["filed"]))  # fmt: skip
+
+
+def read(path: str | Path) -> tuple[Source | None, Findings]:
+    """The article or patent in the file at *path* (None: it was saved empty) and what was found
+    in it. Raises
     :class:`ExtractionFileError` for a file that is not one, is damaged, or was saved by a newer
     chemsuite."""
 
-    def load(connection) -> Source | None:
+    def load(connection) -> tuple[Source | None, Findings]:
         meta = container.read_meta(connection)
         container.check_version(meta, FORMAT, VERSION, error=ExtractionFileError, what=WHAT)
+        source = None
         for asset in container.read_assets(connection, error=ExtractionFileError):
             if asset.id == SOURCE:
                 kind = asset.meta[KIND]
                 if kind not in KINDS:
                     raise ExtractionFileError(f"damaged file: a source of kind {kind!r}")
-                return Source(asset.name, kind, asset.data())
-        return None
+                source = Source(asset.name, kind, asset.data())
+        rows = connection.execute("SELECT facts, picture FROM structures ORDER BY position")
+        structures = tuple(_structure(json.loads(facts), picture) for facts, picture in rows)
+        searched = frozenset(int(place) for place in json.loads(meta[SEARCHED]))
+        return source, Findings(structures, searched)
 
     return container.read_container(path, load, error=ExtractionFileError, what=WHAT)
 

@@ -1,0 +1,63 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+
+from __future__ import annotations
+
+from chemsuite.apps.extractor.recognize.marks import opened, without_specks
+from chemsuite.apps.extractor.recognize.read import Reading
+
+
+def reading(labels: str, places: list, bonds: list, smiles: str) -> Reading:
+    return Reading(tuple(labels), tuple(places), tuple((a, b, 1) for a, b in bonds), smiles, 1.0)
+
+
+CHAIN = reading("CCO", [(0, 0), (0.5, 0.2), (1, 0)], [(0, 1), (1, 2)], "CCO")
+
+
+def test_a_marked_end_becomes_an_attachment_point() -> None:
+    after = opened(CHAIN, [(0.02, 0.05)], 2.0)
+    assert after.labels == ("*", "C", "O") and after.smiles == "*CO"
+
+
+def test_marks_away_from_an_open_end_change_nothing() -> None:
+    assert opened(CHAIN, [], 2.0) is CHAIN
+    assert opened(CHAIN, [(0.5, 3.0)], 2.0) is CHAIN
+    ring = reading("CCC", [(0, 0), (1, 0), (0.5, 1)], [(0, 1), (1, 2), (0, 2)], "C1CC1")
+    assert opened(ring, [(0, 0)], 1.0) is ring
+
+
+def test_the_marks_own_line_read_as_carbons_is_dropped() -> None:
+    # a wave crossing the bond's end, read as two branches, and a piece of it as a molecule
+    marked = reading("OCCCCCC", [(1, 0), (0.6, 0.2), (0.2, 0), (0.1, -0.3), (0.1, 0.3),
+                                 (0.0, 0.5), (0.1, 0.6)],
+                     [(0, 1), (1, 2), (2, 3), (2, 4), (5, 6)], "CC.CC(C)CO")  # fmt: skip
+    assert opened(marked, [(0.2, 0.0)], 1.0).smiles == "*CO"
+
+
+def test_a_molecule_far_from_the_mark_is_kept() -> None:
+    two = reading("OCCCC", [(0.3, 0), (0.2, 0.05), (0.1, 0), (0.9, 0.9), (1, 1)],
+                  [(0, 1), (1, 2), (3, 4)], "CC.CCO")  # fmt: skip
+    assert opened(two, [(0.1, 0)], 1.0).smiles == "*CO.CC"
+
+
+def test_a_comma_read_as_an_atom_is_dropped_and_a_salt_is_not() -> None:
+    places = [(0, 0), (0.5, 0.2), (1, 0), (1, 1), (0, 1)]
+    read = Reading(("C", "C", "O", "S", "Cl"), tuple(places), ((0, 1, 1), (1, 2, 1)),
+                   "CCO.Cl.S", 1.0)  # fmt: skip
+    assert without_specks(read, 1.0).smiles == "CCO.Cl"
+    alone = Reading(("S",), ((0, 0),), (), "S", 1.0)
+    assert without_specks(alone, 1.0) is alone

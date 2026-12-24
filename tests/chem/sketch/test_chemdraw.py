@@ -289,6 +289,15 @@ def node(text: str, kind: str = "Unspecified") -> bytes:
     ).encode()
 
 
+@pytest.mark.parametrize(("text", "plain"), [
+    ("Cl,", "Cl"), ("OMe;", "OMe"), ("NH2.", "NH2"), ("O, and", "O"), ("CF3 , or", "CF3"),
+])  # fmt: skip
+def test_a_sentences_punctuation_is_no_part_of_a_label(text, plain):
+    found = chemdraw.read(node(text))
+    assert not found.lost
+    assert convert.to_smiles(found.sketch) == convert.to_smiles(chemdraw.read(node(plain)).sketch)
+
+
 @pytest.mark.parametrize(
     ("text", "smiles"),
     [("F3C", "CC(F)(F)F"), ("tBu", "CC(C)(C)C"), ("H\nN", "CN"), ("H2N", "CN"), ("BOC", None)],
