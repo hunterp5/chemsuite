@@ -52,7 +52,7 @@ def join(
     ones = tuple(Structure(0, (i, 0, i + 1, 1), b"", marks=i >= len(scaffolds))
                  for i in range(len(drawings)))  # fmt: skip
     found = Findings(ones, frozenset({0}), (table,))
-    joiner = Joiner(found, Links(found))
+    joiner = Joiner(Links(found))
     return {one.label: one for one in joiner.joined(drawings.__getitem__, texts or {})}
 
 
@@ -160,7 +160,7 @@ def test_the_second_half_of_a_table_has_the_scaffold_of_the_first() -> None:
         Table(1, "Table 2", heads, (Row("4", (Cell("4"), Cell("F"))),)),
     ]
     found = Findings((Structure(0, (0, 0, 1, 1), b""),), frozenset({0, 1}), tuple(halves))
-    made = Joiner(found, Links(found)).joined([drawing("[1*]c1ccccc1")].__getitem__, {})
+    made = Joiner(Links(found)).joined([drawing("[1*]c1ccccc1")].__getitem__, {})
     assert [(one.label, one.key.table, one.scaffold) for one in made] == [("1", 0, 0), ("2", 1, 0)]
     assert same(made[1], "Clc1ccccc1")
 

@@ -32,7 +32,6 @@ from typing import NamedTuple
 
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.extractor.recognize.found import Findings
 from chemsuite.apps.extractor.tables.table import Cell, Table
 from chemsuite.chem.sketch import convert
 from chemsuite.chem.sketch.model import ATOM_LIST, RGROUP, Sketch
@@ -94,6 +93,8 @@ class Joined:
     isomer: str = ""
     #: the position the scaffold was read with and the column it was taken for: R7, R1
     taken: tuple[str, str] | None = None
+    #: it comes from a figure's scaffold and fragments, not from a table of the document
+    figure: bool = False
 
     @property
     def structures(self) -> tuple[int, ...]:
@@ -162,17 +163,18 @@ class Joiner:
     """Puts together the compounds of a document's tables. It keeps what it made, and makes anew
     only what is made of something else since."""
 
-    def __init__(self, findings: Findings, links: Links) -> None:
+    def __init__(self, links: Links) -> None:
         self._links = links
-        self._tables: list[tuple[int, Table]] = []
+        self._tables: list[tuple[int, Table, bool]] = []
         self._made: dict[RowKey, tuple[object, Joined]] = {}
         seen: dict[int, int] = {}
-        for table in findings.tables:
+        for at, table in enumerate(links.tables):
             number = seen[table.place] = seen.get(table.place, -1) + 1
             last = self._tables[-1][1] if self._tables else table
             if not table.over and _is_rest(table, last):
                 table = replace(table, over=last.over)
-            self._tables.append((number, table))
+            # the figures read as tables come after the document's own
+            self._tables.append((number, table, at >= links.own))
 
     def joined(self, drawings: Drawings, texts: Mapping[CellKey, str]) -> list[Joined]:
         """Every row that is given by its parts, in the document's order. *texts* are the cells
@@ -194,13 +196,13 @@ class Joiner:
             return made
 
         found = []
-        for number, table in self._tables:
-            found += self._of(number, table, drawings, opened, texts)
+        for number, table, figure in self._tables:
+            found += self._of(number, table, drawings, opened, texts, figure)
         return found
 
     def _of(
         self, number: int, table: Table, drawings: Drawings, opened: Callable[[int], _Open],
-        texts: Mapping[CellKey, str],
+        texts: Mapping[CellKey, str], figure: bool = False,
     ) -> list[Joined]:  # fmt: skip
         over = self._links.found(table.over)
         columns = [i for i, head in enumerate(table.columns) if named(head) or any(
@@ -229,7 +231,7 @@ class Joiner:
                            if substituents.is_stereo(cell.text)), "")  # fmt: skip
             repeats = [head for head in table.columns if _REPEATS.match(head)]
             begun = Joined(key, row.label, table.title, None, parts, isomer=isomer,
-                           taken=taken)  # fmt: skip
+                           taken=taken, figure=figure)  # fmt: skip
             one = _join(begun, scaffolds, repeats, opened)
             self._made[key] = state, one
             made.append(one)

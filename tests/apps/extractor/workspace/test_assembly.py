@@ -25,7 +25,7 @@ from chemsuite.apps.extractor.workspace.assembly import Assembly
 from chemsuite.apps.extractor.workspace.document import Document
 from chemsuite.apps.extractor.workspace.review import Contents, State, drawing_of
 from chemsuite.chem.sketch.model import RGROUP
-from tests.apps.extractor.made import joinable
+from tests.apps.extractor.made import figured, joinable
 
 
 def compounds(document: Document) -> dict:
@@ -116,3 +116,13 @@ def test_a_part_read_with_a_bond_that_is_not_drawn(monkeypatch) -> None:
     assert compounds(document)["1"].notes == ("X may have a carbon too many at its open end",)
     document.set_state([part], State.ACCEPTED)  # someone compared it
     assert compounds(document)["1"].notes == ()
+
+
+def test_a_compound_put_together_from_a_figure_says_so() -> None:
+    """It is a newer reading than a table's, so it is never quietly right: the chemist is told
+    where the structure came from, whatever else is or is not amiss."""
+    document = Document()
+    document.open(Contents(findings=figured()), None)
+    one = compounds(document)["1"]
+    assert one.joined.smiles == "CCCl" and one.joined.figure
+    assert one.notes == ("Put together from the scaffold and the part drawn by its number",)

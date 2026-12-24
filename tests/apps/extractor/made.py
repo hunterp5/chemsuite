@@ -181,3 +181,21 @@ def joinable() -> Findings:
     ones = (Structure(0, (10, 10, 70, 100), png(), scaffold),
             Structure(0, (90, 10, 150, 100), png(), ETHANOL))  # fmt: skip
     return Findings(ones, frozenset({0, 1, 2}), (table,), frozenset({0, 1, 2}))
+
+
+def fragment(label: str) -> Reading:
+    """A one-atom part with an open end, as a figure draws it."""
+    return Reading(("*", label), ((0.0, 0.0), (1.0, 0.0)), ((0, 1, 1),), f"*{label}", 0.9)
+
+
+def figured() -> Findings:
+    """A scaffold drawn over two fragments, each named by the number of the compound it makes,
+    with the values of both in a table of the page: what an article draws instead of an R column."""
+    scaffold = Reading(("C", "C", "*"), ETHANOL.places, ETHANOL.bonds, "*CC", 0.9)
+    table = Table(0, "Table 1. Made here", ("Compound", "IC50 (nM)"),
+                  (Row("1", (Cell("1", (0, 0, 9, 9)), Cell("5", (0, 20, 9, 29)))),
+                   Row("2", (Cell("2", (20, 0, 29, 9)), Cell("7", (20, 20, 29, 29))))))  # fmt: skip
+    ones = (Structure(0, (10, 10, 70, 100), png(), scaffold),
+            Structure(0, (90, 10, 150, 100), png(), fragment("Cl"), name="1"),
+            Structure(0, (90, 110, 150, 200), png(), fragment("F"), name="2"))  # fmt: skip
+    return Findings(ones, frozenset({0}), (table,), frozenset({0}))

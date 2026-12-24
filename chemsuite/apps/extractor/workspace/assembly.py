@@ -56,7 +56,7 @@ class Assembly:
 
     def __init__(self, contents: Contents, links: Links) -> None:
         self._findings = contents.findings
-        self._joiner = Joiner(contents.findings, links)
+        self._joiner = Joiner(links)
         self._drawn: dict[int, tuple[object, Drawing]] = {}
         self._read: dict[int, Drawing] = {}
         self._off: dict[int, bool] = {}
@@ -132,6 +132,8 @@ def _notes(
     if one.problem:
         return (one.problem,)
     notes = []
+    if one.figure:
+        notes.append("Put together from the scaffold and the part drawn by its number")
     if one.taken:
         notes.append(f"The scaffold's {one.taken[0]} was taken for {one.taken[1]}")
     if one.isomer:

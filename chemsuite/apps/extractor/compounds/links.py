@@ -28,7 +28,9 @@ from dataclasses import dataclass
 
 from chemsuite.apps.extractor.pages.words import Box
 from chemsuite.apps.extractor.recognize.found import Findings
-from chemsuite.apps.extractor.tables.table import NAMES, WHOLE, Drawn, Row, Table
+from chemsuite.apps.extractor.tables.table import NAMES, Drawn, Row, Table, structures_at
+
+from .figures import tables_from
 
 #: a table's place, its number among the tables there, the row and the column
 CellKey = tuple[int, int, int, int]
@@ -68,8 +70,14 @@ class Links:
         self._parts: dict[int, str] = {}
         self._rows: dict[str, list[tuple[Table, int, int]]] = defaultdict(list)
         self.labels: list[str] = []  # those in the tables, in their order
+        #: the document's tables, and after them the figures that give compounds by their parts.
+        #: The figures come last so that every table keeps the number its cells' keys were made
+        #: with. They belong to no document and are worked out again whenever the findings change.
+        self.tables: tuple[Table, ...] = (*findings.tables, *tables_from(findings, self._at))
+        #: how many of ``tables`` the document itself has
+        self.own = len(findings.tables)
         count: dict[int, int] = defaultdict(int)
-        for table in findings.tables:
+        for which, table in enumerate(self.tables):
             number = count[table.place]
             count[table.place] += 1
             for i in self.found(table.over):
@@ -79,7 +87,7 @@ class Links:
                 if same(row.label) not in self._rows:
                     self.labels.append(row.label)
                 self._rows[same(row.label)].append((table, number, at))
-                self._link(table, row)
+                self._link(table, row, which >= self.own)
 
     def name(self, at: int) -> str:
         """The compound that the structure at *at* seems to be, or ""."""
@@ -103,23 +111,18 @@ class Links:
 
     def found(self, drawn: tuple[Drawn, ...]) -> list[int]:
         """The structures these are."""
-        found = []
-        for place, number in drawn:
-            there = self._at.get(place, [])
-            if number == WHOLE:
-                found += there if len(there) == 1 else []
-            elif number < len(there):
-                found.append(there[number])
-        return found
+        return structures_at(drawn, self._at)
 
-    def _link(self, table: Table, row: Row) -> None:
+    def _link(self, table: Table, row: Row, figure: bool = False) -> None:
+        """What each drawing of *row* is. In a figure read as a table the drawing is the row's
+        fragment and nothing else, however it was read."""
         whole, likely = [], []
         headed = False  # a column is for the compounds' structures: the others hold something else
         for head, cell in zip(table.columns, row.cells, strict=True):
             for i in self.found(cell.drawn):
                 self._names[i] = ""
                 headed |= bool(_WHOLE_ONE.match(head))
-                if self._structures[i].marks or _PART.match(head):
+                if figure or self._structures[i].marks or _PART.match(head):
                     self._parts[i] = f"{head or 'Part'} of {row.label}"
                 else:
                     whole.append(i)

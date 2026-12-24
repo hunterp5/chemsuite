@@ -38,9 +38,10 @@ What costs a person the most corrections, by the measurements in
   misread R number is put right where only one can be meant.)
 - **Wedges that are not read** are missing from every compound of a table, with nothing to show it.
 - **Extra or lost atoms at an open end**, now rarer; `recognize/ink.py` flags most that are left.
-- **Tables laid out another way.** PMC13266998's Table 2 names its rows "6 (1 μM)" under heads of two
-  levels. Its Table 1 has proteins as rows and compounds over groups of columns, and PMC13488376's
-  only table lists one compound's properties: neither is read.
+- **Tables laid out another way**, worth 46 values on the development set (2026-12-24).
+  PMC13266998's Table 2 names its rows "6 (1 μM)" under heads of two levels (18 values). Its Table 1
+  has proteins as rows and compounds over groups of columns, and PMC13488376's only table lists one
+  compound's properties (28 values): neither is read.
 - **A patent's compound number at the corner of a drawing** with no heading (17 in US12821930).
 
 ## Joining more
@@ -48,6 +49,10 @@ What costs a person the most corrections, by the measurements in
 - Work the isomer a table names in words, (2S,6S), into the structure.
 - A drawn group with two open ends, over two columns; a group given with its place on a ring (`4-F` under
   R); a repeated part (n).
+- **A figure with more than one scaffold.** A figure whose scaffold and numbered fragments are
+  certain is joined (2026-12-24, `compounds/figures.py`); a page carrying two scaffolds over two
+  groups is left alone, because pairing them is a guess. PMC12169455's 4c–4g and 5h–5k are the
+  case, worth 9 records there and 5 more in PMC13181495, whose fragments are partly unnamed.
 
 ## Other sources
 

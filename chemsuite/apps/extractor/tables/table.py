@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from chemsuite.apps.extractor.pages.words import Box
@@ -68,6 +69,18 @@ class Table:
     rows: tuple[Row, ...]
     #: the drawings over it, such as the scaffold its R columns belong to
     over: tuple[Drawn, ...] = ()
+
+
+def structures_at(drawn: tuple[Drawn, ...], at: Mapping[int, Sequence[int]]) -> list[int]:
+    """The structures *drawn* are, given which of them stand on each place, in order."""
+    found = []
+    for place, number in drawn:
+        there = at.get(place, [])
+        if number == WHOLE:
+            found += list(there) if len(there) == 1 else []
+        elif number < len(there):
+            found.append(there[number])
+    return found
 
 
 def label_in(text: str) -> str:
