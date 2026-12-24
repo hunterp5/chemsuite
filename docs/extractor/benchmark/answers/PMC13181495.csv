@@ -1,0 +1,136 @@
+compound,smiles,page,table,heading,value
+VX-150,Cc1cc(F)ccc1Oc1cc(C(F)(F)F)ccc1C(=O)Nc1cc[nH]c(=O)c1,2,,,
+Ref.,NS(=O)(=O)c1cccc(NC(=O)c2cc(C(F)(F)F)cnc2N2CCC(F)(F)CC2)c1,2,,,
+LTGO-33,CS(=N)(=O)c1cccc(NC(=O)c2cc(C(F)(F)F)cnc2Oc2ccc(F)cc2C)c1,2,,,
+VX-548,COc1c([C@H]2[C@H](C(=O)Nc3ccnc(C(N)=O)c3)O[C@@](C)(C(F)(F)F)[C@H]2C)ccc(F)c1F,2,,,
+1,CN(C7Cc8ccccc8C7)C(=O)Nc7ccc8OC(C)(C)Oc8c7,2,,,
+2,CN(C7Cc8ccccc8C7)C(=O)Oc7ccc8OC(C)(C)Oc8c7,2,,,
+3,CN(C7Cc8ccccc8C7)C(=O)N(C)c7ccc8OC(C)(C)Oc8c7,2,,,
+4,CN(C7Cc8ccccc8C7)C(=O)Nc7cc[nH]c(=O)c7,2,,,
+5,CN(C7Cc8ccccc8C7)C(=O)Nc7cccc(S(N)(=O)=O)c7,2,,,
+(S)-6,O=C(Nc7ccc8OC(C)(C)Oc8c7)N1CCC[C@@H](-c9ccccc9)C1,3,Table 1,NaV1.8 pIC50 (inact),7.0
+(S)-6,,,Table 1,cLogD,3.7
+(S)-6,,,Table 1,h LM Cl (r LM Cl),28 (660)
+(R)-7,O=C(Nc7ccc8OC(C)(C)Oc8c7)N1CCC[C@H](-c9ccccc9)C1,3,Table 1,NaV1.8 pIC50 (inact),6.3
+(R)-7,,,Table 1,cLogD,3.7
+(R)-7,,,Table 1,h LM Cl (r LM Cl),34 (978)
+8,O=C(Nc7ccc8OC(C)(C)Oc8c7)N1CC[C@@H](-c9ccccc9)C1,3,Table 1,NaV1.8 pIC50 (inact),6.0
+8,,,Table 1,cLogD,3.8
+8,,,Table 1,h LM Cl (r LM Cl),13 (155)
+9,O=C(Nc7ccc8OC(C)(C)Oc8c7)N1CCCC[C@@H](-c9ccccc9)C1,3,Table 1,NaV1.8 pIC50 (inact),6.4
+9,,,Table 1,cLogD,3.9
+9,,,Table 1,h LM Cl (r LM Cl),86 (834)
+10,O=C(Nc7ccc8OC(C)(C)Oc8c7)N1CCC[C@@H](-c9c(F)cccc9F)C1,3,Table 1,NaV1.8 pIC50 (inact),7.6
+10,,,Table 1,cLogD,3.9
+10,,,Table 1,h LM Cl (r LM Cl),15 (534)
+11,O=C(Nc7ccc8OC(C)(C)Oc8c7)N1CCC(C)(C)[C@@H](-c9c(F)cccc9F)C1,3,Table 1,NaV1.8 pIC50 (inact),8.2
+11,,,Table 1,cLogD,4.5
+11,,,Table 1,h LM Cl (r LM Cl),101 (717)
+12,O=C(Nc1cnn(-c2ccccn2)c1)N1CCC[C@@H](-c2ccccc2)C1,3,,,
+13,O=C(Nc1cnn(-c2ccccc2)c1)N1CCC[C@@H](-c2ccccc2F)C1,3,,,
+14,O=C(N-c7cnn(-c8ccccc8)c7)N1C[C@H](-c9c(F)cccc9F)CCC1,4,Table 2,NaV1.8 pIC50 rest / inact,6.6 / 6.6
+14,,,Table 2,LogD / LLE / LipMetE,4.4 / 2.2 / 2.3
+14,,,Table 2,h LM Clint (r LM Clint),12.3 (182)
+14,,,Table 2,"h LM Clint,u (r LM Clint,u)",93.9 (1387)
+14,,,Table 2,Caco2 A-B (ratio),2.5 (2.7)
+14,,,Table 2,PXR Fold Act. / %Pos Ctrl,5 / 31
+14,,,Table 2,CYP2C8 pIC50,6.3
+14,,,Table 3,Dose IV/PO (mg/kg),1/10
+14,,,Table 3,"Vd,ss (L/kg)",2.19
+14,,,Table 3,CL/CLu (mL/min/kg),8.42/2551
+14,,,Table 3,T1/2 (h) IV,3.81
+14,,,Table 3,Tmax (h),0.5
+14,,,Table 3,Cmax (μM),5.07
+14,,,Table 3,AUC0-t (h · μM),34
+14,,,Table 3,T1/2 (h) PO,3.63
+14,,,Table 3,Rat F%,66
+14,,,Table 3,"Rat Fu,plasma",0.0033
+14,,,Table 3,"Rat Kp,uu,DRG",n.d.
+15,O=C(N-c7cnn(-c8ncccc8C(F)(F)F)c7)N1C[C@H](-c9c(F)cccc9F)CCC1,4,Table 2,NaV1.8 pIC50 rest / inact,6.6 / 6.8
+15,,,Table 2,LogD / LLE / LipMetE,4.3 / 2.5 / -
+15,,,Table 2,h LM Clint (r LM Clint),37 (324)
+15,,,Table 2,"h LM Clint,u (r LM Clint,u)",- (-)
+15,,,Table 2,Caco2 A-B (ratio),14.2 (1.2)
+15,,,Table 2,PXR Fold Act. / %Pos Ctrl,11 / 68
+15,,,Table 2,CYP2C8 pIC50,5.8
+16,O=C(N-c7cc(-c8ccccc8)no7)N1C[C@H](-c9c(F)cccc9F)CCC1,4,Table 2,NaV1.8 pIC50 rest / inact,6.8 / 6.9
+16,,,Table 2,LogD / LLE / LipMetE,4.7 / 2.2 / -
+16,,,Table 2,h LM Clint (r LM Clint),2.4 (8151)
+16,,,Table 2,"h LM Clint,u (r LM Clint,u)",- (-)
+16,,,Table 2,Caco2 A-B (ratio),1.0 (1.8)
+16,,,Table 2,PXR Fold Act. / %Pos Ctrl,14 / 112
+16,,,Table 2,CYP2C8 pIC50,-
+17,O=C(N-c7cc(-c8ncccc8C(F)(F)F)no7)N1C[C@H](-c9c(F)cccc9F)CCC1,4,Table 2,NaV1.8 pIC50 rest / inact,6.6 / 6.8
+17,,,Table 2,LogD / LLE / LipMetE,4.0 / 2.8 / 1.6
+17,,,Table 2,h LM Clint (r LM Clint),28.0 (274)
+17,,,Table 2,"h LM Clint,u (r LM Clint,u)",287.6 (2812)
+17,,,Table 2,Caco2 A-B (ratio),4.9 (1.8)
+17,,,Table 2,PXR Fold Act. / %Pos Ctrl,- / -
+17,,,Table 2,CYP2C8 pIC50,-
+18,O=C(N-c7cc(-c8ccccc8)on7)N1C[C@H](-c9c(F)cccc9F)OCC1,4,Table 2,NaV1.8 pIC50 rest / inact,6.8 / 6.8
+18,,,Table 2,LogD / LLE / LipMetE,4.1 / 2.7 / 2.9
+18,,,Table 2,h LM Clint (r LM Clint),3.7 (163)
+18,,,Table 2,"h LM Clint,u (r LM Clint,u)",14.9 (650)
+18,,,Table 2,Caco2 A-B (ratio),6.9 (1.7)
+18,,,Table 2,PXR Fold Act. / %Pos Ctrl,- / -
+18,,,Table 2,CYP2C8 pIC50,-
+19,O=C(N-c7cc(-c8ccccc8)on7)N1C[C@H](-c9c(F)cccc9F)O[C@H](C)C1,4,Table 2,NaV1.8 pIC50 rest / inact,7.1 / 7.2
+19,,,Table 2,LogD / LLE / LipMetE,4.5 / 2.7 / 2.6
+19,,,Table 2,h LM Clint (r LM Clint),8.7 (59)
+19,,,Table 2,"h LM Clint,u (r LM Clint,u)",78.0 (531)
+19,,,Table 2,Caco2 A-B (ratio),3.2 (2.9)
+19,,,Table 2,PXR Fold Act. / %Pos Ctrl,- / -
+19,,,Table 2,CYP2C8 pIC50,-
+20,O=C(N-c7cc(-c8ccccc8)on7)N1C[C@H](-c9c(F)cccc9F)N(C)[C@H](C)C1,4,Table 2,NaV1.8 pIC50 rest / inact,7.3 / 7.3
+20,,,Table 2,LogD / LLE / LipMetE,4.8 / 2.5 / 2.5
+20,,,Table 2,h LM Clint (r LM Clint),21.5 (441)
+20,,,Table 2,"h LM Clint,u (r LM Clint,u)",191.3 (3920)
+20,,,Table 2,Caco2 A-B (ratio),6.4 (1.3)
+20,,,Table 2,PXR Fold Act. / %Pos Ctrl,- / -
+20,,,Table 2,CYP2C8 pIC50,-
+21,O=C(N-c7cn(-c8ccccc8)nn7)N1C[C@H](-c9c(F)cccc9F)CCC1,4,Table 2,NaV1.8 pIC50 rest / inact,7.1 / 7.0
+21,,,Table 2,LogD / LLE / LipMetE,4.6 / 2.4 / 2.7
+21,,,Table 2,h LM Clint (r LM Clint),8.7 (175)
+21,,,Table 2,"h LM Clint,u (r LM Clint,u)",90.4 (1824)
+21,,,Table 2,Caco2 A-B (ratio),3.6 (0.9)
+21,,,Table 2,PXR Fold Act. / %Pos Ctrl,3 / 11
+21,,,Table 2,CYP2C8 pIC50,<5
+22,O=C(N-c7cn(-c8ccccc8F)nn7)N1C[C@H](-c9c(F)cccc9F)CCC1,4,Table 2,NaV1.8 pIC50 rest / inact,6.8 / 6.9
+22,,,Table 2,LogD / LLE / LipMetE,4.1 / 2.8 / -
+22,,,Table 2,h LM Clint (r LM Clint),1.8 (288)
+22,,,Table 2,"h LM Clint,u (r LM Clint,u)",- (-)
+22,,,Table 2,Caco2 A-B (ratio),6.7 (1.2)
+22,,,Table 2,PXR Fold Act. / %Pos Ctrl,6 / 40
+22,,,Table 2,CYP2C8 pIC50,-
+23,O=C(N-c7cn(-c8ccccc8)nn7)N1C[C@H](-c9c(F)cccc9F)O[C@H](C)C1,4,Table 2,NaV1.8 pIC50 rest / inact,6.5 / 6.4
+23,,,Table 2,LogD / LLE / LipMetE,3.8 / 2.6 / 2.7
+23,,,Table 2,h LM Clint (r LM Clint),5.8 (57)
+23,,,Table 2,"h LM Clint,u (r LM Clint,u)",12.2 (120)
+23,,,Table 2,Caco2 A-B (ratio),11.2 (1.3)
+23,,,Table 2,PXR Fold Act. / %Pos Ctrl,- / -
+23,,,Table 2,CYP2C8 pIC50,-
+24,O=C(N-c7cn(-c8ccccc8)nn7)N1C[C@H](-c9c(F)cccc9F)O[C@H](C(F)(F)F)C1,4,Table 2,NaV1.8 pIC50 rest / inact,7.4 / 7.5
+24,,,Table 2,LogD / LLE / LipMetE,4.2 / 3.3 / 3.0
+24,,,Table 2,h LM Clint (r LM Clint),0.9 (15)
+24,,,Table 2,"h LM Clint,u (r LM Clint,u)",15.0 (238)
+24,,,Table 2,Caco2 A-B (ratio),3.5 (1.4)
+24,,,Table 2,PXR Fold Act. / %Pos Ctrl,5 / 14
+24,,,Table 2,CYP2C8 pIC50,<5
+24,,,Table 3,Dose IV/PO (mg/kg),1/10
+24,,,Table 3,"Vd,ss (L/kg)",3.23
+24,,,Table 3,CL/CLu (mL/min/kg),2.94/1176
+24,,,Table 3,T1/2 (h) IV,13.9
+24,,,Table 3,Tmax (h),4.0
+24,,,Table 3,Cmax (μM),0.36
+24,,,Table 3,AUC0-t (h · μM),5.44
+24,,,Table 3,T1/2 (h) PO,16.6
+24,,,Table 3,Rat F%,6
+24,,,Table 3,"Rat Fu,plasma",0.0025
+24,,,Table 3,"Rat Kp,uu,DRG",0.72
+25,O=C(N-c7cn(-c8ccccc8)nn7)N1C[C@@H](-c9c(F)cccc9F)O[C@@H](C(F)(F)F)C1,4,Table 2,NaV1.8 pIC50 rest / inact,7.4 / 7.4
+25,,,Table 2,LogD / LLE / LipMetE,4.2 / 3.2 / 2.7
+25,,,Table 2,h LM Clint (r LM Clint),2.2 (49)
+25,,,Table 2,"h LM Clint,u (r LM Clint,u)",35.5 (773)
+25,,,Table 2,Caco2 A-B (ratio),3.4 (1.3)
+25,,,Table 2,PXR Fold Act. / %Pos Ctrl,- / -
+25,,,Table 2,CYP2C8 pIC50,-

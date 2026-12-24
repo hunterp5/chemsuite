@@ -1,0 +1,46 @@
+compound,smiles,page,table,heading,value
+1,~OC(=O)C1C2OCC(N)(C(=O)O)C12,2,,,
+2,NC(=O)c1cc(-c2ccc(F)cc2)c(OCc2ccn(C)n2)cn1,2,,,
+3,O=C1C(C2CCCC2)Cc2cc(OCc3cccc(-c4ccc(C(=O)O)cc4)c3)c(C)c(C)c21,2,,,
+4,O=c1cc(OC[C@H](C)Oc2ccccc2)ccn1-c1ccc(F)cc1,2,,,
+5,~COc1ccc(C(=O)O)cc1OCC(C)COc1ccc(C(=O)CC(C)(C)C)c(O)c1C,2,,,
+6,Cc1sc(Nc2cnc(C(C)(C)O)nc2)c(C(N)=O)c1-c1cccc(F)c1,2,,,
+7,CN1c2ccc(NC(=O)c3ccc(F)cc3)cc2OCC1c1ccccc1,2,,,
+8,CN1c2ccc(NC(=O)c3ncccn3)cc2OC[C@@H]1c1cccc(F)c1,2,Table 1,VU ID,VU6052959
+8,,,Table 1,BI ID,BI'7927
+8,,,Table 1,MW,364.4
+8,,,Table 1,xLogP,2.6
+8,,,Table 1,eLogD7.4,3.7
+8,,,Table 1,TPSA,67
+8,,,Table 1,h mGlu3 PAM EC50 (nM) [Glumax (%)],36 [79%]
+8,,,Table 1,r mGlu3 PAM EC50 (nM) [Glumax (%)],16 [65%]
+8,,,Table 1,"h and r mGlu1,2,5 EC50 (nM)","> 30,000"
+8,,,Table 1,"Predicted CLhep (mL/min/kg) (h, r)","5.7, 24.9"
+8,,,Table 1,"fu,plasma (h, r)","0.04, 0.04"
+8,,,Table 1,"fu,brain (r)",0.01
+8,,,Table 1,"CYP IC50 (μM) 1A2, 2C9 2D6, 3A4","> 30, 16 > 30, > 30"
+8,,,Table 1,P-gp ER Papp (x 10-6 cm/s),0.4 62
+8,,,Table 1,r CLp (mL/min/kg),19.8
+8,,,Table 1,r t1/2 (hr),0.8
+8,,,Table 1,r MRT (hr),0.9
+8,,,Table 1,r Vss (L/kg),1.1
+8,,,Table 1,r %F,60
+8,,,Table 1,"r Kp , Kp,uu","2.4, 0.6"
+8,,,Table 1,Kinetic solubility,65 μM (pH = 6.8) 70 μM (pH = 2.2)
+8,,,Table 1,FaSSIF,84 μg/mL
+8,,,Table 1,FASSGF,30 μg/mL
+8,,,Rat Satellite PK,Dose (mg/kg),"II,PO III,PO IV,PO V,PO"
+8,,,Rat Satellite PK,Plasma Total (μM),8.15 0.06 4.35 0.04
+8,,,Rat Satellite PK,Plasma Free (nM),322 2.46 172 1.44
+8,,,Rat Satellite PK,Brain Total (μM),12.9 0.06 6.52 0.05
+8,,,Rat Satellite PK,Brain Free (nM),127 0.56 64.5 0.50
+8,,,Rat Satellite PK,Fold EC50,7.96 0.04 4.03 0.03
+9,CN1c2ccc(NC(=O)c3ncccn3)cc2OC[C@H]1c1cccc(F)c1,2,,,
+10,N[C@H](CO)c1cccc(F)c1,2,,,
+11,CC(C)(C)OC(=O)N[C@H](CO)c1cccc(F)c1,2,,,
+12,Oc1cc([N+](=O)[O-])ccc1Br,2,,,
+13,CC(C)(C)OC(=O)N[C@H](COc1cc([N+](=O)[O-])ccc1Br)c1cccc(F)c1,2,,,
+14,CC(C)(C)OC(=O)N1c2ccc([N+](=O)[O-])cc2OC[C@@H]1c1cccc(F)c1,2,,,
+15,CN1c2ccc([N+](=O)[O-])cc2OC[C@@H]1c1cccc(F)c1,2,,,
+16,O=C(Cl)c1ncccn1,2,,,
+17,CN1c2ccc(N)cc2OC[C@@H]1c1cccc(F)c1,5,,,

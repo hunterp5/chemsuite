@@ -1,0 +1,226 @@
+compound,smiles,page,table,heading,value
+1,O=C(NC1CC1)c1c(OC(F)F)cc(-n2cnc3cc(-c4cnn(C)c4)ccc32)cc1OC,2,,,
+2,COc1cc(-c2cnc3cc(OCCN4CCOCC4)ccn23)cc2c1C(=O)N(CC(F)(F)F)CC2,2,,,
+3,N#C[C@H]1C[C@@H](Nc2nccc3ncc(-c4ccc5c(c4)CN(C)CC5)cc23)C1,2,,,
+4,COc1cc(-c2cc(-c3ccc4c(c3)CN(C)C(C)(C)C4)cnc2N)cc4c1C(=O)N(CC(F)(F)F)CC4,2,,,
+5,O=C(N[C@@H]1C[C@@H]1F)c1c(OC(F)F)cc(-c2cnn3cc(C(C)(C)C#N)ccc23)cc1OC,2,,,
+6,N#Cc1c(SC)cc(-c2cnc3cccc(C#N)n23)cc1OCC1(N)CCCCC1,2,,,
+7,CCc1nnc(-c2c(OC)cc(-c3cnc4cc(-c5cnn(C)c5)ccn34)cc2OC)o1,2,,,
+8,COc1ccc(nc1)N1C(=O)N(c2c(C)cccc2Cl)Cc2cnc(Nc3ccc(C4CCN(C)CC4)cc3OC)nc21,2,,,
+9,COc1nc(-c2cc(-c3cnn(C)c3)cnc2N)cc2c1C(=O)N(CC(F)(F)F)CC2,2,,,
+10,COc1ccc(-c2c[nH]c3nccc(-c4ccsc4)c23)c(OC)c1,2,,,
+11,COc1c(F)cc(F)cc1-c1c[nH]c2ncc(-c3cnn(C4CCN(S(C)(=O)=O)CC4)c3)cc12,2,,,
+12,CNc1ncc2cc(-c3ccc(-c4ncccc4F)cc3Cl)c(=O)n(C[C@H]3OC[C@H](N)CO3)c2n1,2,,,
+13,Brc1ccn2ccnc2c1,3,,,
+14,Brc1ccn2c(I)cnc2c1,3,,,
+15,COC(=O)c1c(OC)cccc1OC,3,,,
+16,COC(=O)c1c(OC)cc(B2OC(C)(C)C(C)(C)O2)cc1OC,3,,,
+17,COC(=O)c1c(OC)cc(-c2cnc3cc(Br)ccn23)cc1OC,3,,,
+18,OC(=O)c1c(OC)cc(-c2cnc3cc(Br)ccn23)cc1OC,3,,,
+19,COc1cc(-c2cnc3cc(Br)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,3,,,
+20,COc1cc(-c2cnc3cc(-c4cnn(C(F)F)c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,>8.6
+20,,,Table 1,Kin. Sol. (μM),24
+20,,,Table 1,HLM Clint (μL/min/mg),<14
+20,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,29/2.0
+20,,,Table 1,cLogD/LLE,2.5/>6.1
+20,,,Table 1,Fsp3,0.23
+21,COc1cc(-c2cnc3cc(-c4cc(C)nc(C)c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,>8.6
+21,,,Table 1,Kin. Sol. (μM),<5
+21,,,Table 1,HLM Clint (μL/min/mg),<14
+21,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,12/3.2
+21,,,Table 1,cLogD/LLE,3.3/>5.3
+21,,,Table 1,Fsp3,0.24
+22,COc1cc(-c2cnc3cc(-c4cnc(OC)nc4OC)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,7.1
+22,,,Table 1,Kin. Sol. (μM),<5
+22,,,Table 1,HLM Clint (μL/min/mg),15
+22,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,19/2.1
+22,,,Table 1,cLogD/LLE,2.6/4.5
+22,,,Table 1,Fsp3,0.25
+23,COc1cc(-c2cnc3cc(-c4cccc(NC(C)=O)c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,8.5
+23,,,Table 1,Kin. Sol. (μM),<5
+23,,,Table 1,HLM Clint (μL/min/mg),<15
+23,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,3.0/13
+23,,,Table 1,cLogD/LLE,2.7/5.8
+23,,,Table 1,Fsp3,0.19
+24,COc1cc(-c2cnc3cc(-c4cccc(-c5cnco5)c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,8.3
+24,,,Table 1,Kin. Sol. (μM),<5
+24,,,Table 1,HLM Clint (μL/min/mg),45
+24,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,17/1.2
+24,,,Table 1,cLogD/LLE,3.8/4.5
+24,,,Table 1,Fsp3,0.15
+25,COc1cc(-c2cnc3cc(-c4ccc5cnn(C)c5c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,8.1
+25,,,Table 1,Kin. Sol. (μM),<5
+25,,,Table 1,HLM Clint (μL/min/mg),18
+25,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,15/1.8
+25,,,Table 1,cLogD/LLE,3.5/4.6
+25,,,Table 1,Fsp3,0.19
+26,COc1cc(-c2cnc3cc(-c4ccc(C(=O)NCCN(C)C)cc4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,>8.6
+26,,,Table 1,Kin. Sol. (μM),76
+26,,,Table 1,HLM Clint (μL/min/mg),32
+26,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,0.20/17
+26,,,Table 1,cLogD/LLE,1.9/>6.7
+26,,,Table 1,Fsp3,0.28
+27,COc1cc(-c2cnc3cc(-c4cnn(C)c4C)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,7.6
+27,,,Table 1,Kin. Sol. (μM),19
+27,,,Table 1,HLM Clint (μL/min/mg),<15
+27,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,21/2.6
+27,,,Table 1,cLogD/LLE,2.4/5.2
+27,,,Table 1,Fsp3,0.26
+28,COc1cc(-c2cnc3cc(-c4cc(OC)ccc4OC)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,6.7
+28,,,Table 1,Kin. Sol. (μM),<5
+28,,,Table 1,HLM Clint (μL/min/mg),34
+28,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,23/1.0
+28,,,Table 1,cLogD/LLE,3.3/3.4
+28,,,Table 1,Fsp3,0.23
+29,COc1cc(-c2cnc3cc(-c4ccc(C(=O)OC)c(OC)c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,7.7
+29,,,Table 1,Kin. Sol. (μM),<5
+29,,,Table 1,HLM Clint (μL/min/mg),76
+29,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,6.4/2.9
+29,,,Table 1,cLogD/LLE,3.4/4.3
+29,,,Table 1,Fsp3,0.22
+30,COc1cc(-c2cnc3cc(-c4cc(OC)c(OC)c(OC)c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,7.5
+30,,,Table 1,Kin. Sol. (μM),<5
+30,,,Table 1,HLM Clint (μL/min/mg),24
+30,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,24/2.7
+30,,,Table 1,cLogD/LLE,2.8/4.7
+30,,,Table 1,Fsp3,0.26
+31,COc1cc(-c2cnc3cc(-c4cnc(N5CCN(C)CC5)nc4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,>8.6
+31,,,Table 1,Kin. Sol. (μM),57
+31,,,Table 1,HLM Clint (μL/min/mg),116
+31,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,11/4.1
+31,,,Table 1,cLogD/LLE,2.7/>5.9
+31,,,Table 1,Fsp3,0.33
+31,,,Table 3,"SIK1 pKi,app",7.5
+31,,,Table 3,"SIK2 pKi,app",7.7
+31,,,Table 3,"SIK3 pKi,app",8.4
+31,,,Table 3,SIK1/SIK3 Fold Selectivity,9.1
+31,,,Table 3,SIK2/SIK3 Fold Selectivity,4.9
+32,COc1cc(-c2cnc3cc(-c4ccc(N5CCN(C)CC5)cc4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,>8.6
+32,,,Table 1,Kin. Sol. (μM),67
+32,,,Table 1,HLM Clint (μL/min/mg),76
+32,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,5.1/3.1
+32,,,Table 1,cLogD/LLE,3.1/>5.5
+32,,,Table 1,Fsp3,0.31
+33,COc1cc(-c2cnc3cc(-c4cccc(N5CCOCC5)c4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,7.8
+33,,,Table 1,Kin. Sol. (μM),<5
+33,,,Table 1,HLM Clint (μL/min/mg),75
+33,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,25/1.6
+33,,,Table 1,cLogD/LLE,2.9/4.9
+33,,,Table 1,Fsp3,0.29
+34,COc1cc(-c2cnc3cc(-c4ccc(NCCN5CCOCC5)nc4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,>8.6
+34,,,Table 1,Kin. Sol. (μM),91
+34,,,Table 1,HLM Clint (μL/min/mg),55
+34,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,1.0/31
+34,,,Table 1,cLogD/LLE,2.5/>6.1
+34,,,Table 1,Fsp3,0.35
+34,,,Table 3,"SIK1 pKi,app",8.3
+34,,,Table 3,"SIK2 pKi,app",8.4
+34,,,Table 3,"SIK3 pKi,app",8.7
+34,,,Table 3,SIK1/SIK3 Fold Selectivity,2.4
+34,,,Table 3,SIK2/SIK3 Fold Selectivity,2.0
+35,COc1cc(-c2cnc3cc(-c4ccc(C(=O)N5CCN(C)CC5)cc4)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,>8.6
+35,,,Table 1,Kin. Sol. (μM),143
+35,,,Table 1,HLM Clint (μL/min/mg),54
+35,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,1.0/20
+35,,,Table 1,cLogD/LLE,1.8/>6.8
+35,,,Table 1,Fsp3,0.30
+36,COc1cc(-c2cnc3cc(-c4ccc(OC)c(OC)c4OC)ccn23)cc(OC)c1C(=O)NCC(F)(F)F,4,Table 1,SIK3 pIC50,7.1
+36,,,Table 1,Kin. Sol. (μM),<5
+36,,,Table 1,HLM Clint (μL/min/mg),34
+36,,,Table 1,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,24/1.1
+36,,,Table 1,cLogD/LLE,2.8/4.3
+36,,,Table 1,Fsp3,0.26
+37,COc1cc(-c2cnc3cc(Br)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,,,
+38,COc1cc(-c2cnc3cc(-c4cnn(C(F)F)c4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,8.3
+38,,,Table 2,Kin. Sol. (μM),141
+38,,,Table 2,HLM Clint (μL/min/mg),ND
+38,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,ND
+38,,,Table 2,cLogD/LLE,1.5/6.8
+38,,,Table 2,Fsp3,0.26
+39,COc1cc(-c2cnc3cc(-c4cc(C)nc(C)c4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,7.9
+39,,,Table 2,Kin. Sol. (μM),28
+39,,,Table 2,HLM Clint (μL/min/mg),<14
+39,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,32/1.8
+39,,,Table 2,cLogD/LLE,2.3/5.6
+39,,,Table 2,Fsp3,0.27
+39,,,Table 3,"SIK1 pKi,app",7.2
+39,,,Table 3,"SIK2 pKi,app",7.0
+39,,,Table 3,"SIK3 pKi,app",8.1
+39,,,Table 3,SIK1/SIK3 Fold Selectivity,8.7
+39,,,Table 3,SIK2/SIK3 Fold Selectivity,12
+40,COc1cc(-c2cnc3cc(-c4cnc(OC)nc4OC)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,6.8
+40,,,Table 2,Kin. Sol. (μM),84
+40,,,Table 2,HLM Clint (μL/min/mg),35
+40,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,37/1.4
+40,,,Table 2,cLogD/LLE,1.6/5.2
+40,,,Table 2,Fsp3,0.28
+41,COc1cc(-c2cnc3cc(-c4cccc(NC(C)=O)c4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,7.7
+41,,,Table 2,Kin. Sol. (μM),36
+41,,,Table 2,HLM Clint (μL/min/mg),40
+41,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,4.3/12
+41,,,Table 2,cLogD/LLE,1.7/6.0
+41,,,Table 2,Fsp3,0.22
+42,COc1cc(-c2cnc3cc(-c4ccc5cnn(C)c5c4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,7.7
+42,,,Table 2,Kin. Sol. (μM),<5
+42,,,Table 2,HLM Clint (μL/min/mg),72
+42,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,34/0.9
+42,,,Table 2,cLogD/LLE,2.5/5.2
+42,,,Table 2,Fsp3,0.22
+43,COc1cc(-c2cnc3cc(-c4ccc(C(=O)NCCN(C)C)cc4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,8.5
+43,,,Table 2,Kin. Sol. (μM),116
+43,,,Table 2,HLM Clint (μL/min/mg),25
+43,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,0.4/13
+43,,,Table 2,cLogD/LLE,0.9/7.6
+43,,,Table 2,Fsp3,0.30
+44,COc1cc(-c2cnc3cc(-c4cnn(C)c4C)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,6.9
+44,,,Table 2,Kin. Sol. (μM),150
+44,,,Table 2,HLM Clint (μL/min/mg),21
+44,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,25/2.3
+44,,,Table 2,cLogD/LLE,1.4/5.5
+44,,,Table 2,Fsp3,0.29
+45,COc1cc(-c2cnc3cc(-c4cc(OC)c(OC)c(OC)c4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,7.0
+45,,,Table 2,Kin. Sol. (μM),36
+45,,,Table 2,HLM Clint (μL/min/mg),162
+45,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,21/2.2
+45,,,Table 2,cLogD/LLE,1.8/5.2
+45,,,Table 2,Fsp3,0.29
+46,COc1cc(-c2cnc3cc(-c4cnc(N5CCN(C)CC5)nc4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,7.7
+46,,,Table 2,Kin. Sol. (μM),108
+46,,,Table 2,HLM Clint (μL/min/mg),ND
+46,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,ND
+46,,,Table 2,cLogD/LLE,1.7/7.0
+46,,,Table 2,Fsp3,0.36
+47,COc1cc(-c2cnc3cc(-c4ccc(N5CCN(C)CC5)cc4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,>8.6
+47,,,Table 2,Kin. Sol. (μM),103
+47,,,Table 2,HLM Clint (μL/min/mg),64
+47,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,5.4/2.7
+47,,,Table 2,cLogD/LLE,2.1/>6.5
+47,,,Table 2,Fsp3,0.33
+48,COc1cc(-c2cnc3cc(-c4ccc(NCCN5CCOCC5)nc4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,8.4
+48,,,Table 2,Kin. Sol. (μM),116
+48,,,Table 2,HLM Clint (μL/min/mg),189
+48,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,1.3/21
+48,,,Table 2,cLogD/LLE,1.5/6.9
+48,,,Table 2,Fsp3,0.37
+48,,,Table 3,"SIK1 pKi,app",7.6
+48,,,Table 3,"SIK2 pKi,app",7.9
+48,,,Table 3,"SIK3 pKi,app",8.2
+48,,,Table 3,SIK1/SIK3 Fold Selectivity,3.6
+48,,,Table 3,SIK2/SIK3 Fold Selectivity,2.2
+49,COc1cc(-c2cnc3cc(-c4ccc(C(=O)N5CCN(C)CC5)cc4)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,>8.6
+49,,,Table 2,Kin. Sol. (μM),170
+49,,,Table 2,HLM Clint (μL/min/mg),43
+49,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,1.5/21
+49,,,Table 2,cLogD/LLE,0.8/>7.8
+49,,,Table 2,Fsp3,0.32
+49,,,Table 3,"SIK1 pKi,app",8.3
+49,,,Table 3,"SIK2 pKi,app",8.0
+49,,,Table 3,"SIK3 pKi,app",8.3
+49,,,Table 3,SIK1/SIK3 Fold Selectivity,1.1
+49,,,Table 3,SIK2/SIK3 Fold Selectivity,2.3
+50,COc1cc(-c2cnc3cc(-c4ccc(OC)c(OC)c4OC)ccn23)cc(OC)c1C(=O)N4CC(F)(F)C4,5,Table 2,SIK3 pIC50,6.7
+50,,,Table 2,Kin. Sol. (μM),<5
+50,,,Table 2,HLM Clint (μL/min/mg),>277
+50,,,Table 2,MDCK PappA-B (×10-6 cm/s)/Efflux ratio,29/1.3
+50,,,Table 2,cLogD/LLE,1.7/6.0
+50,,,Table 2,Fsp3,0.29

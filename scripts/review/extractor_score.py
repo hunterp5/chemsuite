@@ -42,6 +42,7 @@ import sys
 import time
 import unicodedata
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -184,10 +185,12 @@ class Record:
 
     label: str
     smiles: str
-    #: (heading, value) as they are compared
-    values: set[tuple[str, str]] = field(default_factory=set)
+    #: what is said under each heading, as it is compared
+    values: dict[str, str] = field(default_factory=dict)
     #: extractor said to look at it, or could not say which compound it is
     flagged: bool = False
+    #: an answer whose stereochemistry was not typed (``~``): it is scored flat
+    flat: bool = False
     notes: str = ""
 
 
@@ -198,11 +201,14 @@ def documents(wanted: list[str], which: str = "") -> list[Document]:
     return [d for d in rows if (not wanted or d.id in wanted) and (not which or d.set == which)]
 
 
-def plain(text: str) -> str:
-    """Without what only the printing decides: raised and lowered digits, kinds of dash, spaces."""
-    text = unicodedata.normalize("NFKC", text).replace("μ", "u").replace("µ", "u")
-    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text)
-    return re.sub(r"\s+", "", text).casefold()
+def plain(texts: Iterable[str]) -> str:
+    """What a cell says, however it is printed: a cell of two lines is one value or two, and
+    raised and lowered digits, kinds of dash and spaces do not count."""
+    pieces = []
+    for text in texts:
+        text = unicodedata.normalize("NFKC", text).replace("μ", "u").replace("µ", "u")
+        pieces += re.sub(r"[\u2010-\u2015\u2212]", "-", text).casefold().split()
+    return " ".join(sorted(piece for piece in pieces if piece != ";"))
 
 
 def heading(text: str) -> str:
@@ -224,9 +230,12 @@ def answers(document: Document) -> dict[str, Record]:
     with (ANSWERS / f"{document.id}.csv").open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             one = found.setdefault(same(row["compound"]), Record(row["compound"], ""))
-            one.smiles = one.smiles or row["smiles"]
+            if not one.smiles and row["smiles"]:
+                one.flat = row["smiles"].startswith("~")
+                one.smiles = row["smiles"].lstrip("~")
             if row["value"]:
-                one.values.add((heading(row["heading"]), plain(row["value"])))
+                head = heading(row["heading"])
+                one.values[head] = plain([one.values.get(head, ""), row["value"]])
     return found
 
 
@@ -237,9 +246,9 @@ def exported(document: Document) -> list[Record]:
     notes = sheet.columns.index("Notes")
     records = []
     for one, row in zip(sheet.compounds, sheet.rows, strict=True):
-        values = {(heading(sheet.columns[i]), plain(text)) for i in sorted(sheet.data)
-                  if not PART.match(sheet.columns[i])
-                  for text in row[i].split("; ") if text}  # fmt: skip
+        values = {heading(sheet.columns[i]): plain(row[i].split("; "))
+                  for i in sorted(sheet.data)
+                  if not PART.match(sheet.columns[i]) and row[i]}  # fmt: skip
         flagged = bool(row[notes]) or not one.label
         records.append(Record(one.label, one.smiles, values, flagged, row[notes]))
     return records
@@ -260,6 +269,7 @@ class Score:
     given: int = 0
     right: int = 0
     exact: int = 0  # right, and its stereochemistry too
+    turnable: int = 0  # known compounds whose stereochemistry was typed
     silent: int = 0
     silent_exact: int = 0  # counting wrong stereochemistry as an error
     structures: int = 0  # known compounds whose structure came out, whatever their values
@@ -274,12 +284,12 @@ class Score:
 def compare(known: dict[str, Record], given: list[Record]) -> tuple[Score, list[str]]:
     score = Score(known=len(known), given=len(given))
     said, settled, drawn, exactly = [], set(), set(), set()
-    values: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    values: dict[str, dict[str, str]] = defaultdict(dict)
     for one in given:
         name = same(one.label)
         true = known.get(name) if name else None
         if true is not None:
-            values[name] |= one.values
+            values[name].update(one.values)
         shaped = true is not None and key(true.smiles, False) == key(one.smiles, False)
         turned = shaped and key(true.smiles, True) == key(one.smiles, True)
         right = shaped and true.values == one.values
@@ -290,13 +300,14 @@ def compare(known: dict[str, Record], given: list[Record]) -> tuple[Score, list[
         if right:
             settled.add(name)
         score.right += right
-        exact = right and turned
+        exact = right and turned and not true.flat
         if exact:
             exactly.add(name)
         score.exact += exact
         score.silent += not right and not one.flagged
-        score.silent_exact += not exact and not one.flagged
-        if not exact:
+        flat_right = right and true is not None and true.flat
+        score.silent_exact += not (exact or flat_right) and not one.flagged
+        if not (exact or flat_right):
             why = "stereo" if right else "no such compound" if true is None else (
                 "twice" if name in settled and shaped else
                 "values" if shaped else "structure")  # fmt: skip
@@ -305,14 +316,18 @@ def compare(known: dict[str, Record], given: list[Record]) -> tuple[Score, list[
             if true is not None and why in ("stereo", "structure"):
                 said.append(f"      true  {true.smiles}")
             if why == "values":
-                said += [f"      missed {v}" for v in sorted(true.values - one.values)]
-                said += [f"      extra  {v}" for v in sorted(one.values - true.values)]
+                for head in sorted(set(true.values) | set(one.values)):
+                    if true.values.get(head) != one.values.get(head):
+                        said.append(f"      {head}: {one.values.get(head, '-')!r} "
+                                    f"for {true.values.get(head, '-')!r}")  # fmt: skip
     missed = [r.label for name, r in known.items() if name not in {same(g.label) for g in given}]
     if missed:
         said.append(f"  not found: {', '.join(missed)}")
     score.structures = len(drawn)
+    score.turnable = sum(not r.flat for r in known.values())
     score.values = sum(len(r.values) for r in known.values())
-    score.values_right = sum(len(r.values & values[name]) for name, r in known.items())
+    score.values_right = sum(sum(values[name].get(head) == text for head, text in r.values.items())
+                             for name, r in known.items())  # fmt: skip
     return score, said
 
 
@@ -322,7 +337,7 @@ def share(part: int, whole: int) -> str:
 
 def line(name: str, s: Score) -> str:
     return " | ".join((name, share(s.right, s.known), share(s.right, s.given),
-                       share(s.silent, s.given), share(s.exact, s.known),
+                       share(s.silent, s.given), share(s.exact, s.turnable),
                        share(s.silent_exact, s.given), share(s.structures, s.known),
                        share(s.values_right, s.values)))  # fmt: skip
 
@@ -356,7 +371,7 @@ def check(chosen: list[Document]) -> None:
                 name = same(row["compound"])
                 if row["smiles"]:
                     with rdBase.BlockLogs():
-                        good = Chem.MolFromSmiles(row["smiles"]) is not None
+                        good = Chem.MolFromSmiles(row["smiles"].lstrip("~")) is not None
                     if not good:
                         print(f"{path.name}:{number}: no molecule: {row['smiles']}")
                     if shapes.setdefault(name, row["smiles"]) != row["smiles"]:
