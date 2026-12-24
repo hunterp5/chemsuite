@@ -291,16 +291,22 @@ frozen there**, as the P0 gates are:
 - **normalized = min–max over the pockets of the same protein**, for the density and the polarity
   alike, pockets that all share one value taking 1.0.
 
-A third thing was settled on the way: **the hydrophobic density is the apolar spheres a sphere
-overlaps**, as the paper's own words have it (centers nearer than the sum of the radii), not the
-ones within a fixed 4.5 Å, which was P0's reading and chemsuite's invention. On the 164 pockets
-both engines put in the same place it correlates 0.755 with fpocket's reported density against
-0.632 for the fixed cutoff.
+Two more things were settled on the way, both of them P0 readings that scoring exposed:
+
+- **an alpha sphere is apolar with three apolar contact atoms of four**, not four. P0 wanted all
+  four, which made a protein's spheres 11% apolar where fpocket has about 35%; at three or more our
+  apolar share is 0.350 against fpocket's reported 0.345 over 275 matched pockets. This was a
+  defect, and it is what made 1ATP's ATP site score 0.10. The clustering and the ranking do not
+  read the flag, so the P0 gates are untouched and were re-run to confirm it.
+- **the hydrophobic density is the apolar spheres a sphere overlaps**, as the paper's words have it
+  (centers nearer than the sum of the radii), not the ones within a fixed 4.5 Å. It correlates
+  0.866 with fpocket's reported density against 0.785 for the cutoff.
 
 | File | What it holds |
 |---|---|
 | `pockets/score.py` | the scale, the polar set, the four models, `normalized`, `drug_score` |
 | `pockets/descriptors.py` | `hydrophobic_density` over overlapping spheres, in place of `NEARBY` |
+| `pockets/alpha.py` | `APOLAR_CONTACTS = 3`, the apolar test fpocket's own proportions give |
 | `pockets/find.py` | `hydrophobicity` and `polarity` per pocket, `_add_druggability` over them |
 | `ui/pockets.py` | the **Drug** column, and `—` for a search from before it |
 | `scripts/review/pocket_bench.py` | the `drug` and `site` steps the review is measured with |
@@ -313,10 +319,11 @@ both engines put in the same place it correlates 0.755 with fpocket's reported d
 - **It is named as chemsuite's reading of the published model**, not as fpocket's number: 85.7% of
   the benchmark's pockets agree within 0.05 and 96.2% on the side of 0.5, with a tail that neither
   a different normalization nor refitting the constants explains.
-- **What the score inherits from the clustering**, and the one place it shows badly: our clusters
-  reach further than fpocket's, so a site merged with the polar ground around it scores low — 1ATP's
-  ATP site is 0.10 here against fpocket's 0.93, both engines having found it. P0's gates are about
-  finding sites and are frozen; the measurement that would settle this is in `HANDOFF.md`.
+- **What the score inherits from the clustering:** with the apolar test fixed, 1ATP's ATP site
+  measures what fpocket measures there (density 39.07 against 38.95), but our clusters still reach
+  further (202 spheres against 106) and our run holds a denser pocket than it — PKA's myristyl
+  pocket — so the normalization reads the ATP site at 0.18. P0's gates are about finding sites and
+  are frozen; the open question is in `HANDOFF.md`.
 - **Not done here:** the score and the descriptors to the table as columns over the bridge.
 
 ## After P3

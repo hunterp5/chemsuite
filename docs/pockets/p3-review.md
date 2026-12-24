@@ -67,6 +67,32 @@ the value the published coefficients were fitted with, and −46 is what `pocket
 With it, chemsuite's hydrophobicity score matches fpocket's on **99.7%** of the 739 pockets to the
 three decimals fpocket prints (worst difference 0.0005, which is their rounding).
 
+## The apolar test: three contact atoms of four, not four (a defect found and fixed)
+
+Scoring 1ATP showed it. Both engines put a pocket on PKA's ATP site, the textbook druggable
+pocket; fpocket scored it 0.93 and chemsuite 0.10. The spheres were not the difference — of our
+alpha spheres within 0.5 Å of one of fpocket's own pocket-1 spheres, **fpocket called 40 of 106
+apolar and we called 15 of 110**. The same spheres, a different verdict.
+
+P0 read the paper's "apolar contacts" as *all four* contact atoms being carbon or sulfur. Counting
+the same spheres by how many of their four contacts are apolar gives 40 of 110 at **three or
+more** — fpocket's number exactly. Measured properly, over the 275 pockets both engines put within
+3 Å of each other, against the *Apolar alpha sphere proportion* fpocket reports for each:
+
+| our rule | our mean apolar share | fpocket's | mean \|diff\| | correlation |
+|---|---|---|---|---|
+| all four contacts apolar (P0's) | 0.073 | 0.345 | 0.272 | 0.652 |
+| **at least three of four** | **0.350** | 0.345 | **0.074** | **0.858** |
+| at least two of four | 0.748 | 0.345 | 0.403 | 0.691 |
+
+**Frozen: at least three of four.** `alpha.APOLAR_CONTACTS = 3`.
+
+The old rule starved everything hydrophobic: a protein's spheres were 11% apolar where fpocket
+has about 35%, so the hydrophobic density and the apolar share in the pane were both far too low,
+and the druggability score with them. **The P0 gates are untouched by this** — the apolar flag
+feeds no part of the clustering or the ranking — and re-running them confirms it: Top-n and Top-1
+are unchanged at +22.9 and +20.8 points over fpocket, stripped.
+
 ## The density: the spheres a sphere overlaps, not the ones within 4.5 Å
 
 The first descriptor is "for each apolar alpha sphere the number of apolar alpha sphere neighbors
@@ -81,19 +107,21 @@ Measured over the 164 pockets both engines put within 3 Å of each other on the 
 
 | reading | correlation with fpocket's | mean \|diff\| | median ours ÷ theirs |
 |---|---|---|---|
-| within a fixed 4.5 Å (P0's) | 0.632 | 10.71 | 0.28 |
-| **overlapping: centers < r₁ + r₂** | **0.755** | 9.41 | 0.36 |
-| every pair, the whole pocket (control) | 0.773 | 8.70 | 0.39 |
+| within a fixed 4.5 Å (P0's) | 0.785 | 5.02 | 1.27 |
+| **overlapping: centers < r₁ + r₂** | **0.866** | 7.44 | 1.67 |
+| every pair, the whole pocket (control) | 0.857 | 11.03 | 1.92 |
 
 **Frozen: overlapping** — the paper's own test, and ahead of the fixed cutoff on the measurement.
 `descriptors.hydrophobic_density` now takes the radii and `NEARBY` is gone. The control line is
 there to show how near saturation the right answer sits, not as a candidate: counting every pair
 would make the descriptor the apolar sphere count and nothing more.
 
-The ratio column is the honest part: ours still reads about a third of fpocket's, because our
-pockets hold fewer apolar spheres than fpocket's do at the same site. That is the clustering,
-below — and because the descriptor is normalized over the protein's own pockets before it enters
-the model, a uniform factor like that largely cancels.
+The ratio column is the honest part: ours reads about 1.7 times fpocket's, because our clusters
+reach further and so hold more apolar spheres to count. The fixed cutoff is nearer in magnitude
+and further in shape; **correlation is what matters here**, since the descriptor is normalized
+over the protein's own pockets before it enters the model, which cancels a uniform factor and
+keeps the ordering. (These numbers are measured with the apolar test above corrected; with P0's
+rule they were 0.632 and 0.755, the same ordering.)
 
 ## Gap 2: what "normalized compared to other binding pockets on the same protein" means
 
@@ -146,41 +174,45 @@ the ligand taken away, taking the pocket within 4 Å of the ligand as its site:
 
 | | the ligand's site | at or above 0.5 | every other pocket | at or above 0.5 |
 |---|---|---|---|---|
-| chemsuite | median **0.104** (43 sites) | 17/43 (40%) | median 0.015 (365) | 7% |
+| chemsuite | median **0.532** (43 sites) | 22/43 (51%) | median 0.019 (365) | 7% |
 | fpocket 4.2.5 | median 0.159 (47 sites) | 13/47 (28%) | median 0.001 (688) | 2% |
 
-Seven times the median of the pockets around it, and five times as likely to pass the threshold —
-and the same behavior fpocket's own score shows on this set, including the plain fact that **most
-of these sites do not pass 0.5**. That is the model working as published rather than failing:
-the PocketPicker set's ligands are nucleotides, sugars, peptides and cofactors as often as they
-are drug-like, and the model was trained to pick out sites that bind drug-like ligands. A low
-score is not "no site"; it is "not a site this model was trained to call druggable".
+Twenty-eight times the median of the pockets around it, and seven times as likely to pass the
+threshold —
+with chemsuite now reading **more** generously than fpocket on the sites and no more generously
+on everything else. About half of these sites still do not pass 0.5, which is the model working as
+published rather than failing: the PocketPicker set's ligands are nucleotides, sugars, peptides
+and cofactors as often as they are drug-like, and the model was trained to pick out sites that
+bind drug-like ligands. A low score is not "no site"; it is "not a site this model was trained to
+call druggable".
 
 Our 43 sites against fpocket's 47 is the clustering difference P0 already measured, not a
 difference in scoring.
 
 ## What the score inherits from the clustering
 
-**1ATP, worked through, because it is the worst case found.** Both engines put a pocket on the ATP
-site. fpocket scores it **0.93**; chemsuite scores it **0.10**. Nothing about the model explains
-that — it is the pocket itself:
+**1ATP, worked through, because it is what found the apolar defect above.** With that fixed, our
+ATP-site pocket's own descriptors land on fpocket's:
 
-| | alpha spheres | apolar | hydrophobicity | polar residues |
-|---|---|---|---|---|
-| fpocket's pocket 1 | 106 | 37.7% (40) | 21.63 | 14 |
-| chemsuite's Pocket 1 | 202 | 15% (30) | 26.11 | 19 |
+| | alpha spheres | apolar | hydrophobic density | hydrophobicity | polar residues | score |
+|---|---|---|---|---|---|---|
+| fpocket's pocket 1 | 106 | 37.7% | 38.95 | 21.63 | 14 | **0.93** |
+| chemsuite's Pocket 1 | 202 | 44% | 39.07 | 26.11 | 19 | **0.18** |
 
-Our cluster is twice the size and takes in polar ground around the site, so its apolar spheres are
-a smaller share and more spread out, its hydrophobic density is middling among its own protein's
-pockets rather than the largest, and the normalization then reads it as unremarkable. **A pocket
-merged with its surroundings scores lower than the same pocket on its own.**
+The descriptors agree; the normalization does not. In fpocket's run the ATP site has the highest
+hydrophobic density of the protein, so its d1 is 1.0. In ours it does not: our Pocket 2 — 76
+spheres, 87% apolar, density 62.73, lined by Val15, Phe18, Leu19, Phe100, Leu152, Tyr156, Trp302,
+Ile303 and Tyr306 — does. **That is PKA's myristyl pocket, a real hydrophobic site**, not an
+artifact, and against it the ATP site reads 0.60 rather than 1.0, which costs it the threshold.
+Given d1 = 1.0 the same pocket would score 0.75.
 
-P0 measured the clustering on *finding* sites, where it is level with fpocket or ahead, and a site
-found as part of a larger cluster still counts as found. Druggability is the first thing that
-cares how far a cluster reaches, and it says the merge pass is generous. **The gates are frozen**,
-so nothing here changes them; the next measurement worth making is our apolar sphere share against
-fpocket's reported *Apolar alpha sphere proportion*, pocket by pocket, which would say whether the
-difference is the merge pass or the apolar test itself. It is written up in `HANDOFF.md`.
+So the number to read is comparative, and the published model means it that way: **a pocket is
+scored against the other pockets of its own protein.** Finding one more hydrophobic pocket than
+fpocket did lowers every other pocket's score, and our clusters also reach further than fpocket's
+(202 spheres against 106 here, 19 polar lining residues against 14), which brings in polar ground
+around a site. P0 measured the clustering on *finding* sites, where it is level with fpocket or
+ahead, and its gates are frozen; whether the merge pass is too generous is the open question, and
+it is in `HANDOFF.md`.
 
 ## What the score does not say
 

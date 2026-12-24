@@ -529,6 +529,7 @@ def _info(path: Path) -> dict[int, dict]:
         "hydrophobicity score": "hydrophobicity",
         "polarity score": "polarity",
         "number of alpha spheres": "spheres",
+        "apolar alpha sphere proportion": "apolar_share",
     }
     found: dict[int, dict] = {}
     rank = 0

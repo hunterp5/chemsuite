@@ -88,14 +88,23 @@ def test_only_the_spheres_within_the_bounds_are_kept() -> None:
     assert len(alpha.alpha_spheres(CUBE, elements, 10.0, 20.0)) == 0
 
 
-def test_a_sphere_is_apolar_only_when_all_four_contacts_are() -> None:
+def test_a_sphere_is_apolar_with_three_of_its_four_contacts() -> None:
+    """Three apolar contact atoms are enough, which is the rule fpocket's own apolar
+    proportions are reproduced by (`docs/pockets/p3-review.md`)."""
     elements = np.full(len(CUBE), 6, dtype=np.uint8)
     assert alpha.alpha_spheres(CUBE, elements, 3.0, 6.0).apolar.all()
-    elements[0] = 7  # one nitrogen: every sphere touching it is polar
+    elements[0] = 7  # one nitrogen: a sphere touching it still has three carbons
     spheres = alpha.alpha_spheres(CUBE, elements, 3.0, 6.0)
-    touches = (spheres.contacts == 0).any(axis=1)
-    assert not spheres.apolar[touches].any()
-    assert spheres.apolar[~touches].all()
+    assert spheres.apolar.all()
+
+
+def test_a_sphere_with_two_polar_contacts_is_not_apolar() -> None:
+    elements = np.full(len(CUBE), 6, dtype=np.uint8)
+    elements[0] = elements[1] = 7
+    spheres = alpha.alpha_spheres(CUBE, elements, 3.0, 6.0)
+    both = (spheres.contacts == 0).any(axis=1) & (spheres.contacts == 1).any(axis=1)
+    assert not spheres.apolar[both].any()
+    assert spheres.apolar[~both].all(), "one nitrogen of four still counts as apolar"
 
 
 def test_sulfur_counts_as_apolar() -> None:

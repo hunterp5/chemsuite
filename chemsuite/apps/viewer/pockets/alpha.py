@@ -37,10 +37,13 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial import Delaunay, QhullError
 
-#: elements whose atoms count as apolar: carbon and sulfur. An alpha sphere all four of whose
-#: contact atoms are apolar is an apolar sphere, and those are what a hydrophobic pocket is
-#: made of.
+#: elements whose atoms count as apolar: carbon and sulfur.
 APOLAR_ELEMENTS = (6, 16)
+#: how many of an alpha sphere's four contact atoms must be apolar for the sphere to count as
+#: apolar, and those are what a hydrophobic pocket is made of. Three, not four: measured against
+#: the apolar proportion fpocket reports, where four gives a mean share of 0.07 against its 0.35
+#: and three gives 0.35 (`docs/pockets/p3-review.md`).
+APOLAR_CONTACTS = 3
 #: a tetrahedron flatter than this, measured as its volume over the cube of its longest edge,
 #: has no circumsphere worth solving for: it is dropped rather than solved near-singularly.
 #: A regular tetrahedron's figure is about 0.118.
@@ -150,5 +153,5 @@ def alpha_spheres(
         xyz=centers[keep],
         radius=radii[keep],
         contacts=contacts,
-        apolar=np.isin(elements[contacts], APOLAR_ELEMENTS).all(axis=1),
+        apolar=np.isin(elements[contacts], APOLAR_ELEMENTS).sum(axis=1) >= APOLAR_CONTACTS,
     )

@@ -65,7 +65,7 @@ COLUMN_TIPS = (
     "pockets found in the same protein, and a search from before chemsuite scored them shows —",
     "The volume the pocket's alpha spheres enclose, by Monte Carlo",
     "How many alpha spheres line it: what the pockets are ranked by",
-    "The share of its alpha spheres whose contact atoms are all apolar",
+    "The share of its alpha spheres with at least three apolar contact atoms",
     "How many residues line it",
 )
 #: what a protein whose structure changed since its search is marked with

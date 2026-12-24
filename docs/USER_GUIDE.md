@@ -4528,8 +4528,8 @@ are left out of the search too.
 
 **The Pockets pane** (**Structure ▸ Pockets**, or **View ▸ Panels ▸ Pockets**) lists what each searched protein holds,
 best first, with how druggable it looks (**Drug**, below), its volume (Å³, by Monte Carlo over its
-alpha spheres), how many alpha spheres line it, the share of those whose contact atoms are all
-apolar, and how many residues line it.
+alpha spheres), how many alpha spheres line it, the share of those with at least three apolar
+contact atoms, and how many residues line it.
 - **Click a pocket** to look into it: its lining residues are focused, so the camera frames the
   pocket, keeps a slab of depth around it and fades the rest, as focusing a ligand does.
 - **Surface** draws the chosen pocket's wall: the part of the protein's surface within 5 Å of the
@@ -4569,13 +4569,14 @@ pack together, how hydrophobic its lining residues are on Monera's scale (*J. Pe
   decoys. It carries that set's idea of druggable and no other, so a low score means "not a site
   this model was trained to call druggable", never "not a site". On the benchmark's own 48 ligands
   — nucleotides, sugars, peptides and cofactors as often as drug-like — the ligand's own site
-  scores 0.104 at the median against 0.015 for the pockets around it, and passes 0.5 for 40% of
-  them; fpocket's own score behaves the same way there (0.159 and 28%).
-- **A pocket merged with its surroundings scores lower than the same pocket on its own**, because
-  its hydrophobic part is then a smaller share of a larger cluster. 1ATP's ATP site is the worked
-  example in the review: chemsuite's cluster there is twice the size of fpocket's and scores 0.10
-  where fpocket scores 0.93, the site being found either way. Where a score looks too low for a
-  site you know, look at how far the pocket reaches — **Surface** draws it — before believing it.
+  scores 0.532 at the median against 0.019 for the pockets around it, and passes 0.5 for 51% of
+  them, where fpocket's own score passes it for 28%.
+- **A pocket is scored against the other pockets of its own protein**, so finding a more
+  hydrophobic pocket elsewhere lowers every other score. 1ATP is the worked example in the review:
+  its ATP site measures what fpocket measures there, but PKA's myristyl pocket is denser still, so
+  the ATP site reads 0.18 rather than the 0.75 it would alone. Where a score looks too low for a
+  site you know, read the pockets above it, and look at how far the pocket reaches — **Surface**
+  draws it — before believing the number.
 - **A pocket found before chemsuite scored druggability shows —**, since a stored search is never
   worked out again.
 
