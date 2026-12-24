@@ -99,20 +99,60 @@ only that it is not broken.
 | **P0-c** | a 300-residue protein under 2 s, a 3,000-residue one under 20 s, single-threaded |
 | **P0-d** | the same input gives the same pockets in the same order, run to run and machine to machine |
 
-## The druggability score is blocked, and P0 does without it
+## The druggability score: what the papers give, and the two gaps left
 
-The plan was to take the score from Schmidtke & Barril, *J. Med. Chem.* **53**, 5858–5867 (2010), as
-published. **Its coefficients could not be obtained**: the paper is paywalled, the author's thesis at
-tdx.cat answers 403, and the only open copy of the equation is fpocket's own source, which this
-project does not read. The current fpocket coefficients are in any case reoptimized and differ from
-the paper's.
+P0 ships **no `score.py` and no residue-based descriptors**: every descriptor built is geometric and
+needs no external scale, and the ranking is the sphere count. The two papers were obtained on
+2026-12-23 and read (they are copyrighted and live in `samples/pockets/papers/`, git-ignored, never
+committed), so most of what P3 needs is now written down here.
 
-So P0 ships **no `score.py` and no residue-based descriptors** — the residue hydrophobicity scale
-(Monera et al., *Protein Sci.* **1**, 319–329, 1995) is tabulated in fpocket's `aa.c` and was not
-found in an open secondary source either. Every descriptor built is geometric and needs no external
-scale, and the ranking is the sphere count. **This is a question for the user before P3**: buy or
-borrow the paper, drop the clean-room rule for these constants, or fit chemsuite's own score on a
-public set of druggable and undruggable sites.
+**Schmidtke & Barril, *J. Med. Chem.* 53, 5858–5867 (2010)**, [doi:10.1021/jm100574m](
+https://doi.org/10.1021/jm100574m) — the model is three single-descriptor logistic models fed into
+a fourth, eqs 1–3 with Table 3's constants:
+
+```
+drugscore = sigmoid(z)
+z  = -6.238 + 4.592·f1(d1) + 5.717·f2(d2) + 3.985·f3(d3)
+f1 = sigmoid(-5.141 + 6.579·d1)    d1 = mean local hydrophobic density, normalized
+f2 = sigmoid(-2.669 + 0.056·d2)    d2 = hydrophobicity score
+f3 = sigmoid(-2.445 + 2.762·d3)    d3 = polarity score, normalized
+```
+
+Eqs 1 and 3 are typeset in the paper as `e^-z/(1+e^-z)`, which decreases in z; with every
+coefficient positive and every descriptor rising with druggability, the intended form is the
+ordinary logistic `1/(1+e^-z)`, and the sub-models confirm it (f1 runs 0.006→0.81 over d1 ∈ [0, 1],
+f2 runs 0.065→0.95 over a 0–100 hydrophobicity). Threshold 0.5; trained on the NRDD, 70 druggable
+and 16 nondruggable cavities plus 354 decoys.
+
+**Monera et al., *J. Pept. Sci.* 1, 319–329 (1995)**, [doi:10.1002/psc.310010507](
+https://doi.org/10.1002/psc.310010507) — the hydrophobicity scale is Table 2's normalized sidechain
+column, `(Δt_R / 7.8) × 100`, Phe 100 and Gly 0 (fpocket's docs miscite the journal as *Protein
+Science*):
+
+| | | | | | | | | | |
+|---|---|---|---|---|---|---|---|---|---|
+| Phe 100 | Ile 99 | Leu 97 | Trp 97 | Val 76 | Met 74 | Tyr 63 | Cys 49 | Ala 41 | Thr 13 |
+| His 8 | Gly 0 | Ser −5 | Gln −10 | Arg −14 | Lys −23 | Asn −28 | Pro −28 | Glu −31 | Asp −55 |
+
+Checked twice over: Table 2's column against Table 1's raw Δt_R divided by 7.8. Pro is absent from
+Table 2 (its melting point was not determined) and is computed from Table 1's Δt_R of −2.2.
+
+**Two gaps remain, and neither paper closes them:**
+
+1. **The polarity categories.** The paper says each residue falls in one of two polarity categories,
+   1 or 2, citing a `info.univ-angers.fr` page, not a journal. The split is almost certainly polar
+   against non-polar, but *which* residues are called polar is not stated, and Trp, Tyr, Cys, Gly and
+   His are exactly the ones scales disagree on.
+2. **What "normalized" means.** Both d1 and d3 are "normalized compared to other binding pockets on
+   the same protein". The paper never gives the formula — over the maximum, min-max over the
+   protein's pockets, or a z-score are all consistent with the wording, and they are not the same
+   function. It also makes the score depend on which other pockets were found, which is worth
+   knowing before it is relied on.
+
+**So P3 starts by settling those two**, each by measurement against fpocket on the benchmark rather
+than by guessing: with the coefficients and the Monera scale fixed, the polarity table and the
+normalization are the only free parameters, and a disagreement with fpocket on a structure says
+which choice is wrong. Neither needs reading fpocket's source.
 
 ## After P0
 
