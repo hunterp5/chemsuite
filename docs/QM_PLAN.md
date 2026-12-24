@@ -1,10 +1,12 @@
-# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 and X1 built)
+# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X2 built)
 
 **The six gates in [qm/x0-review.md](qm/x0-review.md) are measured and frozen** (the user,
 2026-12-24), as every phase of this size has worked (dose E0, density V0, families F0, dock G0,
 gbsa G0). **X1 is built and measured** ([qm/x1-review.md](qm/x1-review.md)): a chemist can measure
-the strain of every pose a run produced. One thing is still owed by hand and holds nothing up: the
-PC's half of gate 4.
+the strain of every pose a run produced. **X2 is built**: the table measures a column of 3D
+structures the same way, and the layer is shared code (`chemsuite/chem/qm/`) now that both
+applications use it. One thing is still owed by hand and holds nothing up: the PC's half of
+gate 4.
 
 [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md) ends on "A question worth answering": chemsuite has no QM or
 semi-empirical layer at all — no single-point energy, no optimization, no xtb, nothing a chemist can
@@ -39,12 +41,12 @@ app.
   element GFN has no parameters for, or with unpaired electrons is turned down **by name** before a
   process starts; so is a run that did not converge, and so is an "optimization" that ended above
   where it began. Charge and unpaired electrons are the molecule's own, never a default.
-- **It lives in `apps/viewer/qm/` until X2** (the user's call, 2026-12-23). It is written as shared
-  code and reads nothing of the viewer, but `tests/test_import_boundaries.py` holds that shared code
-  has two applications using it, and X0 ships no application surface at all. The viewer is where X1
-  lands, so it starts there and moves to `chem/qm/` with `scripts/move_modules.py` when X2 gives it
-  its second user. The alternative — exempting it in the layer test — was declined: the exemption
-  would outlive its reason.
+- **It lived in `apps/viewer/qm/` until X2** (the user's call, 2026-12-23), and X2 moved it to
+  `chemsuite/chem/qm/` with `scripts/move_modules.py`, as planned. It was written as shared code
+  and read nothing of the viewer from the start, but `tests/test_import_boundaries.py` holds that
+  shared code has two applications using it, and X0 shipped no application surface at all; the
+  table's column is its second user. The alternative — exempting it in the layer test — was
+  declined: the exemption would have outlived its reason.
 
 ## The strain definition
 
@@ -76,7 +78,7 @@ cancels between them; whether it cancels well enough to leave out is gate 1's bu
 
 ## What X0 has built
 
-`chemsuite/apps/viewer/qm/`, Qt-free, importing nothing above it:
+`chemsuite/chem/qm/`, Qt-free, importing nothing above it:
 
 | Module | What it holds |
 |---|---|
@@ -88,6 +90,7 @@ cancels between them; whether it cancels well enough to leave out is gate 1's bu
 | `strain.py` | The strain definition above |
 | `install.py` | The pinned download and the unpacking |
 | `config.py` | Which xtb to run: Settings ▸ External, then the downloaded copy, then `PATH` (X1) |
+| `batch.py` | A column of structures at once, and the `StrainSettings` both applications ask with (X2) |
 
 Four details that are not obvious and are the reason the driver is its own code rather than a
 `subprocess.run` call:
@@ -159,7 +162,7 @@ files are swapped against their names**: the review says which is which and how 
 | 6 | GFN-FF against GFN2 on the same set | Settles whether a cheap pre-relaxation tier is worth offering |
 
 Gate 2 is a measurement rather than a target, since the engine is xtb and already exists. Gates 3
-and 5 are already held by `tests/apps/viewer/qm/`, against a stand-in xtb; the review measures them
+and 5 are already held by `tests/chem/qm/`, against a stand-in xtb; the review measures them
 against the real binary.
 
 ## The phases
@@ -170,9 +173,23 @@ against the real binary.
    re-rank. xtb's `ExternalTool` entry and the viewer's `external` tuple arrived together, as
    `tests/core/test_suite.py` requires, with Download… beside the path and a warning on the build
    the review found broken (6.8.0 on macOS) — the run still goes ahead.
-2. **X2 — a strain column in the table.** Per-row, with `keep_partial=True` so cancelling keeps the
-   finished rows, as every per-row tool does. The package moves to `chem/qm/` with
-   `scripts/move_modules.py` in this phase.
+2. **X2 — a strain column in the table: built.** **Chemistry ▸ 3D ▸ Ligand Strain…** measures a
+   column of 3D structures per row, with `keep_partial=True` so cancelling keeps the finished
+   rows, as every per-row tool does. Two things were decided with the user (2026-12-24) that the
+   viewer never had to answer, because a docked pose always arrives with meeko's hydrogens and as
+   one geometry:
+   - **A row with no explicit hydrogens gets them, and the count is said.** `molecule.prepared`
+     refuses a molecule with implicit hydrogens by name, which is right for a pose and would empty
+     the whole column for an SD file of crystal poses. They are placed on the geometry and the
+     restrained step settles them, which is the step X1 measured as the one that absorbs hydrogen
+     placement. Never silent: a strain measured on hydrogens chemsuite placed is a slightly
+     different claim from one measured as deposited.
+   - **The first conformer only**, at 1.6 s a strain: for a generated column the lowest-energy
+     geometry, for a pose column the pose. Torsion Strain can afford a First/Least-Strained choice
+     at a millisecond a conformer; this cannot.
+   The package moved to `chem/qm/` in this phase, and xtb's row on the External page moved with
+   it to `chemsuite/ui/shell/settings_xtb.py`, so one path, one download and one cache folder
+   serve both applications.
 3. **X3 — global strain** against the conformer ensemble, separately labeled, and GFN2 conformer
    re-ranking.
 4. **X4 — GFN2 torsion profiles**, as a choice beside MMFF94 in `chem/torsions/energy.py`. Each

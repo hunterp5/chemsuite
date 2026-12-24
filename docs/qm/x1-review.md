@@ -2,7 +2,7 @@
 
 Measured on the Mac on 2026-12-24, with **xtb 6.7.1** (`edcfbbe`, conda-forge osx-arm64), GFN2-xTB,
 gas phase, `--etemp 300`, `OMP_NUM_THREADS=1`. The plan is [QM_PLAN.md](../QM_PLAN.md); X0's own
-gates are [x0-review.md](x0-review.md). The code is `chemsuite/apps/viewer/qm/`,
+gates are [x0-review.md](x0-review.md). The code is `chemsuite/chem/qm/`,
 `chemsuite/apps/viewer/commands/qm/` and `scripts/review/qm_bench.py`; the CSVs behind every number
 are in git-ignored `samples/qm/`.
 

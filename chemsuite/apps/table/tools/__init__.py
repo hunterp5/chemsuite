@@ -32,6 +32,8 @@ TOOL_MODULES: tuple[str, ...] = (
     "chemsuite.apps.table.tools.protein.tool",
     "chemsuite.apps.table.tools.conformers.tool",
     "chemsuite.apps.table.tools.superpose.tool",
+    # Ligand Strain above the torsion pair, which Fix Bad Torsions has to follow
+    "chemsuite.apps.table.tools.strain.tool",
     "chemsuite.apps.table.tools.torsions.tool",
     "chemsuite.apps.table.tools.reactions.tool",
     "chemsuite.apps.table.tools.fragments.tool",

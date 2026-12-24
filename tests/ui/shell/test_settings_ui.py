@@ -275,6 +275,7 @@ def test_external_tools_are_only_the_ones_the_table_runs(window) -> None:
         "aizynthfinder_config",
         "generate_python",
         "generate_priors",
+        "xtb",  # Ligand Strain measures a column with it, as the viewer measures a pose
     }
     if sys.platform == "win32":
         wanted |= {"generate_wsl_python", "wsl"}
@@ -424,9 +425,9 @@ def test_the_xtb_test_button_names_the_build_and_warns_on_a_broken_one(
     """Named, not refused: chemsuite does not turn down a third-party build on one platform's
     evidence, and the pinned download gives 6.7.1 to anyone who brings none
     (``docs/qm/x0-review.md``)."""
-    from chemsuite.apps.viewer.qm import program as qm_program
-    from chemsuite.apps.viewer.qm import run as qm_run
     from chemsuite.apps.viewer.ui.external import ViewerTools
+    from chemsuite.chem.qm import program as qm_program
+    from chemsuite.chem.qm import run as qm_run
     from chemsuite.core import suite
     from chemsuite.ui.shell.settings_dialog import SettingsDialog
 
@@ -453,11 +454,32 @@ def test_the_xtb_test_button_names_the_build_and_warns_on_a_broken_one(
     dialog.reject()
 
 
+def test_both_applications_offer_xtbs_row_and_its_download(qtbot) -> None:
+    """One path, one download and one cache folder serve both: a chemist who fetched xtb in one
+    application has it in the other (``docs/QM_PLAN.md`` X2)."""
+    from chemsuite.apps.table.document.external import TableTools
+    from chemsuite.apps.viewer.ui.external import ViewerTools
+    from chemsuite.core import suite
+    from chemsuite.ui.shell.settings_dialog import SettingsDialog
+
+    folders = []
+    for app, page in ((suite.TABLE, TableTools), (suite.VIEWER, ViewerTools)):
+        assert "xtb" in app.external
+        dialog = SettingsDialog(app=app, tools=page)
+        qtbot.addWidget(dialog)
+        tools = dialog.tools
+        assert "xtb" in tools.edits, "xtb's path can be set here"
+        assert tools.button("xtb") is not None, "Download… sits beside the path"
+        folders.append(tools.xtb_folder())
+        dialog.reject()
+    assert folders[0] == folders[1], "one download serves both applications"
+
+
 def test_the_xtb_download_refuses_while_no_build_is_pinned(qtbot) -> None:
     """Every platform's digest is still "", so nothing unpinned can be fetched: the button says
     so instead of downloading (``docs/qm/x1-review.md``)."""
-    from chemsuite.apps.viewer.qm import install
     from chemsuite.apps.viewer.ui.external import ViewerTools
+    from chemsuite.chem.qm import install
     from chemsuite.core import suite
     from chemsuite.ui.shell.settings_dialog import SettingsDialog
 

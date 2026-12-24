@@ -23,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.apps.viewer.qm import install, program
-from chemsuite.apps.viewer.qm.errors import NotInstalled, QmError
+from chemsuite.chem.qm import install, program
+from chemsuite.chem.qm.errors import NotInstalled, QmError
 
 
 def built(folder: Path, *, binary: str = "bin/xtb", top: str = "xtb-6.7.1") -> Path:

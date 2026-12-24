@@ -153,7 +153,9 @@ into the pocket.
 The question this page used to ask — whether no QM layer at all was a gap or a scope decision — was
 answered on 2026-12-23: **GFN2-xTB through the `xtb` binary, ligand strain first**, a semi-empirical
 layer and not a QM stack. X0's driver is written and measured ([qm/x0-review.md](qm/x0-review.md), six gates frozen) and
-**X1 put it in the chemist's hands** ([qm/x1-review.md](qm/x1-review.md)).
+**X1 put it in the chemist's hands** ([qm/x1-review.md](qm/x1-review.md)). X2 gave the table a
+column of its own and made the layer shared code; what is left of the layer is X3 to X5
+([QM_PLAN.md](QM_PLAN.md)).
 
 - **X0 is done: measured, and its six gates frozen on 2026-12-24.** On LigBoundConf 2.0 (Apache-2.0), chemsuite's GFN2
   minimum lands on the published one to 0.00 kcal/mol and 0.001 Å, a strain costs 1.6 s for a
@@ -169,9 +171,10 @@ layer and not a QM stack. X0's driver is written and measured ([qm/x0-review.md]
   lengths settle first with its **heavy atoms restrained at 0.1 Eh/Bohr²** — measured as it stands
   a docked pose reads 60 kcal/mol, which is a charge for the hydrogens meeko placed and not a
   strain, and fixing the heavy atoms outright makes xtb fail on two poses in five.
-- **X2 is next: the table's column**, which is when the package moves to `chem/qm/`. Then global
-  strain and conformer re-ranking (X3), GFN2 torsion profiles beside MMFF94 (X4), and tautomer
-  energies (X5).
+- **X2 is done: the table's own column** (Chemistry ▸ 3D ▸ Ligand Strain…), which is what made the
+  package shared code — it moved to `chemsuite/chem/qm/`, and xtb's row on the External page with
+  it, so one path and one download serve both applications. What is left: global strain and
+  conformer re-ranking (X3), GFN2 torsion profiles beside MMFF94 (X4), and tautomer energies (X5).
 - Strain answers what nothing in the app answers today — whether a docked pose is physically
   reasonable or has been bent into the site — which is why it comes before the other two payoffs.
 

@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Choosing and keeping rows: the activity column, the rows a saved analysis covered."""
+"""Choosing and keeping rows: the activity column, the 3D column, the rows a saved analysis
+covered."""
 
 from __future__ import annotations
 
@@ -33,6 +34,20 @@ def activity_combo(ctx: ToolContext) -> QComboBox:
     if first:
         combo.setCurrentText(first)
     return combo
+
+
+def default_3d_column(ctx: ToolContext, oids) -> str | None:
+    """The column a dialog that works on 3D opens on: the current cell's when it holds 3D, else
+    the first column whose first row does, else the default structure column."""
+    names = ctx.structure_columns()
+    current = ctx.default_structure_column()
+    if len(oids):
+        first = int(oids[0])
+        ordered = [current] + [n for n in names if n != current] if current else names
+        for name in ordered:
+            if ctx.cell_has_3d(name, first):
+                return name
+    return current
 
 
 def saved_rows(ctx: ToolContext, state: dict, *columns: str) -> list[int]:

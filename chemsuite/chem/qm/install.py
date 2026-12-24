@@ -140,7 +140,7 @@ def program(folder: Path, *, threads: int = 1) -> Program:
     Raises :class:`~.errors.NotInstalled` when it is not there, so the caller can offer to fetch
     it. A chemist who has their own xtb does not come through here at all: their path comes from
     ``chemsuite.core.external_tools.resolve`` and goes to
-    :func:`chemsuite.apps.viewer.qm.program.configured`.
+    :func:`chemsuite.chem.qm.program.configured`.
     """
     binary = installed(folder)
     if binary is None:

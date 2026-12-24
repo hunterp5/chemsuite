@@ -42,10 +42,10 @@ from pathlib import Path
 
 from rdkit import Chem
 
-from chemsuite.apps.viewer.qm import config, install, run, strain
-from chemsuite.apps.viewer.qm.errors import NotInstalled, QmError
-from chemsuite.apps.viewer.qm.program import Program
 from chemsuite.apps.viewer.workspace.poses import DockedPoses, PoseStrain
+from chemsuite.chem.qm import batch, config, install
+from chemsuite.chem.qm.errors import NotInstalled, QmError
+from chemsuite.chem.qm.program import Program
 from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import child_workers, ordered_map
 from chemsuite.core.wording import plural
@@ -58,27 +58,10 @@ from ..window import macromolecule_workspace, say
 log = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class StrainSettings:
-    """What to ask of xtb for a strain.
-
-    The method and the solvent are not among them: GFN2 in the gas phase is what
-    ``docs/qm/x0-review.md`` measured and what every strain in a document has to be, or the
-    numbers in one document cannot be read against each other. GFN-FF correlated at 0.94 but
-    disagreed by 4.5 kcal/mol, so it is not offered as a strain method at all.
-    """
-
-    level: str = run.NORMAL
-    #: what is done to the pose before its energy is taken: the heavy atoms are restrained and
-    #: everything else settles, which is what ``docs/qm/x1-review.md`` measured and chose. Not
-    #: a field of the dialog, for the same reason the method and the solvent are not.
-    prepare: str = strain.RESTRAINED
-    #: how hard the heavy atoms are held (Eh/Bohr²)
-    force_constant: float = strain.FORCE_CONSTANT
-
-    def options(self) -> run.Options:
-        return run.Options(method=run.GFN2, solvent=run.GAS, level=self.level)
-
+#: What to ask of xtb for a strain. Shared with the table, which measures a column of structures
+#: with the same settings (:mod:`chemsuite.chem.qm.batch`), so that one chemist's two numbers for
+#: the same ligand are the same number.
+StrainSettings = batch.StrainSettings
 
 _last = StrainSettings()
 
@@ -139,15 +122,7 @@ def strain_of(
     cancel: CancelToken | None = None,
 ) -> PoseStrain:
     """One pose's strain, as the document keeps it."""
-    mol = molecule_of(ligand, molblock)
-    found, _relaxed = strain.local(
-        mol,
-        engine,
-        settings.options(),
-        cancel,
-        prepare=settings.prepare,
-        force_constant=settings.force_constant,
-    )
+    found = batch.strain_of(molecule_of(ligand, molblock), engine, settings, cancel)
     return PoseStrain(
         kcal=found.kcal,
         moved=found.moved,

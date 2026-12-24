@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox
 
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
+from chemsuite.apps.table.tools.shared.rows import default_3d_column
 from chemsuite.apps.table.tools.shared.written import structure_results
 from chemsuite.chem.torsions.batch import FixResults, fix_cells
 from chemsuite.core.wording import plural
@@ -31,8 +32,6 @@ from chemsuite.ui.widgets.dialogs import (
     ToolDialog,
     column_field,
 )
-
-from .dialog import default_3d_column
 
 TURNED = "Bonds Fixed"
 

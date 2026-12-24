@@ -163,8 +163,9 @@ A macro repeats a series of steps, with their settings, on another table. It is 
    recording.
 
 - **What is recorded:** most of the tools under Chemistry and Analyze — Standardize, Descriptors,
-  pKa, Structural Alerts, Sites of Metabolism, Generate Conformers, Torsion Strain, Fix Bad
-  Torsions, Superpose, the Similarity searches and the 3D Pharmacophore Screen, Diverse Subset,
+  pKa, Structural Alerts, Sites of Metabolism, Generate Conformers, Ligand Strain, Torsion
+  Strain, Fix Bad Torsions, Superpose, the Similarity searches and the 3D Pharmacophore
+  Screen, Diverse Subset,
   Cluster, the Reaction tools, Fragments, Central Ring, Prepare Reagents, R-Groups on a Core,
   Recombine Fragments, R-Group Decomposition, Retrosynthesis, Calculator and MPO Score.
 - **Columns:** Rename, Duplicate, Delete, Column Type, Logarithmic, Precision, Color, Show as SMILES,
@@ -2208,6 +2209,54 @@ them in the [Browser](#browser).
   in a new column, and as it was in Source.
 - **Canceling** keeps the rows already done.
 
+### Ligand Strain
+
+**Chemistry ▸ 3D ▸ Ligand Strain…** measures what each row's 3D geometry costs the molecule,
+with **GFN2-xTB**, and writes it as a column to sort and filter on. It answers a different
+question from [Torsion Strain](#torsion-strain) below: that one grades how unusual the torsions
+are against crystal structures, this one is a real **energy** from a semi-empirical quantum
+method. The Protein Viewer measures a docked pose the same way and with the same settings, so
+one molecule's two numbers are the same number: [Ligand Strain of a
+Pose](#ligand-strain-of-a-pose) there has the full account of what it means, what it is
+not, and how to read it.
+
+The number is **local**: the energy of the geometry as stored, less that of the nearest local
+minimum found by relaxing it downhill. It is not measured against a conformer search, so no
+conformer generator can move it. It is in **kcal/mol**, in the **gas phase**, with no entropy in
+it — a strain *energy*, never a ΔG — and it is never negative.
+
+- **Input:**
+  - **Structures:** a column of 3D structures, such as conformers, docked poses or crystal
+    structures. At first it is the current column if its first row is 3D, else the first column
+    whose first row is. Each row is measured on its **first conformer** only — for a generated
+    column that is the lowest-energy one, for a pose column the pose. Rows with no 3D structure
+    are left blank and counted.
+  - **All**, **Shown** or **Selected** rows.
+- **Columns** (new ones each run, with a suffix when a name is taken):
+  - **Ligand Strain:** the number, in kcal/mol.
+  - **Strain Moved, Strain Settled:** optional. *Moved* is how far the heavy atoms travelled to
+    shed the strain (Å) — **a large strain shed by a small movement is a clash, a small one shed
+    by a large movement a floppy molecule**, and the two are worth telling apart. *Settled* is
+    how far the restrained step itself moved them before the energy was taken.
+- Under **More Options**, **Convergence** is how hard the relaxation is asked to converge;
+  tighter costs more time for a strain that moves very little. The method and the solvent are
+  deliberately not settings — every strain is GFN2 in the gas phase, so the column can be read
+  down.
+- **Hydrogens are added where a row has none**, which an SD file of crystal poses usually is,
+  and the message counts those rows. They are placed on the geometry and settle with the heavy
+  atoms held, so the shape being measured does not move; a strain measured on hydrogens
+  chemsuite placed is a slightly different claim from one measured as deposited.
+- **Read the number against its baseline, not against zero**: on 30 ligands as the PDB
+  deposited them the median is about **7 kcal/mol**, and on poses docked with Vina about **12**.
+- A row xtb cannot do honestly is **refused by name** and counted while the rest are measured —
+  an element GFN has no parameters for (anything past radon), unpaired electrons, or a run its
+  SCF or optimizer gives up on. No number is reported for it.
+- It costs about **a second and a half a row**, several rows at a time, so it is a column to run
+  on a set worth looking at rather than on a whole library. **Canceling** keeps the rows already
+  measured.
+- xtb is not shipped with chemsuite: set its path, or fetch it, under **Settings ▸ External**
+  (see [Setting up xtb](#setting-up-xtb)). Until it is, the dialog says so and will not start.
+
 ### Torsion Strain
 
 **Chemistry ▸ 3D ▸ Torsion Strain…** grades every rotatable bond of each row's 3D structure
@@ -4044,7 +4093,7 @@ element GBn2 has no parameters for — chlorine, bromine, iodine above all — t
 its solvation is approximated, as it is in Amber. A pose the force field cannot cover is
 counted as failed and the rest are still scored.
 
-#### Ligand Strain
+#### Ligand Strain of a Pose
 
 **Simulation ▸ Ligand Strain…** answers the question nothing else in chemsuite answers of a
 docked pose: **is this geometry physically reasonable, or has the ligand been bent into the
@@ -4084,8 +4133,8 @@ molecule with implicit hydrogens, with an element GFN has no parameters for (any
 radon), with unpaired electrons, or one its SCF or optimizer gives up on. No number is reported
 for it.
 
-xtb is not shipped with chemsuite. Set its path, or fetch it, under the viewer's
-**Settings ▸ External** (below).
+xtb is not shipped with chemsuite. Set its path, or fetch it, under **Settings ▸ External**
+(below).
 
 Docking is not yet covalent and docks one receptor at a time. Covalent docking is not
 available: AutoDock Vina 1.2.7 has no covalent mode, and its own documentation lists it as
@@ -4119,12 +4168,14 @@ yet**; setting it up here is the first half of that work.
 
 #### Setting up xtb
 
-Ligand Strain runs Grimme's [xtb](https://github.com/grimme-lab/xtb) as a separate program over
-files, exactly as docking runs Vina. It is **LGPL-3.0-or-later** and **nothing of it ships**:
+Ligand Strain — the table's column and the viewer's per-pose number alike — runs Grimme's
+[xtb](https://github.com/grimme-lab/xtb) as a separate program over files, exactly as docking
+runs Vina. It is **LGPL-3.0-or-later** and **nothing of it ships**:
 it is built for Windows, macOS and Linux, but it is tens of MB a platform and the project
 publishes no macOS binary at all, so chemsuite fetches it instead of carrying it.
 
-One row in the Protein Viewer's **Settings ▸ External**:
+One row in **Settings ▸ External**, in **both applications** — they share the path, the
+download and the cache folder, so xtb fetched in one is xtb in the other:
 
 - **xtb** — the binary. Its path, or just `xtb` if it is on your `PATH`. A build from
   conda-forge (`conda install -c conda-forge xtb`) or a package manager works; so does the one

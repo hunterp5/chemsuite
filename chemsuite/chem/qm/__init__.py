@@ -35,8 +35,9 @@ The plan, what was decided and what was measured are ``docs/QM_PLAN.md`` and
   molecule's own, never a default.
 
 This package is Qt-free and shared, because both applications use it: the Protein Viewer on a
-pose (**Simulation ▸ Ligand Strain…**, X1) and the table as a column (X2, which is when the
-package moves to ``chemsuite/chem/qm/``).
+docked pose (**Simulation ▸ Ligand Strain…**, X1) and the table on a column of 3D structures
+(**Chemistry ▸ 3D ▸ Ligand Strain…**, X2). :mod:`.batch` is the per-row half the table runs and
+the viewer's command shares its settings with.
 """
 
 from __future__ import annotations

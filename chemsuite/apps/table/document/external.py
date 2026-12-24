@@ -14,7 +14,11 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The table's External page in Settings: AiZynthFinder and REINVENT, tested by asking them, and
-the downloads of their data."""
+the downloads of their data.
+
+xtb's row is shared with the Protein Viewer, which measures strain with the same binary
+(:mod:`chemsuite.ui.shell.settings_xtb`): one path, one download and one cache folder serve both.
+"""
 
 from __future__ import annotations
 
@@ -32,7 +36,8 @@ from chemsuite.apps.table.retro.config import CONFIG_TOOL as RETRO_CONFIG_TOOL
 from chemsuite.apps.table.retro.config import PYTHON_TOOL as RETRO_PYTHON_TOOL
 from chemsuite.ui.shell import ask
 from chemsuite.ui.shell.settings_hub import settings_hub
-from chemsuite.ui.shell.settings_tools import LOCKED_TIP, NETWORK_OFF_TIP, ToolsPage
+from chemsuite.ui.shell.settings_tools import LOCKED_TIP, NETWORK_OFF_TIP
+from chemsuite.ui.shell.settings_xtb import XTB_TOOL, XtbRow
 
 RETRO_TOOLS = frozenset({RETRO_PYTHON_TOOL, RETRO_CONFIG_TOOL})
 #: the AiZynthFinder data download in progress, so a reopened Settings cannot start a second
@@ -41,12 +46,14 @@ _retro_download = None
 _priors_download = None
 
 
-class TableTools(ToolsPage):
+class TableTools(XtbRow):
     def button(self, tool_id: str) -> QPushButton | None:
         if tool_id == RETRO_CONFIG_TOOL:
             return self._download_button()
         if tool_id == GENERATE_PRIORS_TOOL:
             return self._priors_button()
+        if tool_id == XTB_TOOL:
+            return self.make_xtb_button()
         return None
 
     def probe(self, tool_id: str) -> tuple[bool, str]:
@@ -54,6 +61,8 @@ class TableTools(ToolsPage):
             return self._test_retro(tool_id)
         if tool_id in GENERATE_TOOLS:
             return self._test_generate(tool_id)
+        if tool_id == XTB_TOOL:
+            return self.test_xtb()
         return super().probe(tool_id)
 
     def _test_retro(self, tool_id: str) -> tuple[bool, str]:

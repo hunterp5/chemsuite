@@ -88,8 +88,9 @@ with implicit hydrogens, an element past radon, a run that did not converge and 
 ended above where it began. LigBoundConf 2.0 is the benchmark set, fetched into `samples/qm/` for
 local measurement only; its dataset card states **Apache-2.0**, the original LigBoundConf it derives
 from (Tong & Zhao, *JCIM* 2021) states none that was found, and neither is committed or shipped
-either way. The code lives in `apps/viewer/qm/` until X2 gives it a second application and it moves
-to `chem/qm/`.
+either way. The code is shared (`chemsuite/chem/qm/`), both applications having a use for it from
+X2 on: the viewer measures a docked pose, the table a column of 3D structures. Each application
+keeps its own dialog and job (`apps/viewer/commands/qm`, `apps/table/tools/strain`).
 
 **The pinned version is 6.7.1, and a newer one is not taken on trust** (measured 2026-12-23,
 `docs/qm/x0-review.md`): xtb **6.8.0**'s conda-forge macOS build fails every drug-sized geometry

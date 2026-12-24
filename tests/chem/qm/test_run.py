@@ -22,9 +22,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.qm import run
-from chemsuite.apps.viewer.qm.errors import QmError
-from chemsuite.apps.viewer.qm.program import Program
+from chemsuite.chem.qm import run
+from chemsuite.chem.qm.errors import QmError
+from chemsuite.chem.qm.program import Program
 
 from .conftest import BANNER, fake_xtb
 

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QVBoxLayout, QWidget
 
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
+from chemsuite.apps.table.tools.shared.rows import default_3d_column
 from chemsuite.chem.torsions.batch import FIRST, LEAST, StrainResults, grade_cells
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
@@ -51,20 +52,6 @@ OUTPUTS = {
 }
 DEFAULT_OUTPUTS = ("strain", "counts", "worst")
 MODES = {FIRST: "First Conformer", LEAST: "Least-Strained Conformer"}
-
-
-def default_3d_column(ctx: ToolContext, oids) -> str | None:
-    """The column a torsion dialog opens on: the current cell's when it holds 3D, else the
-    first column whose first row does, else the default structure column."""
-    names = ctx.structure_columns()
-    current = ctx.default_structure_column()
-    if len(oids):
-        first = int(oids[0])
-        ordered = [current] + [n for n in names if n != current] if current else names
-        for name in ordered:
-            if ctx.cell_has_3d(name, first):
-                return name
-    return current
 
 
 class TorsionStrainDialog(ToolDialog):

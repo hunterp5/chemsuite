@@ -35,7 +35,7 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.qm.program import Program
+from chemsuite.chem.qm.program import Program
 
 #: what xtb prints around its energy, close enough to the real banner to be read the same way
 BANNER = """\

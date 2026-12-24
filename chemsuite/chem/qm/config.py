@@ -27,7 +27,7 @@ Three places are looked in, in this order, because they answer three different c
    ``scripts/review/qm_bench.py``, which measures whatever this machine has.
 
 Nothing here starts a process. What the configured xtb says it is comes from
-:func:`chemsuite.apps.viewer.qm.run.version`, and only Settings ▸ External and the benchmark ask.
+:func:`chemsuite.chem.qm.run.version`, and only Settings ▸ External and the benchmark ask.
 """
 
 from __future__ import annotations

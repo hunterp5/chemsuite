@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Simulation ▸ Ligand Strain…: the number per pose, and the column it lands in.
 
-The strain itself is the engine's (``tests/apps/viewer/qm/``); these tests are the bridge —
+The strain itself is the engine's (``tests/chem/qm/``); these tests are the bridge —
 that the poses chosen are the ones asked for, that a pose xtb will not do is counted while the
 rest go on, that cancelling keeps what was finished, and that the run comes back with the
 column and nothing else about it changed.
@@ -32,10 +32,10 @@ from rdkit.Chem import AllChem
 from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.qm import strain as command
 from chemsuite.apps.viewer.commands.window import macromolecule_workspace, open_viewer
-from chemsuite.apps.viewer.qm import strain as engine
 from chemsuite.apps.viewer.workspace.poses import DockedPoses, Pose, PoseStrain
-from tests.apps.viewer.qm.conftest import BANNER, fake_xtb
+from chemsuite.chem.qm import strain as engine
 from tests.both_apps import save_and_reopen, viewer_context
+from tests.chem.qm.conftest import BANNER, fake_xtb
 from tests.gui import gui
 
 pytestmark = gui

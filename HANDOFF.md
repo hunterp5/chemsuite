@@ -11,18 +11,22 @@ all, in [docs/ROADMAP.md](docs/ROADMAP.md); each carries its own questions waiti
 What was built, measured and found is in [docs/HISTORY.md](docs/HISTORY.md) and in each plan.
 Items older than December were carried over and not all rechecked.
 
-## In flight: the semi-empirical QM layer (X0 and X1), measured on the Mac 2026-12-23 and 24
+## In flight: the semi-empirical QM layer (X0 to X2), measured on the Mac 2026-12-23 and 24
 
 X0's six gates are **measured and frozen** (2026-12-24,
-[docs/qm/x0-review.md](docs/qm/x0-review.md)), and **X1 is built and measured**
+[docs/qm/x0-review.md](docs/qm/x0-review.md)), **X1 is built and measured**
 ([docs/qm/x1-review.md](docs/qm/x1-review.md)): **Simulation ▸ Ligand Strain…**, a Strain column
-per pose in the Poses pane, and xtb's row in Settings ▸ External with Download…. **X2 — the
-table's column, and the move to `chem/qm/` — is next.** **Uncommitted on the Mac.**
+per pose in the Poses pane, and xtb's row in Settings ▸ External with Download…. **X2 is built**:
+**Chemistry ▸ 3D ▸ Ligand Strain…** in the table, and the layer moved to `chemsuite/chem/qm/`.
+**X3 — global strain against the conformer ensemble — is next.** X2 is **not measured in the app
+yet** (`docs/qm/x2-review.md` is owed; see "Owed by hand").
 
-- **Built and green:** `chemsuite/apps/viewer/qm/` (the Qt-free driver and `config.py`),
-  `chemsuite/apps/viewer/commands/qm/` (the dialog and the job), the Strain column in
-  `ui/poses.py`, `PoseStrain` and `replace_docked` in `workspace/`, xtb in `core/external_tools.py`
-  and `core/suite.py`, `scripts/review/qm_bench.py` (with its `poses` mode), `docs/QM_PLAN.md`,
+- **Built and green:** `chemsuite/chem/qm/` (the Qt-free driver, `config.py` and `batch.py`),
+  `chemsuite/apps/viewer/commands/qm/` (the viewer's dialog and job), the Strain column in
+  `ui/poses.py`, `PoseStrain` and `replace_docked` in `workspace/`,
+  `chemsuite/apps/table/tools/strain/` (the table's dialog), `chemsuite/ui/shell/settings_xtb.py`
+  (xtb's External row, shared by both pages), xtb in `core/external_tools.py` and both tuples of
+  `core/suite.py`, `scripts/review/qm_bench.py` (with its `poses` mode), `docs/QM_PLAN.md`,
   `docs/qm/x0-review.md`, `docs/qm/x1-review.md`, the `USER_GUIDE.md` sections, the
   `DECISIONS.md` section and the `CLAUDE.md` lines.
 - **Use xtb 6.7.1, not the current release.** xtb **6.8.0**'s conda-forge macOS build fails every
@@ -38,11 +42,14 @@ table's column, and the move to `chem/qm/` — is next.** **Uncommitted on the M
   against their names** — the one called `crest_global_min` holds the GFN2 local minima (0.10 Å from
   the raw pose) and the one called `xtb_local_min` holds the CREST global minima (1.44 Å). The
   review and the script both say so; the names are not to be trusted.
-- **It lives in the viewer, not in `chem`** (the user's call, 2026-12-23):
-  `test_code_is_shared_only_when_two_applications_use_it` holds that shared code has two
-  applications using it, and X0 ships no application surface. `qm` is the lowest entry of
-  `VIEWER_LAYERS`. **X2 moves it to `chemsuite/chem/qm/` with `scripts/move_modules.py`** when the
-  table's column gives it a second user; `docs/QM_PLAN.md` and the viewer's `CLAUDE.md` both say so.
+- **It is shared code now** (`chemsuite/chem/qm/`): X2 moved it out of the viewer with
+  `scripts/move_modules.py`, the table's column being the second user
+  `test_code_is_shared_only_when_two_applications_use_it` was waiting for. `qm` is gone from
+  `VIEWER_LAYERS`. Each application keeps its own dialog and job.
+- **Two things X2 decided that X1 never had to** (the user, 2026-12-24), because a docked pose
+  always arrives with meeko's hydrogens and as one geometry: a table row with **no explicit
+  hydrogens gets them** (placed on the geometry, settled by the restrained step, and **counted in
+  the message**) rather than being refused, and **only the first conformer** of a row is measured.
 - **xtb's row is in Settings ▸ External** (X1), with Download…, and **Test names the build and
   warns on 6.8.0 on macOS** without refusing it. The registry entry and `core/suite.py` arrived
   together, as `tests/core/test_suite.py` requires. `config.program` looks in Settings, then
@@ -69,6 +76,13 @@ table's column, and the move to `chem/qm/` — is next.** **Uncommitted on the M
   the clipboard, a cancel partway (the finished poses stay), and save/reopen. Then Settings ▸
   External: Test with no path, with one, and Download… while nothing is pinned (it must report
   "not published yet" and fetch nothing). Only the tests have seen these so far.
+- **Ligand Strain in the table (X2), and `docs/qm/x2-review.md` with it:** Generate Conformers on a
+  few rows, then Chemistry ▸ 3D ▸ Ligand Strain… — the column, the optional Moved/Settled columns,
+  the message's counts, a cancel partway (the finished rows stay), and the dialog's refusal with
+  xtb's path cleared. What the review has to measure: the seconds for ~20 rows against gate 2's
+  1.6 s a ligand, that **a hydrogen-less SD column gives the same strains as the same ligands with
+  hydrogens already on them** (the one thing X2 adds that no review has measured), and that the
+  table's number equals the viewer's for the same pose.
 - **Trajectory Analysis on 4UJ1:** Ligand Interactions, the Stability preset, PCA and DCCM, play PC1,
   two runs ticked, a count of waters near the ligand.
 - **System Builder:** each new box shape built, drawn and simulated for a few ps.

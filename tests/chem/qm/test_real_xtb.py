@@ -31,9 +31,9 @@ from __future__ import annotations
 
 import pytest
 
-from chemsuite.apps.viewer.qm import run, strain
-from chemsuite.apps.viewer.qm.errors import NotInstalled
-from chemsuite.apps.viewer.qm.program import configured
+from chemsuite.chem.qm import run, strain
+from chemsuite.chem.qm.errors import NotInstalled
+from chemsuite.chem.qm.program import configured
 
 
 @pytest.fixture(scope="module")

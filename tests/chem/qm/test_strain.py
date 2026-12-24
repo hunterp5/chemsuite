@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import pytest
 
-from chemsuite.apps.viewer.qm import run, strain
-from chemsuite.apps.viewer.qm.errors import QmError
+from chemsuite.chem.qm import run, strain
+from chemsuite.chem.qm.errors import QmError
 
 from .conftest import BANNER, fake_xtb
 

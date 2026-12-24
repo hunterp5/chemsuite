@@ -1,7 +1,7 @@
 # X0: the semi-empirical layer, measured
 
 Measured on the Mac on 2026-12-23. The plan is [QM_PLAN.md](../QM_PLAN.md); the code is
-`chemsuite/apps/viewer/qm/` and `scripts/review/qm_bench.py`, and the CSVs behind every number
+`chemsuite/chem/qm/` and `scripts/review/qm_bench.py`, and the CSVs behind every number
 here are in git-ignored `samples/qm/`.
 
 Before this, **no energy or strain this layer reports had ever been seen**: 26 tests drove a
@@ -216,7 +216,7 @@ stand-in's tests, because no molecule here provoked them from 6.7.1: a run that 
 ## What the measurement changed in the code
 
 One defect in the driver, with tests that fail without the fix
-(`tests/apps/viewer/qm/test_run.py`), and one wrong expectation in a test (`test_real_xtb.py`):
+(`tests/chem/qm/test_run.py`), and one wrong expectation in a test (`test_real_xtb.py`):
 
 - **A failure that is really a non-convergence now says so.** xtb exits through a Fortran
   `ERROR STOP` whose stderr is `Error termination. Backtrace:` and six hexadecimal addresses,

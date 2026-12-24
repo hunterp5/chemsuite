@@ -25,8 +25,8 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox
 
-from chemsuite.apps.viewer.qm import run as qm_run
 from chemsuite.apps.viewer.workspace.poses import DockedPoses
+from chemsuite.chem.qm import run as qm_run
 from chemsuite.ui.widgets.dialogs import Segmented, ToolDialog
 
 from ..context import ViewerContext
@@ -79,7 +79,7 @@ def selected_poses(ctx: ViewerContext, run: DockedPoses) -> list[int]:
 
 class StrainDialog(ToolDialog):
     def __init__(self, ctx: ViewerContext) -> None:
-        super().__init__(dialog_parent(ctx), "Ligand Strain", guide="ligand-strain")
+        super().__init__(dialog_parent(ctx), "Ligand Strain", guide="ligand-strain-of-a-pose")
         self.ctx = ctx
         self.runs = runs_with_poses(ctx)
         inputs = self.section("Input")

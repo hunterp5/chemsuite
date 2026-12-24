@@ -21,8 +21,8 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.qm import elements, molecule
-from chemsuite.apps.viewer.qm.errors import QmError
+from chemsuite.chem.qm import elements, molecule
+from chemsuite.chem.qm.errors import QmError
 
 
 def test_charge_and_spin_are_the_molecules_own(aspirin) -> None:

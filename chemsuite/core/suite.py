@@ -55,6 +55,7 @@ TABLE = App(
         "generate_python",
         "generate_wsl_python",
         "generate_priors",
+        "xtb",
         "wsl",
     ),
     offers="Bridge",

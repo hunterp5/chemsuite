@@ -75,13 +75,13 @@ Which gate each subcommand feeds (``docs/qm/x0-review.md``):
 
 ``poses`` belongs to **X1** rather than to X0's gates, and measures something the sets above
 cannot: the strain of **real docked poses**, read straight out of a saved viewer document
-(``.cspx``), under each of the three preparations :mod:`~chemsuite.apps.viewer.qm.strain` offers.
+(``.cspx``), under each of the three preparations :mod:`~chemsuite.chem.qm.strain` offers.
 A docked pose is not a deposited one — meeko places its hydrogens and Vina never moves a bond
 length — so how much of its apparent strain is the geometry and how much is the method
 disagreeing with whatever built the molecule is a question only docked poses can answer
 (``docs/qm/x1-review.md``).
 
-``tests/apps/viewer/qm/`` holds gate 3 against a stand-in; ``refuse`` is the same list against
+``tests/chem/qm/`` holds gate 3 against a stand-in; ``refuse`` is the same list against
 the real binary, because what the review has to know is that chemsuite turns a molecule down
 *before* xtb does, and says something more useful than xtb would.
 
@@ -105,9 +105,9 @@ from rdkit import Chem, RDLogger
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from chemsuite.apps.viewer.qm import run, strain  # noqa: E402
-from chemsuite.apps.viewer.qm.errors import NotInstalled, QmError  # noqa: E402
-from chemsuite.apps.viewer.qm.program import Program, configured  # noqa: E402
+from chemsuite.chem.qm import run, strain  # noqa: E402
+from chemsuite.chem.qm.errors import NotInstalled, QmError  # noqa: E402
+from chemsuite.chem.qm.program import Program, configured  # noqa: E402
 
 
 @dataclass
@@ -230,7 +230,7 @@ def named(mol: Chem.Mol, number: int, against: Reference) -> str:
 
 def describe(mol: Chem.Mol, number: int, against: Reference) -> Row:
     """A row with what is known before anything is run."""
-    from chemsuite.apps.viewer.qm import molecule
+    from chemsuite.chem.qm import molecule
 
     return Row(
         name=named(mol, number, against),
@@ -402,7 +402,7 @@ def measure_pose(
     force: float = strain.FORCE_CONSTANT,
 ) -> PoseRow:
     """One pose's strain under each preparation. Never raises for a pose xtb cannot do."""
-    from chemsuite.apps.viewer.qm import molecule
+    from chemsuite.chem.qm import molecule
 
     RDLogger.DisableLog("rdApp.warning")
     mol = Chem.MolFromMolBlock(pose.molblock, removeHs=False)

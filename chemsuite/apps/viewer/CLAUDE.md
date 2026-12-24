@@ -7,7 +7,8 @@ the whole suite are in the root `CLAUDE.md`; the layers and what enforces them i
 ## Structure
 
 - **The engine is Qt-free:** `structure`, `ligands` (as molecules, poses, features,
-  interactions), `look`, `prepare`, `align`, `dock`, `density`, `simulate`, `families`, `pharmacophore`, `qm`, and `workspace` (the session,
+  interactions), `look`, `prepare`, `align`, `dock`, `density`, `simulate`, `families`,
+  `pharmacophore`, and `workspace` (the session,
   with plain events, and the document). `ui` holds the windows and panes; `commands`, above it, one
   folder per feature. The engine never imports `ui`, nor `ui` the `commands`. The engine's
   own order is `VIEWER_LAYERS` in `tests/test_import_boundaries.py`.
@@ -35,11 +36,11 @@ the whole suite are in the root `CLAUDE.md`; the layers and what enforces them i
 
 - **OpenMM and openfe** run as workers in an interpreter of their own; `simulate` never imports them.
   propka and meeko are ordinary dependencies. There is no `chemsuite[protein]` extra.
-- **The semi-empirical layer** (`qm`, `docs/QM_PLAN.md`) drives Grimme's `xtb` binary over files, as
-  `dock` drives gnina; it is never imported and nothing of it ships. It is written as shared code and
-  reads nothing of the viewer — it lives here only until X2 gives it a second application, and then
-  it moves to `chemsuite/chem/qm/`. Strain is local, never against a conformer search, and anything
-  xtb cannot do honestly is refused by name rather than reported.
+- **The semi-empirical layer** is shared code (`chemsuite/chem/qm`, `docs/QM_PLAN.md`): it drives
+  Grimme's `xtb` binary over files, as `dock` drives gnina, is never imported, and nothing of it
+  ships. The viewer's own half is `commands/qm`, the dialog and the job that measure a run's poses.
+  Strain is local, never against a conformer search, and anything xtb cannot do honestly is refused
+  by name rather than reported.
 - **Alignment** is chemsuite's own. MAFFT and T-Coffee are never bundled; comparators stay in WSL.
 - **Fetched files** (AlphaFold DB, PDB-REDO, PDB and EMDB maps) are fetched on request, never shipped,
   and keep their credit in `meta`. Data computed from AlphaFold models ships with credit in a NOTICE;
