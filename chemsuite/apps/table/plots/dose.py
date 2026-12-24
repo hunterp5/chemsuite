@@ -36,6 +36,7 @@ from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.style import category_color
 
 from .legend import Categories, PlotLegend
+from .renderers import DIMMED
 from .scatter_item import ScatterItem
 from .spec import DOSE, Hover, PlotSpec
 
@@ -64,6 +65,11 @@ class DoseRenderer:
         #: the table's current row, drawn alone while nothing is selected (set by the panel)
         self.current: int | None = None
         self._items: list = []
+        #: the rows of every pane when this draws one of a split plot: it then draws its own
+        #: compounds whatever is selected, and the selection stands out
+        self.whole: np.ndarray | None = None
+        self._drawn: list[int] = []
+        self._by_row: dict[int, list] = {}
         self._legend: PlotLegend | None = None
         self._px = np.empty(0)  # every drawn point, for hover and hit tests
         self._py = np.empty(0)
@@ -79,6 +85,7 @@ class DoseRenderer:
         for item in self._items:
             self.plot.removeItem(item)
         self._items = []
+        self._drawn, self._by_row = [], {}
         if self._legend is not None:
             self._legend.detach()
             self._legend = None
@@ -97,6 +104,8 @@ class DoseRenderer:
         self.plot.setLabel("bottom", f"Concentration ({self.unit})")
         self.plot.setLabel("left", "Response")
         shown = min(len(oids), MAX_CURVES)
+        if self.whole is not None:
+            return f"{shown:,} of {len(oids):,} compounds"
         return (
             f"{len(oids):,} compounds; the selected ones are drawn ({shown:,} at most "
             f"{MAX_CURVES}), or the current row when none is"
@@ -105,6 +114,9 @@ class DoseRenderer:
     def _chosen(self, selected: frozenset[int] | np.ndarray) -> np.ndarray:
         picked = np.fromiter(selected, dtype=np.int64) if not isinstance(selected, np.ndarray) \
             else selected.astype(np.int64)  # fmt: skip
+        if self.whole is not None:  # the selected ones first, when not all fit
+            first = np.argsort(~np.isin(self.oids, picked), kind="stable")[:MAX_CURVES]
+            return self.oids[np.sort(first)]
         if len(picked):
             return self.oids[np.isin(self.oids, picked)][:MAX_CURVES]
         if self.current is not None and np.isin(self.current, self.oids):
@@ -112,11 +124,22 @@ class DoseRenderer:
         return self.oids[:MAX_CURVES]
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
+        chosen = [int(o) for o in self._chosen(selected)]
+        if self.whole is None or not self._drawn or chosen != self._drawn:
+            self._draw_rows(chosen)
+        if self.whole is not None:
+            marked = {int(o) for o in selected}
+            dim = any(int(o) in marked for o in self.whole) if marked else False
+            for oid, items in self._by_row.items():
+                for item in items:
+                    item.setOpacity(DIMMED if dim and oid not in marked else 1.0)
+
+    def _draw_rows(self, chosen: list[int]) -> None:
         self._clear_drawing()
         table, column = self.table, self.column
         if table is None or column is None or not len(self.oids):
             return
-        chosen = [int(o) for o in self._chosen(selected)]
+        self._drawn = chosen
         slots = table.slots_of(chosen)
         cells = table.column(column)
         fixed_cells = table.column(FIXED) if FIXED in table.column_names else None
@@ -133,7 +156,9 @@ class DoseRenderer:
             if not len(points):
                 continue
             rgb = category_color(n, str(n), special=())
+            before = len(self._items)
             self._draw(points, fixed, rgb, hills is None or hills.display(int(slot)) != "")
+            self._by_row[oid] = self._items[before:]
             name = labels.display(int(slot)) if labels is not None else f"Row {oid}"
             entries.append((rgb, name))
             self._points[oid] = points
@@ -145,7 +170,8 @@ class DoseRenderer:
             self._px, self._py = np.concatenate(xs), np.concatenate(ys)
             self._poids = np.concatenate(owners).astype(np.int64)
             self._pindex = np.concatenate(indices).astype(np.int64)
-        if entries and self.spec.legend:
+        # a pane of one compound is headed by its value already
+        if entries and self.spec.legend and (self.whole is None or len(entries) > 1):
             self._legend = PlotLegend([Categories("Compound", tuple(entries))])
             self._legend.attach(self.plot)
 

@@ -56,12 +56,24 @@ class Categories:
 
 
 def categories(
-    table: Table, name: str, oids: np.ndarray, *, limit: int = MAX_CATEGORIES
+    table: Table,
+    name: str,
+    oids: np.ndarray,
+    *,
+    limit: int = MAX_CATEGORIES,
+    among: np.ndarray | None = None,
 ) -> Categories:
     """The most frequent *limit* values keep their own code; the rest share "Other".
 
     Labels are ordered by frequency; blank cells get their own "(blank)" category, listed last.
+    With *among* (rows that include *oids*), the codes, labels and counts are those of *among*,
+    so plots of different parts of it agree.
     """
+    if among is not None:
+        every = categories(table, name, among, limit=limit)
+        order = np.argsort(among)
+        codes = every.codes[order[np.searchsorted(among[order], oids)]]
+        return Categories(codes, every.labels, every.counts)
     column = table.column(name)
     slots = table.slots_of(oids)
     if isinstance(column, TextColumn):  # group by dictionary code: no string per row

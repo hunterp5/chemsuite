@@ -127,3 +127,30 @@ def test_the_plot_reopens_with_its_document(results, qtbot, tmp_path) -> None:
     b = oid_of(results, "B")
     results.workspace.selection.set([b], "test")
     assert set(panel.renderer._poids.tolist()) == {b}
+
+
+def test_split_by_compound_each_curve_has_a_pane(results) -> None:
+    panel = results.open_tool("dose")
+    panel.set_spec(split="ID", split_panes=6)
+    trellis = panel.trellis
+    assert len(trellis.panes) == 6  # the other compounds are left out, not piled in one pane
+    assert "9 rows left out" in panel.summary.text()
+    for pane in trellis.panes:
+        assert set(pane.renderer._poids.tolist()) == set(pane.facet.oids.tolist())
+        assert pane.renderer._legend is None  # its header names it
+        assert pane.plot.getAxis("bottom").logMode
+    first = trellis.panes[0].box.viewRange()
+    assert first[0][0] < -2 and first[0][1] > np.log10(30)  # fitted to the curves
+    assert all(p.box.viewRange() == first for p in trellis.panes)
+
+
+def test_a_selection_stands_out_among_the_panes_of_a_split(results) -> None:
+    panel = results.open_tool("dose")
+    panel.set_spec(split="ID", split_panes=6)
+    chosen, other = panel.trellis.panes[:2]
+    items = list(other.renderer._items)
+    results.workspace.selection.set([int(chosen.facet.oids[0])], "test")
+    assert all(i.opacity() == 1 for i in chosen.renderer._items)
+    assert other.renderer._items == items and all(i.opacity() < 1 for i in items)
+    results.workspace.selection.set([], "test")
+    assert all(i.opacity() == 1 for i in items)

@@ -80,10 +80,12 @@ from .heatmap import HeatmapRenderer
 from .live_resize import LivePlotWidget
 from .log_axis import PlotAxis
 from .obspred import ObsPredRenderer
+from .radar import RadarRenderer
 from .renderers import RENDERERS
 from .spec import DOSE, HEATMAP, OBSPRED, Hover, PlotSpec
 from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
 from .theme_ink import paint_axes, plot_ink, saved_on_paper
+from .trellis import Trellis
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
 
 #: what the first mode button does and looks like, in 2D and in 3D
@@ -104,6 +106,7 @@ TITLE_SIZE = "12pt"  # the title drawn above the plot
 #: what draws each 2D kind
 DRAWN_BY = {**RENDERERS, CONSTELLATION: ConstellationRenderer, TMAP: GraphRenderer}
 DRAWN_BY[NETWORK] = GraphRenderer
+DRAWN_BY["radar"] = RadarRenderer
 DRAWN_BY[GTM] = GtmRenderer
 DRAWN_BY[DOSE] = DoseRenderer
 DRAWN_BY[HEATMAP] = HeatmapRenderer
@@ -209,6 +212,8 @@ class PlotPanel(ToolPanel):
         self.stack.addWidget(self.plot_widget)
         self.view3d = None
         self.scene3d = None
+        #: the panes of a split plot, made when one is first drawn
+        self.trellis: Trellis | None = None
         self._camera: dict | None = None  # a saved camera, applied when the view is made
         self.pinned = PinnedCards(self.stack, self._data_to_widget)
         self.view_box.sigRangeChanged.connect(lambda *_: self.pinned.place())
@@ -264,6 +269,10 @@ class PlotPanel(ToolPanel):
     def is_3d(self) -> bool:
         return self.kind.currentData() in KINDS_3D
 
+    def is_split(self) -> bool:
+        """Whether a pane per value of a column is drawn, not one plot."""
+        return self.trellis is not None and self.stack.currentWidget() is self.trellis
+
     def set_spec(self, **values) -> None:
         """Set controls by name (:data:`STATE_KEYS`, and ``camera``); redraw now."""
         camera = values.pop("camera", None)
@@ -294,6 +303,8 @@ class PlotPanel(ToolPanel):
 
     def set_mode(self, mode: str) -> None:
         self.view_box.set_mode(mode)
+        if self.trellis is not None:
+            self.trellis.set_mode(mode)
         if self.view3d is not None:
             self.view3d.mode = mode
         if not self.mode_buttons[mode].isChecked():
@@ -305,8 +316,18 @@ class PlotPanel(ToolPanel):
         self._apply_palette()
         spec = self.spec()
         three = spec.kind in KINDS_3D and self._ensure_3d()
-        self._show_page(three)
-        if three:
+        split = spec.split is not None
+        self._show_page(self.view3d if three else self._ensure_trellis() if split else None)
+        if self.trellis is not None and not split:
+            self.trellis.clear()
+        if split:
+            if self.renderer is not None:
+                self.renderer.clear()
+                self.renderer = None
+            colors = plot_ink(self, spec.background)
+            draw = DRAWN_BY[spec.kind]
+            self.summary.setText(self.trellis.build(self.table, spec, self.oids(), draw, colors))
+        elif three:
             if self.renderer is not None:  # leave nothing of a 2D kind behind
                 self.renderer.clear()
                 self.renderer = None
@@ -314,26 +335,7 @@ class PlotPanel(ToolPanel):
             if self.view3d is not None:
                 self.view3d.set_title(spec.plot_title)
         else:
-            renderer_type = DRAWN_BY.get(spec.kind, RENDERERS["scatter"])
-            if not isinstance(self.renderer, renderer_type):
-                if self.renderer is not None:
-                    self.renderer.clear()
-                self.renderer = renderer_type(self.plot)
-            oids = self.oids()
-            if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
-                finder = self.finder(spec.kind)
-                self.renderer.data = finder.result(spec, oids)
-                self.renderer.waiting = finder.message
-            self.summary.setText(self.renderer.build(self.table, spec, oids))
-            # the renderer drew log10 values; the axes only label them (never PlotItem's own
-            # log mode, which would transform its lines a second time)
-            self.plot.getAxis("bottom").setLogMode(spec.log_x)
-            self.plot.getAxis("left").setLogMode(spec.log_y)
-            color = QColor(*ink().text)
-            self.plot.setTitle(spec.plot_title or None, color=color, size=TITLE_SIZE)
-            for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):
-                if label:  # the renderer named the axis after its column
-                    self.plot.setLabel(side, label)
+            self._draw_one(spec)
         for control in (self.fit, self.curve):
             control.setToolTip(self.summary.text())
         if isinstance(self.renderer, DoseRenderer):
@@ -349,12 +351,36 @@ class PlotPanel(ToolPanel):
                 self.reset_view()
         self.titleChanged.emit(self.title())
 
+    def _draw_one(self, spec: PlotSpec) -> None:
+        """Draw *spec* as one 2D plot."""
+        renderer_type = DRAWN_BY.get(spec.kind, RENDERERS["scatter"])
+        if not isinstance(self.renderer, renderer_type):
+            if self.renderer is not None:
+                self.renderer.clear()
+            self.renderer = renderer_type(self.plot)
+        oids = self.oids()
+        if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
+            finder = self.finder(spec.kind)
+            self.renderer.data = finder.result(spec, oids)
+            self.renderer.waiting = finder.message
+        self.summary.setText(self.renderer.build(self.table, spec, oids))
+        # the renderer drew log10 values; the axes only label them (never PlotItem's own
+        # log mode, which would transform its lines a second time)
+        self.plot.getAxis("bottom").setLogMode(spec.log_x)
+        self.plot.getAxis("left").setLogMode(spec.log_y)
+        color = QColor(*ink().text)
+        self.plot.setTitle(spec.plot_title or None, color=color, size=TITLE_SIZE)
+        for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):
+            if label:  # the renderer named the axis after its column
+                self.plot.setLabel(side, label)
+
     def _fit_key(self, spec: PlotSpec) -> tuple:
         """What decides where things are drawn: when it changes, the view fits them again."""
         axes = (spec.kind, spec.x, spec.y, spec.bins, spec.aggregate, spec.columns)
         axes += (spec.log_x, spec.log_y)  # a log axis puts the points somewhere else
         if spec.kind == HEATMAP:
             axes += (spec.heat_cluster,)  # the trees grow beside the cells
+        axes += (spec.split, spec.split and spec.split_panes, spec.free_y)
         if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
             axes += (id(self.renderer.data),)  # a new map fits the view to it
         if isinstance(self.renderer, GtmRenderer):
@@ -382,7 +408,21 @@ class PlotPanel(ToolPanel):
 
     def _active(self):
         """What draws the current kind: a 2D renderer or the 3D scene."""
+        if self.is_split():
+            return self.trellis
         return self.scene3d if self.is_3d() and self.scene3d is not None else self.renderer
+
+    def _ensure_trellis(self) -> Trellis:
+        """The panes' page, made the first time a plot is split."""
+        if self.trellis is None:
+            self.trellis = Trellis()
+            self.trellis.setFrameShape(QFrame.Shape.NoFrame)
+            self.trellis.set_mode(self.view_box.mode)
+            self.stack.addWidget(self.trellis)
+            self.trellis.chosen.connect(self._select)
+            self.trellis.hovered.connect(self._on_hover_split)
+            self.trellis.moved.connect(self.update_pinned)
+        return self.trellis
 
     def _ensure_3d(self) -> bool:
         """Make the GPU view the first time a 3D kind is shown; False when 3D cannot draw."""
@@ -429,14 +469,15 @@ class PlotPanel(ToolPanel):
         if self.is_3d():
             self.set_spec(kind="scatter")
 
-    def _show_page(self, three: bool) -> None:
-        """The 2D plot or the 3D view, and the toolbar's first button to match."""
-        page = self.view3d if three else self.plot_widget
+    def _show_page(self, other: QWidget | None) -> None:
+        """The 3D view or the split plot (None: the one 2D plot), and the toolbar's first button
+        to match."""
+        page = self.plot_widget if other is None else other
         if self.stack.currentWidget() is not page:
             self.card.hide()
             self.pinned.clear()
             self.stack.setCurrentWidget(page)
-        icon, text, tip = MOVE_MODE[three]
+        icon, text, tip = MOVE_MODE[other is not None and other is self.view3d]
         move = self.mode_buttons[ZOOM]
         move.setText(text)
         move.setToolTip(f"{text}: {tip}")
@@ -511,6 +552,9 @@ class PlotPanel(ToolPanel):
         tiny never stays tiny."""
         if self.is_3d() and self.view3d is not None:
             self.view3d.reset_camera()
+            return
+        if self.is_split():
+            self.trellis.reset_view()
             return
         self.plot.enableAutoRange()
 
@@ -616,6 +660,12 @@ class PlotPanel(ToolPanel):
             return
         self.show_hover(hover)
 
+    def _on_hover_split(self, hover: Hover | None) -> None:
+        if hover is None or not self.card_options.hovering:
+            self.card.hide()
+            return
+        self.show_hover(hover)
+
     def _on_hover_3d(self, pos: QPoint) -> None:
         i = self.scene3d.hit_index(pos) if self.card_options.hovering else None
         if i is None:
@@ -677,7 +727,9 @@ class PlotPanel(ToolPanel):
         return content
 
     def _data_to_widget(self, x: float, y: float) -> QPointF:
-        if self.is_3d():  # 3D cards are placed at their points' screen pixels already
+        if (
+            self.is_3d() or self.is_split()
+        ):  # these cards are placed at their points' screen pixels already
             return QPointF(x, y)
         scene = self.view_box.mapViewToScene(QPointF(x, y))
         return QPointF(self.plot_widget.mapFromScene(scene))
@@ -690,11 +742,14 @@ class PlotPanel(ToolPanel):
             not hasattr(self, "pinned")
             or renderer is None
             or not self.card_options.pinning
-            or not (three or hasattr(renderer, "x"))
+            or not (three or renderer is self.trellis or hasattr(renderer, "x"))
             or not len(self.selection)
         ):
             if hasattr(self, "pinned"):
                 self.pinned.clear()
+            return
+        if renderer is self.trellis:
+            self._pin(self.trellis.points_of(self.selection.as_array()))
             return
         mask = np.isin(renderer.oids, self.selection.as_array())
         if three:  # where the points are on screen; behind the camera: no card
@@ -707,8 +762,11 @@ class PlotPanel(ToolPanel):
             (int(o), float(x), float(y))
             for o, x, y in zip(renderer.oids[mask], xs[mask], ys[mask], strict=True)
         ]
+        self._pin(points)
+
+    def _pin(self, points: list[tuple[int, float, float]]) -> None:
         chosen = SIZES[self.card_options.size][1]
-        size = pinned_size(chosen, len(points), self.plot_widget.size())
+        size = pinned_size(chosen, len(points), self.stack.size())
         self.pinned.show(points, lambda oid: self.card_content(oid, size))
 
     def eventFilter(self, watched, event) -> bool:
@@ -741,6 +799,9 @@ class PlotPanel(ToolPanel):
         cards = self.shown_cards()
         if self.is_3d() and self.view3d is not None:
             self.view3d.export(path.with_suffix(".png"), cards)
+            return
+        if self.is_split():
+            export_plot(self.trellis.canvas, self.trellis, path, cards)
             return
         export_plot(self.plot, self.plot_widget, path, cards)
 

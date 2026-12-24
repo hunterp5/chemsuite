@@ -2697,7 +2697,14 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
 4. ✅ **Observed vs predicted** (done 2026-12-11): the y = x line, ±0.5 and ±1 log-unit
    bands, n, R², RMSE and MAE, colored by applicability domain; Plot ▸ Observed vs Predicted
    and the QSAR Models panel's Plot (`apps/table/plots/obspred.py`, `apps/table/analysis/agreement.py`).
-5. **Small multiples (trellis)**: any 2D plot split into a grid by a text column, axes shared.
+5. ✅ **Small multiples (trellis)** (done 2026-12-23): a pane per value of a text column, axes shared
+   or Y freed, on Scatter, MedChem, Line, Histogram, Bar, Box, Density, Radar, Observed vs
+   Predicted and Dose-Response (`apps/table/plots/trellis.py`, `apps/table/plotdata/facets.py`).
+   Each pane has a renderer of its own, whose `whole` (the rows of every pane) makes colors, bins
+   and groups agree. The panes copy their ranges to each other: pyqtgraph's axis links align by
+   screen position, which differs in a grid. Panning 12 panes takes 24 ms at 5,000 points and
+   32 ms at 50,000 (Mac). Not built: a second split column, a number column (numeric cluster IDs
+   included), and Heatmap, GTM and the map and network kinds.
 6. **Error bars on Scatter and Line** (SD, SEM or 95% CI from replicates, or from a column);
    **several Y columns and a second Y axis**; **marker shapes** by a column (the last two
    moved here from §5).

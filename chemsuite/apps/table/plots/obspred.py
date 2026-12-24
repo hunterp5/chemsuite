@@ -33,6 +33,7 @@ from PySide6.QtGui import QColor, QPolygonF
 from PySide6.QtWidgets import QGraphicsPolygonItem
 
 from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.plotdata.data import xy
 from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.statistics.agreement import (
     BANDS,
@@ -88,7 +89,7 @@ class ObsPredRenderer(ScatterRenderer):
         self.plot.setLabel("bottom", f"Observed {spec.x}" if spec.x_label == "" else spec.x_label)
         self.plot.setLabel("left", spec.y)
         self.scores = agreement(self.x, self.y)
-        self._draw_reference(spec)
+        self._draw_reference(table, spec)
         self._draw_stats()
         s = self.scores
         parts = [
@@ -99,8 +100,11 @@ class ObsPredRenderer(ScatterRenderer):
         ]
         return " · ".join(parts)
 
-    def _draw_reference(self, spec: PlotSpec) -> None:
+    def _draw_reference(self, table: Table, spec: PlotSpec) -> None:
         values = np.concatenate([self.x, self.y])
+        if self.whole is not None:  # as long in every pane of a split plot
+            every = xy(table, spec.x, spec.y, self.whole)
+            values = np.concatenate([every.x, every.y])
         values = values[np.isfinite(values)]
         if not len(values):
             return
@@ -147,7 +151,7 @@ class ObsPredRenderer(ScatterRenderer):
                 recolored.append((mask, _rgb, label))
                 continue
             rgb = INSIDE_RGB if name == "Yes" else OUTSIDE_RGB
-            recolored.append((mask, rgb, f"{title} ({int(mask.sum()):,})"))
+            recolored.append((mask, rgb, title + label.removeprefix(name)))
         items = tuple((rgb, label) for _mask, rgb, label in recolored)
         self._legend_sections[-1] = Categories("Applicability domain", items)
         return recolored

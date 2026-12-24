@@ -24,7 +24,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from PySide6.QtCore import QObject, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -42,7 +41,7 @@ from chemsuite.apps.table.model.table.columns import NUMBER, STRUCTURE, TEXT
 from chemsuite.apps.table.plotdata.data import colorable_columns, number_columns
 from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.plotdata.stats import AGGREGATES, CURVES
-from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP, parse_range
+from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
 from chemsuite.apps.table.statistics.agreement import default_columns
 from chemsuite.apps.table.statistics.columns import CURVE_MODELS
@@ -54,7 +53,9 @@ from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
 from .heatmap import MAX_ROW_LABELS
-from .spec import DOSE, HEATMAP, LOG_AXES, OBSPRED, PlotSpec, Range
+from .scale_controls import RangeEdit, gradient_icon
+from .spec import DOSE, HEATMAP, LOG_AXES, OBSPRED, SHARED_Y, PlotSpec
+from .split_controls import can_split, make_split_controls
 
 NONE = "(none)"
 KINDS = {
@@ -148,61 +149,10 @@ STATE_KEYS = (
     "heat_linkage",
     "row_labels",
     "bands",
+    "split",
+    "split_panes",
+    "free_y",
 )
-
-
-def gradient_icon(key: str, width: int = 48, height: int = 12) -> QIcon:
-    """A swatch of color map *key*, for its entry in the Colors list."""
-    pixmap = QPixmap(width, height)
-    gradient = QLinearGradient(0, 0, width, 0)
-    anchors = COLOR_MAPS[key][1]
-    for i, rgb in enumerate(anchors):
-        gradient.setColorAt(i / max(len(anchors) - 1, 1), QColor(*rgb))
-    painter = QPainter(pixmap)
-    painter.fillRect(pixmap.rect(), gradient)
-    painter.end()
-    return QIcon(pixmap)
-
-
-class RangeEdit(QWidget):
-    """Two ends of a value range, each a number or empty (Auto: the data's own end)."""
-
-    changed = Signal()
-
-    def __init__(self, tip: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(8)
-        self.low, self.high = QLineEdit(), QLineEdit()
-        for edit, end in ((self.low, "Lowest"), (self.high, "Highest")):
-            edit.setPlaceholderText("Auto")
-            edit.setToolTip(f"{end} value of the range ({tip}); empty: the data's own")
-            edit.setMaximumWidth(80)
-            edit.editingFinished.connect(self._finished)
-        row.addWidget(self.low)
-        row.addWidget(QLabel("to"))
-        row.addWidget(self.high)
-        row.addStretch(1)
-        self._last = self.value()
-
-    def value(self) -> Range:
-        return parse_range(self.low.text()), parse_range(self.high.text())
-
-    def set_value(self, value: object) -> None:
-        ends = value if isinstance(value, Sequence) and len(value) == 2 else (None, None)
-        for edit, end in zip((self.low, self.high), ends, strict=True):
-            number = end if isinstance(end, int | float) and not isinstance(end, bool) else None
-            edit.setText("" if number is None else f"{number:g}")
-        self._last = self.value()
-
-    def _finished(self) -> None:
-        for edit in (self.low, self.high):  # what is not a number goes back to Auto
-            if parse_range(edit.text()) is None:
-                edit.clear()
-        if self.value() != self._last:
-            self._last = self.value()
-            self.changed.emit()
 
 
 class PlotControls(QObject):
@@ -261,6 +211,7 @@ class PlotControls(QObject):
         self._make_graph_controls()
         self._make_gtm_controls()
         self._make_heat_controls()
+        self.split = make_split_controls()
         compact(
             self.x,
             self.y,
@@ -308,6 +259,8 @@ class PlotControls(QObject):
             ("Color range", self.color_range),
             ("Size range", self.size_range),
             ("Point size", self.point_sizes),
+            ("Split by", self.split.column),
+            ("Panes", self.split.panes),
             ("X title", self.x_label),
             ("Y title", self.y_label),
             ("Z title", self.z_label),
@@ -316,6 +269,7 @@ class PlotControls(QObject):
             self.labels[widget] = label
             form.addRow(label, widget)
         form.addRow("Background:", self.background)
+        form.addRow("", self.split.free_y)
         form.addRow("", self.fit_row)
         form.addRow("", self.errors)
         form.addRow("", self.drop)
@@ -359,6 +313,9 @@ class PlotControls(QObject):
             self.legend,
         ):
             box.toggled.connect(self.changed)
+        self.split.column.currentIndexChanged.connect(self._column_changed)  # its rows show
+        self.split.panes.valueChanged.connect(self.changed)
+        self.split.free_y.toggled.connect(self.changed)
         self._connect_fit()
         for edit in (self.color_range, self.size_range, self.background):
             edit.changed.connect(self.changed)
@@ -543,6 +500,9 @@ class PlotControls(QObject):
             self.row_labels,
             self.axes_button,
             self.bands,
+            self.split.column,
+            self.split.panes,
+            self.split.free_y,
         )
 
     # -- the spec -------------------------------------------------------------------------------
@@ -612,6 +572,9 @@ class PlotControls(QObject):
             heat_linkage=self.heat_linkage.currentData(),
             row_labels=name(self.row_labels),
             bands=self.bands.isChecked(),
+            split=name(self.split.column) if can_split(kind) else None,
+            split_panes=self.split.panes.value(),
+            free_y=self.split.free_y.isChecked() and kind not in SHARED_Y,
         )
 
     def _log_axes(self, kind: str) -> tuple[bool, bool]:
@@ -682,6 +645,11 @@ class PlotControls(QObject):
             "heat_linkage": spec.heat_linkage,
             "row_labels": spec.row_labels,
             "bands": self.bands.isChecked(),
+            "split": None
+            if self.split.column.currentText() in ("", NONE)
+            else self.split.column.currentText(),
+            "split_panes": spec.split_panes,
+            "free_y": self.split.free_y.isChecked(),
         }
 
     def set_values(self, values: Mapping[str, object]) -> None:
@@ -695,6 +663,7 @@ class PlotControls(QObject):
             combos = {"x": self.x, "y": self.y, "z": self.z, "color": self.color}
             combos["size"], combos["structure"] = self.size, self.structure
             combos["edge_groups"], combos["row_labels"] = self.edge_groups, self.row_labels
+            combos["split"] = self.split.column
             pick = {"curve": self.curve, "aggregate": self.aggregate}
             pick["fit_model"] = self.fit_model
             pick["summary"], pick["layout"] = self.core_summary, self.layout
@@ -707,10 +676,11 @@ class PlotControls(QObject):
             checks["log_x"], checks["log_y"] = self.log_x, self.log_y
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
             checks["singletons"], checks["legend"] = self.singletons, self.legend
-            checks["bands"] = self.bands
+            checks["bands"], checks["free_y"] = self.bands, self.split.free_y
             spins = {"min_compounds": self.min_compounds, "core_percent": self.core_percent}
             spins["neighbours"], spins["fit_degree"] = self.neighbors, self.fit_degree
             spins["network_neighbors"] = self.network_neighbors
+            spins["split_panes"] = self.split.panes
             setters = {
                 "bins": lambda v: self.bins.setValue(v if isinstance(v, int) else 0),
                 "columns": self.axes_button.set_names,
@@ -799,6 +769,7 @@ class PlotControls(QObject):
             self.edge_groups: [NONE, *groupable],
             self.gtm_value: [DENSITY, *colorable_columns(table)],
             self.row_labels: [NONE, *texts],
+            self.split.column: [NONE, *texts],
         }
         for combo, names in lists.items():
             current = combo.currentText()
@@ -875,10 +846,11 @@ class PlotControls(QObject):
         shown += (self.z_label,) if kind in KINDS_3D else ()
         if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
             shown += (self.legend,)
+        shown += self.split.rows(kind, self.split.column.currentText() not in ("", NONE))
         for widget in self.labels:
             self.form.setRowVisible(widget, widget in shown)
         boxes = (self.fit_row, self.errors, self.drop, self.bands, self.series_labels)
-        boxes += (self.singletons,)
+        boxes += (self.singletons, self.split.free_y)
         for widget in (*boxes, self.legend):
             self.form.setRowVisible(widget, widget in shown)
         self.labels[self.x].setText("Group by:" if kind in ("box", "bar") else "X:")

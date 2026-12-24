@@ -246,14 +246,31 @@ class Grid:
         return (i, j) if 0 <= i < nx and 0 <= j < ny else None
 
 
-def density_grid(x: np.ndarray, y: np.ndarray, bins: int | None = None) -> Grid | None:
-    """Points counted on a regular grid (a 2D histogram); None without finite points."""
+def density_edges(
+    x: np.ndarray, y: np.ndarray, bins: int | None = None
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The grid lines for these points; None without finite points."""
     ok = np.isfinite(x) & np.isfinite(y)
     if not ok.any():
         return None
     n = bins or int(np.clip(np.sqrt(ok.sum() / 4), 10, 80))
-    x_edges = _edges(x[ok], n)
-    y_edges = _edges(y[ok], n)
+    return _edges(x[ok], n), _edges(y[ok], n)
+
+
+def density_grid(
+    x: np.ndarray,
+    y: np.ndarray,
+    bins: int | None = None,
+    edges: tuple[np.ndarray, np.ndarray] | None = None,
+) -> Grid | None:
+    """Points counted on a regular grid (a 2D histogram), or on the grid of *edges*, which
+    covers them; None without finite points."""
+    ok = np.isfinite(x) & np.isfinite(y)
+    if not ok.any():
+        return None
+    edges = edges or density_edges(x, y, bins)
+    x_edges, y_edges = edges
+    n = len(x_edges) - 1
     counts, _, _ = np.histogram2d(x[ok], y[ok], bins=[x_edges, y_edges])
     cell = np.full((len(x), 2), -1, dtype=np.int64)
     cell[ok, 0] = np.clip(np.searchsorted(x_edges, x[ok], side="right") - 1, 0, n - 1)
@@ -269,8 +286,11 @@ def _edges(values: np.ndarray, n: int) -> np.ndarray:
 
 
 # -- radar --------------------------------------------------------------------------------------
-def unit_scale(columns: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Each column scaled to 0..1 by its own range: ``(scaled (rows, columns), lows, highs)``.
+def unit_scale(
+    columns: list[np.ndarray], among: list[np.ndarray] | None = None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Each column scaled to 0..1 by its own range, or by that of the same column of *among*:
+    ``(scaled (rows, columns), lows, highs)``.
     A constant column sits at 0.5; blanks stay NaN."""
     data = np.column_stack(columns) if columns else np.empty((0, 0))
     lows = np.full(data.shape[1], np.nan)
@@ -278,7 +298,8 @@ def unit_scale(columns: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray, np.nd
     scaled = np.full(data.shape, np.nan)
     for k in range(data.shape[1]):
         values = data[:, k]
-        finite = values[np.isfinite(values)]
+        ranged = values if among is None else among[k]
+        finite = ranged[np.isfinite(ranged)]
         if not len(finite):
             continue
         lows[k], highs[k] = float(finite.min()), float(finite.max())

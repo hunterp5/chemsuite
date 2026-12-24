@@ -36,7 +36,9 @@ SETTLE_MS = 150
 MAX_STRETCH = 1.2
 
 
-class LivePlotWidget(pg.PlotWidget):
+class LiveResize(pg.GraphicsView):
+    """What makes a pyqtgraph view resize smoothly; mixed in before the view's own class."""
+
     #: the plot as last drawn properly, stretched while a resize goes on (None: not resizing)
     _frame: QPixmap | None = None
     #: the timer that ends a resize (None while pyqtgraph's constructor resizes the view)
@@ -112,3 +114,11 @@ class LivePlotWidget(pg.PlotWidget):
         painter = QPainter(self.viewport())
         painter.drawPixmap(self.viewport().rect(), self._frame)
         painter.end()
+
+
+class LivePlotWidget(LiveResize, pg.PlotWidget):
+    """One plot."""
+
+
+class LiveView(LiveResize):
+    """A scene of the caller's own, such as a grid of plots."""

@@ -37,6 +37,14 @@ LOG_AXES: dict[str, tuple[bool, bool]] = {
 }
 
 
+#: the kinds that can be split into a pane per value of a column (besides the MedChem kinds)
+SPLIT_KINDS = ("scatter", "line", "histogram", "bar", "box", "density", "radar", DOSE, OBSPRED)
+#: the split kinds whose panes always share Y: no axes, or one y = x line
+SHARED_Y = ("radar", OBSPRED)
+MAX_PANES = 24
+PANES = 12
+
+
 @dataclass(frozen=True)
 class PlotSpec:
     kind: str = "scatter"  # a key of controls.KINDS (a MedChem kind: a key of GUIDES)
@@ -88,6 +96,9 @@ class PlotSpec:
     edge_color: str = "plain"  # network: a key of graph.EDGE_COLORS
     singletons: bool = True  # network: draw compounds with no edge
     gtm_map: str | None = None  # GTM: the map's asset id (None: the newest)
+    split: str | None = None  # a text column: a pane per value (a SPLIT_KINDS kind)
+    split_panes: int = PANES  # the values that get a pane of their own
+    free_y: bool = False  # split: each pane has a Y range of its own
     gtm_value: str | None = None  # GTM: the landscape's column (None: density)
 
 

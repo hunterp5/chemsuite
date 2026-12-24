@@ -1464,6 +1464,27 @@ and, on a 3D plot, **Z title** name the axes; left empty (**Auto**), an axis is 
 column. They are not offered on a Radar plot, a Chemical Space Network, TMAP or GTM, which
 draw no axes, nor on the MedChem plots, whose axes are fixed. Titles are saved with the plot and with an exported picture.
 
+**Small multiples.** **Split by** draws a pane for each value of a text column, such as an assay
+or a series, side by side on the same axes. It is offered on Scatter, the MedChem plots, Line,
+Histogram, Bar Chart, Box Plot, Density, Radar, Observed vs Predicted and Dose-Response.
+
+| Setting | What it does |
+|---|---|
+| Split by | The text column whose values get a pane each, or (none) for one plot. |
+| Panes | How many values get a pane of their own (2–24; 12 to start). The most frequent are taken and put in name order (Assay 2 before Assay 10). The other values share an **Other** pane and blank cells a **(blank)** pane, both last. |
+| Free Y axis | Gives each pane a Y range of its own, for values on different scales. Not on Radar or Observed vs Predicted. |
+
+- Colors, point sizes, histogram bins, groups and density shades mean the same in every pane, and
+  one legend at the right explains them. Fits, histogram curves, box statistics and R² are each
+  pane's own; hover over **Fit** to read them all.
+- Each pane is headed by its value and number of rows. Click the header to select those rows.
+- Panning or zooming one pane moves them all; **Reset View** fits them again. Box and Lasso select
+  within the pane you draw in.
+- A split **Dose-Response** plot draws the compounds of each pane (up to 12) without a selection,
+  and selected ones stand out. Split by **ID** for one curve per pane. It has no **Other** pane:
+  compounds beyond the number of panes are left out.
+- An exported picture holds all the panes. The settings are saved with the plot.
+
 **Background.** The color behind the plot, for every kind, 2D and 3D: **Theme** (the default),
 **White**, **Light Gray**, **Dark Gray**, **Black**, or **Choose Color…** for any other, which is
 then listed as **Custom**. The axes, titles and legend turn dark or light to read on it. A chosen

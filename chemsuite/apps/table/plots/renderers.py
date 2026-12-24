@@ -48,11 +48,11 @@ from chemsuite.apps.table.plotdata.stats import (
     aggregate,
     bin_of,
     box_stats,
+    density_edges,
     density_grid,
     fit_distribution,
     histogram_edges,
     mean_by_x,
-    unit_scale,
 )
 from chemsuite.apps.table.plotdata.style import (
     COLOR_MAPS,
@@ -99,6 +99,11 @@ def _brush(rgb: tuple[int, int, int], alpha: int = 200):
     return pg.mkBrush(*rgb, alpha)
 
 
+def _any_chosen(chosen: np.ndarray, oids: np.ndarray, whole: np.ndarray | None) -> bool:
+    """Whether a row drawn is chosen, in any pane of a split plot: the others then step back."""
+    return bool(len(chosen)) and bool(np.isin(oids if whole is None else whole, chosen).any())
+
+
 class ScatterRenderer:
     def __init__(self, plot: pg.PlotItem) -> None:
         self.plot = plot
@@ -119,6 +124,14 @@ class ScatterRenderer:
         self.spec = PlotSpec()
         self._color_values: np.ndarray | None = None
         self._color_labels: list[str] | None = None
+        #: the rows of every pane when this draws one of a split plot (:mod:`.trellis`): the
+        #: categories, groups and bins are theirs, so that the panes agree
+        self.whole: np.ndarray | None = None
+
+    @property
+    def sections(self) -> list[Section]:
+        """What a legend says of the colors and sizes drawn."""
+        return self._legend_sections
 
     def clear(self) -> None:
         for layer in self._layers:
@@ -183,6 +196,9 @@ class ScatterRenderer:
         if self._legend_sections and spec.legend:
             self._legend = PlotLegend(self._legend_sections)
             self._legend.attach(self.plot)
+        if self.whole is not None and self._color_values is not None and n:
+            self._draw_as_one(groups, bool(spec.size))
+            groups = []
         for mask, rgb, label in groups:
             if not mask.any():
                 continue
@@ -199,6 +215,23 @@ class ScatterRenderer:
             self.plot.addItem(layer)
             self._layers.append(layer)
         self.plot.addItem(self._overlay)
+
+    def _draw_as_one(self, groups: list, sized: bool) -> None:
+        """The points as one layer with a brush each: with a pane's few points, a layer per
+        color step costs more to draw than the points do."""
+        brushes = np.empty(len(self.oids), dtype=object)
+        for mask, rgb, _label in groups:
+            brushes[mask] = _brush(rgb)
+        layer = ScatterItem(
+            x=self.x,
+            y=self.y,
+            size=self.sizes if sized else POINT_SIZE,
+            pen=ink().outline,
+            brush=brushes,
+            pxMode=True,
+        )
+        self.plot.addItem(layer)
+        self._layers.append(layer)
 
     def _draw_guide(self, guide: Guide | None) -> None:
         """A MedChem plot's regions and reference lines behind the points, in data coordinates."""
@@ -262,7 +295,7 @@ class ScatterRenderer:
             return [(blank, GRAY, BLANK_LABEL)] + [
                 (bins == step, colors[step], None) for step in range(SCALE_STEPS)
             ]
-        cats = categories(table, spec.color, self.oids)
+        cats = categories(table, spec.color, self.oids, among=self.whole)
         self._color_labels = cats.labels
         self._color_codes = cats.codes
         groups = [
@@ -288,7 +321,7 @@ class ScatterRenderer:
         )
         size = self.sizes[mask] + 2 if self.spec.size else POINT_SIZE + 2
         self._overlay.setData(x=self.x[mask], y=self.y[mask], size=size)
-        opacity = DIMMED if mask.any() else 1.0
+        opacity = DIMMED if _any_chosen(chosen, self.oids, self.whole) else 1.0
         for layer in self._layers:
             layer.setOpacity(opacity)
 
@@ -334,6 +367,7 @@ class HistogramRenderer:
         self._bars: pg.BarGraphItem | None = None
         self._overlay: pg.BarGraphItem | None = None
         self._curve: pg.PlotDataItem | None = None
+        self.whole: np.ndarray | None = None  # as ScatterRenderer.whole
 
     def clear(self) -> None:
         for item in (self._bars, self._overlay, self._curve):
@@ -351,7 +385,11 @@ class HistogramRenderer:
         if table.kind(spec.x) == NUMBER:
             values = numbers(table, spec.x, oids)
             values, below = log_values(values) if spec.log_x else (values, 0)
-            edges = histogram_edges(values, spec.bins)
+            every = values
+            if self.whole is not None:
+                every = numbers(table, spec.x, self.whole)
+                every = log_values(every)[0] if spec.log_x else every
+            edges = histogram_edges(every, spec.bins)
             self.bins = bin_of(values, edges)
             self.left, self.right = edges[:-1], edges[1:]
             self.labels = None
@@ -359,7 +397,7 @@ class HistogramRenderer:
             curve = spec.curve if not spec.log_x else None
             fit = fit_distribution(values, curve) if curve else None
         else:
-            cats = categories(table, spec.x, oids, limit=40)
+            cats = categories(table, spec.x, oids, limit=40, among=self.whole)
             self.bins = cats.codes
             positions = np.arange(len(cats.labels), dtype=float)
             self.left, self.right = positions - 0.4, positions + 0.4
@@ -402,9 +440,10 @@ class HistogramRenderer:
         if self._overlay is not None:
             self.plot.removeItem(self._overlay)
             self._overlay = None
+        if self._bars is not None:
+            dimmed = _any_chosen(chosen, self.oids, self.whole)
+            self._bars.setOpacity(0.55 if dimmed else 1.0)
         if not len(chosen) or not len(self.oids):
-            if self._bars is not None:
-                self._bars.setOpacity(1.0)
             return
         mask = np.isin(self.oids, chosen) & (self.bins >= 0)
         heights = np.bincount(self.bins[mask], minlength=len(self.left)).astype(float)
@@ -413,8 +452,6 @@ class HistogramRenderer:
         )
         self._overlay.setZValue(10)
         self.plot.addItem(self._overlay)
-        if self._bars is not None:
-            self._bars.setOpacity(0.55)
 
     def _bins_between(self, x0: float, x1: float) -> np.ndarray:
         lo, hi = sorted((x0, x1))
@@ -488,7 +525,7 @@ class BoxRenderer(ScatterRenderer):
         missing = int((~ok).sum()) - below
         self.oids, self.y = oids[ok], values[ok]
         if spec.x and spec.x in table:
-            cats = categories(table, spec.x, self.oids, limit=self.MAX_GROUPS)
+            cats = categories(table, spec.x, self.oids, limit=self.MAX_GROUPS, among=self.whole)
             self.codes, self.labels = cats.codes, cats.labels
         else:
             self.codes, self.labels = np.zeros(len(self.oids), dtype=np.int64), [spec.y]
@@ -564,7 +601,7 @@ class BoxRenderer(ScatterRenderer):
         return None
 
 
-def _chosen(selected: frozenset[int] | np.ndarray) -> np.ndarray:
+def picked(selected: frozenset[int] | np.ndarray) -> np.ndarray:
     return np.fromiter(selected, dtype=np.int64) if isinstance(selected, frozenset) else selected
 
 
@@ -595,7 +632,7 @@ class BarRenderer(HistogramRenderer):
             return "Choose a column to group by."
         self.how = spec.aggregate if spec.y and spec.y in table else "count"
         self.oids = oids
-        cats = categories(table, spec.x, oids, limit=self.MAX_GROUPS)
+        cats = categories(table, spec.x, oids, limit=self.MAX_GROUPS, among=self.whole)
         self.bins, self.labels = cats.codes, cats.labels
         positions = np.arange(len(cats.labels), dtype=float)
         self.left, self.right = positions - 0.4, positions + 0.4
@@ -637,12 +674,13 @@ class BarRenderer(HistogramRenderer):
         return status
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
-        chosen = _chosen(selected)
+        chosen = picked(selected)
         if self._overlay is not None:
             self.plot.removeItem(self._overlay)
             self._overlay = None
         if self._bars is not None:
-            self._bars.setOpacity(1.0)
+            dimmed = _any_chosen(chosen, self.oids, self.whole)
+            self._bars.setOpacity(0.55 if dimmed else 1.0)
         if not len(chosen) or not len(self.oids):
             return
         groups = np.unique(self.bins[np.isin(self.oids, chosen) & (self.bins >= 0)])
@@ -657,7 +695,6 @@ class BarRenderer(HistogramRenderer):
         )
         self._overlay.setZValue(10)
         self.plot.addItem(self._overlay)
-        self._bars.setOpacity(0.55)
 
     def _bar_at(self, x: float, y: float) -> int | None:
         hit = np.flatnonzero((self.left <= x) & (x <= self.right))
@@ -735,6 +772,12 @@ class DensityRenderer:
         )
         self._overlay.setZValue(10)
         self._bar: pg.ColorBarItem | None = None
+        self.whole: np.ndarray | None = None  # as ScatterRenderer.whole
+
+    def shade_to(self, densest: float) -> None:
+        """Shade the counts from 1 to *densest*, the most in any pane of a split plot."""
+        if self._image is not None and densest > 1:
+            self._image.setLevels((np.log1p(1.0), np.log1p(densest)))
 
     def clear(self) -> None:
         if self._image is not None:
@@ -750,7 +793,11 @@ class DensityRenderer:
             return "Choose number columns for X and Y."
         data = xy(table, spec.x, spec.y, oids, log_x=spec.log_x, log_y=spec.log_y)
         self.oids, self.x, self.y = data.oids, data.x, data.y
-        self.grid = density_grid(self.x, self.y, spec.bins)
+        edges = None
+        if self.whole is not None:
+            every = xy(table, spec.x, spec.y, self.whole, log_x=spec.log_x, log_y=spec.log_y)
+            edges = density_edges(every.x, every.y, spec.bins)
+        self.grid = density_grid(self.x, self.y, spec.bins, edges)
         self.plot.setLabel("bottom", spec.x)
         self.plot.setLabel("left", spec.y)
         if self.grid is None:
@@ -773,7 +820,7 @@ class DensityRenderer:
         return " · ".join(parts + _below_zero(data.nonpositive))
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
-        chosen = _chosen(selected)
+        chosen = picked(selected)
         mask = (
             np.isin(self.oids, chosen)
             if len(chosen) and len(self.oids)
@@ -809,164 +856,6 @@ class DensityRenderer:
         return Hover(None, f"{len(rows):,} rows", lines)
 
 
-class RadarRenderer:
-    """Several number columns as spokes, each scaled to its own range (center: lowest value,
-    rim: highest). Shows the mean of the plotted rows, and each selected row (up to
-    ``MAX_ROWS``) as its own outline."""
-
-    MAX_ROWS = 12
-    RINGS = (0.25, 0.5, 0.75, 1.0)
-
-    def __init__(self, plot: pg.PlotItem) -> None:
-        self.plot = plot
-        self.oids = np.empty(0, dtype=np.int64)
-        self.spec = PlotSpec(kind="radar")
-        self.columns: list[str] = []
-        self.scaled = np.empty((0, 0))
-        self.lows = np.empty(0)
-        self.highs = np.empty(0)
-        self._frame: list = []  # spokes, rings and labels
-        self._shapes: list = []  # the mean and the selected rows
-        self._vx = np.empty(0)  # outline corners for hover and hit tests
-        self._vy = np.empty(0)
-        self._voids = np.empty(0, dtype=np.int64)  # row per corner (-1: the mean)
-        self._vaxis = np.empty(0, dtype=np.int64)
-
-    def clear(self) -> None:
-        for item in self._frame + self._shapes:
-            self.plot.removeItem(item)
-        self._frame, self._shapes = [], []
-        self.plot.showAxis("left")
-        self.plot.showAxis("bottom")
-        self.plot.showGrid(x=True, y=True, alpha=0.15)
-        self.plot.getViewBox().setAspectLocked(False)
-
-    def _angles(self) -> np.ndarray:
-        n = len(self.columns)
-        return np.pi / 2 - 2 * np.pi * np.arange(n) / n  # first spoke straight up, clockwise
-
-    def _corners(self, values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        r = np.nan_to_num(values, nan=0.0)
-        angles = self._angles()
-        return r * np.cos(angles), r * np.sin(angles)
-
-    def build(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> str:
-        self.clear()
-        self.spec = spec
-        self.columns = [c for c in spec.columns if c in table and table.kind(c) == NUMBER]
-        if len(self.columns) < 3:
-            return "Choose at least three number columns for the axes."
-        self.oids = oids
-        self.scaled, self.lows, self.highs = unit_scale(
-            [numbers(table, c, oids) for c in self.columns]
-        )
-        self.plot.hideAxis("left")
-        self.plot.hideAxis("bottom")
-        self.plot.showGrid(x=False, y=False)
-        self.plot.getViewBox().setAspectLocked(True)
-        self._draw_frame()
-        return f"{len(oids):,} rows on {len(self.columns)} axes"
-
-    def _draw_frame(self) -> None:
-        line = (150, 150, 150)
-        angles = self._angles()
-        # invisible corners: fitting the view to the data keeps room for the axis labels
-        room = ScatterItem(x=[-1.6, 1.6], y=[-1.25, 1.25], size=0, pen=None, brush=None)
-        self.plot.addItem(room)
-        self._frame.append(room)
-        for ring in self.RINGS:
-            xs = np.append(ring * np.cos(angles), ring * np.cos(angles[0]))
-            ys = np.append(ring * np.sin(angles), ring * np.sin(angles[0]))
-            item = pg.PlotDataItem(xs, ys, pen=pg.mkPen(*line, 90, width=1))
-            self.plot.addItem(item)
-            self._frame.append(item)
-        for name, angle in zip(self.columns, angles, strict=True):
-            spoke = pg.PlotDataItem(
-                [0, np.cos(angle)], [0, np.sin(angle)], pen=pg.mkPen(*line, 140, width=1)
-            )
-            self.plot.addItem(spoke)
-            cx, cy = np.cos(angle), np.sin(angle)
-            anchor = (0.5 - 0.5 * cx, 0.5 + 0.5 * cy)
-            label = pg.TextItem(name, color=ink().faint, anchor=anchor)
-            label.setPos(1.08 * cx, 1.08 * cy)
-            # Text is sized in pixels: in a pane not yet laid out it would span a huge range,
-            # and fitting the view to it drew the radar tiny. The "room" corners keep space.
-            self.plot.addItem(label, ignoreBounds=True)
-            self._frame += [spoke, label]
-
-    def _outline(self, values: np.ndarray, rgb, alpha: int, width: float, oid: int) -> None:
-        xs, ys = self._corners(values)
-        item = pg.PlotDataItem(
-            np.append(xs, xs[0]),
-            np.append(ys, ys[0]),
-            pen=pg.mkPen(rgb, width=width),
-            fillLevel=None,
-            symbol="o",
-            symbolSize=5,
-            symbolPen=None,
-            symbolBrush=_brush(rgb, 230),
-        )
-        fill = QGraphicsPolygonItem(QPolygonF([QPointF(x, y) for x, y in zip(xs, ys, strict=True)]))
-        fill.setBrush(QColor(*rgb, alpha))
-        fill.setPen(pg.mkPen(None))
-        for shape in (fill, item):
-            self.plot.addItem(shape)
-            self._shapes.append(shape)
-        self._vx = np.append(self._vx, xs)
-        self._vy = np.append(self._vy, ys)
-        self._voids = np.append(self._voids, np.full(len(xs), oid))
-        self._vaxis = np.append(self._vaxis, np.arange(len(xs)))
-
-    def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
-        for item in self._shapes:
-            self.plot.removeItem(item)
-        self._shapes = []
-        self._vx, self._vy = np.empty(0), np.empty(0)
-        self._voids = np.empty(0, dtype=np.int64)
-        self._vaxis = np.empty(0, dtype=np.int64)
-        if len(self.columns) < 3 or not len(self.oids):
-            return
-        with np.errstate(all="ignore"):
-            mean = np.nanmean(self.scaled, axis=0)
-        self._outline(mean, (120, 120, 120), 50, 2.0, -1)
-        chosen = _chosen(selected)
-        rows = np.flatnonzero(np.isin(self.oids, chosen))[: self.MAX_ROWS] if len(chosen) else []
-        for n, row in enumerate(rows):
-            rgb = category_color(n, str(n), special=())
-            self._outline(self.scaled[row], rgb, 35, 1.8, int(self.oids[row]))
-
-    def _nearest(self, x: float, y: float, sx: float, sy: float) -> int | None:
-        return nearest(self._vx, self._vy, x, y, sx, sy, HOVER_RADIUS)
-
-    def hit_box(self, x0: float, y0: float, x1: float, y1: float) -> np.ndarray:
-        inside = box_mask(self._vx, self._vy, x0, x1, y0, y1)
-        return np.unique(self._voids[inside & (self._voids >= 0)])
-
-    def hit_lasso(self, polygon: np.ndarray) -> np.ndarray:
-        inside = lasso_mask(self._vx, self._vy, polygon)
-        return np.unique(self._voids[inside & (self._voids >= 0)])
-
-    def hit_point(self, x: float, y: float, sx: float, sy: float) -> np.ndarray:
-        i = self._nearest(x, y, sx, sy)
-        if i is None or self._voids[i] < 0:
-            return np.empty(0, dtype=np.int64)
-        return self._voids[[i]]
-
-    def hover(self, table: Table, x: float, y: float, sx: float, sy: float) -> Hover | None:
-        i = self._nearest(x, y, sx, sy)
-        if i is None:
-            return None
-        oid, axis = int(self._voids[i]), int(self._vaxis[i])
-        name = self.columns[axis]
-        if oid < 0:
-            with np.errstate(all="ignore"):
-                mean = np.nanmean(numbers(table, name, self.oids))
-            span = f"{self.lows[axis]:.4g} to {self.highs[axis]:.4g}"
-            return Hover(None, "Mean of the plotted rows", (f"{name}: {mean:.4g} ({span})",))
-        lines = tuple(f"{c}: {table.cell(c, oid)}" for c in self.columns)
-        return Hover(oid, "", lines)
-
-
 RENDERERS = {
     "scatter": ScatterRenderer,
     **dict.fromkeys(GUIDES, ScatterRenderer),
@@ -975,5 +864,4 @@ RENDERERS = {
     "bar": BarRenderer,
     "box": BoxRenderer,
     "density": DensityRenderer,
-    "radar": RadarRenderer,
 }
