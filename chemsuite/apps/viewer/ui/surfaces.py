@@ -76,7 +76,8 @@ KIND_TIPS = {
     surface.VDW: "The atoms' van der Waals spheres",
     surface.BLOB: "A smooth Gaussian skin over the atoms (fast, and how older sessions drew)",
 }
-QUALITY_TITLES = {"coarse": "Coarse", "normal": "Normal", "fine": "Fine"}
+QUALITY_TITLES = {"coarse": "Coarse", "normal": "Normal", "fine": "Fine",
+                  "very fine": "Very Fine", "ultra": "Ultra"}  # fmt: skip
 SMOOTHING_TITLES = {"off": "Off", "low": "Low", "high": "High"}
 COLOR_TITLES = {
     **colors.SCHEMES,

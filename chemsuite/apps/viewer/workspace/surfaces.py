@@ -40,7 +40,7 @@ from scipy.spatial import cKDTree
 from ..look import colors, skin
 from ..look.display import Display
 from ..look.legend import RGB
-from ..look.surface import DEFAULT_OPTIONS, SurfaceOptions
+from ..look.surface import DEFAULT_OPTIONS, POCKET_QUALITY, SurfaceOptions
 from ..structure.model import AMINO, NUCLEIC
 from .md_runs import Records
 
@@ -163,9 +163,20 @@ class Surfaces(Records[SurfaceRecord]):
         self._last: dict[str, Any] = {}
 
     def make(self, protein: str, name: str, source: str, **what: Any) -> SurfaceRecord:
-        """Keep a new surface, looking as the one last made or changed (or as *what* says)."""
+        """Keep a new surface, looking as the one last made or changed (or as *what* says).
+
+        The first pocket of a session is made at Very Fine: a pocket is small enough for the
+        finest grid to cost a second or two, and that is where its detail is. A whole
+        protein stays at Normal. Once the user has chosen a quality, theirs is what a new
+        surface takes, pocket or not.
+        """
+        start = (
+            {}
+            if source != POCKET
+            else {"options": replace(DEFAULT_OPTIONS, quality=POCKET_QUALITY)}
+        )
         record = SurfaceRecord(self.free_key(), protein, self.free_name(protein, name), source,
-                               **{**self._last, **what})  # fmt: skip
+                               **{**start, **self._last, **what})  # fmt: skip
         return self.add(record)
 
     def change(self, key: str, **changes: Any) -> bool:

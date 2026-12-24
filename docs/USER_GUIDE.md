@@ -2835,10 +2835,12 @@ aligned.
     a water-sized probe rolling over the atoms cannot pass (Connolly's; the kind a new surface
     is at first); **Solvent Accessible (SAS)**, where the probe's center can go; **Van der
     Waals**, the atoms' spheres; **Gaussian**, a smooth skin over the atoms (quicker).
-    **Probe Radius** (1–2 Å; SES and SAS), **Quality** (Coarse, Normal or Fine: how fine the
-    grid it is made on is), **Smoothing** (Off, Low or High; not for Gaussian), and
-    **Distance**, how far from the ligand or selection a pocket's surface reaches (3, 5, 8 or
-    12 Å). A molecular surface of a large protein takes a few seconds, in the background.
+    **Probe Radius** (1–2 Å; SES and SAS), **Quality** (Coarse, Normal, Fine, Very Fine or
+    Ultra: how fine the grid it is made on is), **Smoothing** (Off, Low or High; not for
+    Gaussian), and **Distance**, how far from the ligand or selection a pocket's surface
+    reaches (3, 5, 8 or 12 Å). A molecular surface of a large protein takes a few seconds, in
+    the background, and Cancel stops it. A new pocket is made at Very Fine, a whole protein
+    at Normal, and after that a new surface is made like the last one you made or changed.
 
     The grid decides what the surface's shape is; where each point of it goes is then worked
     out from the atoms themselves, so a vertex sits on the true surface and is lit by the true

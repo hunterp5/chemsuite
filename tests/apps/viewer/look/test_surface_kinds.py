@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from chemsuite.apps.viewer.look import mesh, surface
+from chemsuite.apps.viewer.look import blocks, mesh, surface
 from chemsuite.apps.viewer.look.surface import SurfaceOptions
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.structure.select import select
@@ -76,7 +76,7 @@ def test_the_grid_s_distances_are_the_true_ones_near_the_surface(lysozyme: Struc
     spacing = 0.5
     reach = float(radii.max()) + 3 * spacing
     origin, step, shape = surface._grid(centers, reach, spacing, surface.MAX_FIELD_VOXELS)
-    field = surface._signed_distance(centers, radii, origin, step, shape)
+    field = surface._signed_distance(centers, radii, origin, step, np.zeros(3, int), shape)
     band = np.abs(field) < 2 * step  # near enough to the surface to decide where it runs
     points = origin + np.stack(np.nonzero(band), axis=1) * step
     true = np.full(len(points), np.inf)
@@ -86,6 +86,44 @@ def test_the_grid_s_distances_are_the_true_ones_near_the_surface(lysozyme: Struc
     # the grid rounds radii to 0.05 Å, which is its own half of that and no more
     assert np.abs(field[band] - true).max() < 0.03
     assert (np.sign(field[band]) == np.sign(true)).mean() > 0.9999
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_surface_built_in_blocks_is_the_one_built_in_one_piece(kinase, monkeypatch, kind):
+    """The whole point of the blocks: a grid too big to hold is contoured a piece at a time,
+    and gives back what holding all of it would have. Every cell belongs to one block, so
+    the vertices come out in the same order as well, and nothing is stitched."""
+    atoms = np.flatnonzero(select(kinase, "ligand"))
+    options = SurfaceOptions(kind=kind)
+    whole = surface.build(kinase, atoms, 0, options)
+    monkeypatch.setattr(blocks, "BLOCK_POINTS", 16**3)  # many blocks over the same grid
+    edge = blocks.edge(surface._margin(options, options.spacing))
+    assert len(list(blocks.spans(np.array([40, 40, 40]), edge))) > 20
+    piecemeal = surface.build(kinase, atoms, 0, options)
+    assert np.array_equal(whole.vertices, piecemeal.vertices)
+    assert np.array_equal(whole.owner, piecemeal.owner)
+    assert np.array_equal(
+        np.unique(np.sort(whole.triangles, axis=1), axis=0),
+        np.unique(np.sort(piecemeal.triangles, axis=1), axis=0),
+    )
+    assert (edge_counts(piecemeal) % 2 == 0).all()  # closed, with no seam
+
+
+def test_a_cancelled_build_stops_between_blocks(kinase) -> None:
+    class Enough(Exception):
+        pass
+
+    seen = []
+
+    def stop() -> None:
+        seen.append(1)
+        if len(seen) > 2:
+            raise Enough
+
+    atoms = np.flatnonzero(select(kinase, "protein") & (kinase.element != 1))
+    with pytest.raises(Enough):
+        surface.build(kinase, atoms, 0, SurfaceOptions(quality="ultra"), stop=stop)
+    assert len(seen) == 3
 
 
 def test_the_ses_lies_between_the_atoms_and_the_probe_s_reach(lysozyme: Structure) -> None:

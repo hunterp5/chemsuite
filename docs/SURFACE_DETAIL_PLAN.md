@@ -42,10 +42,24 @@ Three things were learned building it:
 - **The cut comes before the exact step.** A pocket keeps about an eighth of the grid's vertices, so placing them all first was most of the build: moving the cut ahead of it took Very Fine from 9.0 s to 2.6 s.
 - **A sphere further off than the best answer so far rules out every circle on it.** With that one test the pair loop stops being the cost of the build: whole 1ATP at Normal went from 10.2 s to 5.3 s.
 
+## Phase 3 results (2026-12-23, 1ATP only)
+The grid is contoured a block at a time, each block thrown away once its handful of vertices is kept, so **the spacing asked for is the spacing used**: the 8-million-voxel cap is gone, and with it the silent coarsening of Fine to 0.41–0.43 Å on a large protein. **Very Fine** (0.25 Å) and **Ultra** (0.15 Å) are offered, a new pocket is made at Very Fine, and cancel takes effect between blocks.
+
+Every cell of the grid belongs to exactly one block and so does every quad, so there is nothing to stitch and no seam to get wrong: `test_a_surface_built_in_blocks_is_the_one_built_in_one_piece` builds the same surface in one piece and in many, and gets back the same vertices, in the same order, with the same triangles.
+
+Time, on the 1ATP pocket: Coarse 0.18 s, Normal 0.43 s, Fine 0.89 s, **Very Fine 2.45 s** (target 5 s), **Ultra 11.3 s** (target 15 s). The whole protein at Normal is **3.4 s** (target 5 s, and 5.3 s before the blocks), because the empty space around a protein is most of its box and a block that holds no surface is skipped before its field is built. Accuracy is unchanged, as it should be: it is the exact step's, not the grid's.
+
+**Memory is not settled and is the one thing phase 3 owes.** On the pocket the peak grows by 269 MB at Fine, 564 MB at Very Fine and 806 MB at Ultra, against a target of 500 MB; on the whole protein, 736 MB at Normal. Two things to say about those numbers before they are believed:
+
+- the figure is how far this process's peak resident set goes during the build, which on macOS counts pages the allocator has freed but not returned, and the six distance transforms a block runs (one per atom radius) each take and release a box of their own. The phase 1 target was set against Windows' private working set, which is a different and tighter measure. **Measuring this properly on the PC is owed** (`HANDOFF.md`).
+- what a block costs is now a budget — `blocks.BLOCK_POINTS`, 4 million grid points, padding and all — and not a function of how fine the grid is. Lowering it lowers the peak and costs time, steeply: at 2 million the pocket's Very Fine goes from 2.45 s to 9.4 s, because the padding a block needs (the probe's radius, 9 points at 0.25 Å) is the whole overhead of working in blocks and small blocks are nearly all padding.
+
+So the knob is there and its cost is known; what the PC's measurement says is what it should be set to.
+
 ## Phases (each its own commit on `dev`)
 1. **Benchmark: done.** Checked against closed forms and dense sampling.
 2. **Exact surface: done (2026-12-23).** The bubbles are fixed and every vertex of the SES, SAS and vdW kinds is placed on the true surface with its true normal (`look/exact.py`, which the benchmark now imports so the two cannot drift). Triangles that fold over are a grid artifact that was there before (14 on a ligand's vdW surface) and the exact step adds a few (18); a vertex whose true normal faces away from the mesh it is part of keeps the mesh's own, which is what shading a shared vertex wants. Splitting those vertices is phase 5.
-3. **Finer grids (was phase 2).** Build in overlapping blocks, only near the surface, so memory stays bounded and the chosen spacing is the real one. Add **Very Fine** (0.25 Å) and **Ultra** (0.15 Å). Cancel stops between blocks. New pocket surfaces start at Very Fine; whole proteins stay at Normal.
+3. **Finer grids: done (2026-12-23).** Built a block at a time (`look/blocks.py`), each block skipped before its field is built when no surface is in it; the voxel cap is gone, Very Fine and Ultra are offered, a new pocket starts at Very Fine and a whole protein at Normal, and cancel stops between blocks. What a block costs is a budget rather than the grid's size; where that budget should sit waits on the PC's memory measurement.
 4. **Hydrogens.** An **Include Hydrogens** option under More Options, off by default and saved with the session. It uses the hydrogens the structure has, and is unavailable when there are none. Hydrogens then shape the surface with their own radius and take their residue's or atom's color.
 5. **Sharper look.** Keep real creases crisp in the shading, and check drawing speed and memory with 0.5–1 million vertices per surface.
 6. **Docs.** User guide, `ROADMAP_VIEWER.md` and HANDOFF, updated with each phase.

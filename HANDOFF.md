@@ -49,9 +49,12 @@ Items older than December were carried over and not all rechecked.
 - **On the Mac:** `pharm_bench.py fetch` fails with `CERTIFICATE_VERIFY_FAILED`; `curl` the file into
   `samples/pharmacophore/download/` first.
 - **Owed on the PC:** `surface_bench.py pockets` and `proteins` on the four pockets whose files live
-  only there (4AGC, 5GNK, 3QRI, 5C03) and on 8SE3, against the phase 2 targets in
+  only there (4AGC, 5GNK, 3QRI, 5C03) and on 8SE3, against the phase 2 and 3 targets in
   `docs/SURFACE_DETAIL_PLAN.md`. Only 1ATP could be measured on the Mac. 3QRI is the one that had
-  83 false bubbles at Fine, so it is the one that shows the fix.
+  83 false bubbles at Fine, so it is the one that shows the fix. **The memory figures above all**:
+  the Mac's are peak resident set, which counts freed pages, and the target was set against
+  Windows' private working set. What they say sets `blocks.BLOCK_POINTS` (4 million points today);
+  lowering it lowers the peak and costs time steeply.
 - **Owed on the PC:** gnina's **Test** button (Settings ▸ External, G2) has never been pressed
   against the real 1.3.3 install — it was written on the Mac, where gnina is not offered. Set the
   two paths below and check that Test reports the version, and that clearing the libraries folder

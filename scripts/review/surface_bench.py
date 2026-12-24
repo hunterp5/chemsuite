@@ -61,9 +61,8 @@ SAMPLES = ROOT / "samples"
 POCKETS = [(ATP, "ATP"), (SAMPLES / "4agc.cif", "AXI"), (SAMPLES / "5GNK.cif", "80U"),
            (SAMPLES / "3QRI.cif", "919"), (SAMPLES / "5C03.cif", "AGS")]  # fmt: skip
 PROTEINS = [ATP, SAMPLES / "8se3.cif"]
-#: the settings there are, then finer grids by the same method, without its limit on voxels
-TODAY = ("coarse", "normal", "fine")
-FINER = (0.25, 0.15)
+#: every quality the app offers; the grid is built in blocks, so each is its real spacing
+QUALITIES = ("coarse", "normal", "fine", "very fine", "ultra")
 #: at most this many points are scored, evenly taken: all of a pocket's, some of a protein's
 SCORED = 60_000
 
@@ -174,9 +173,9 @@ def child(path: str, ligand: str, setting: str, out: str) -> None:
 
     s = io.read(Path(path))
     atoms, near = heavy(s), site(s, ligand) if ligand else None
-    chosen = options(setting if setting in TODAY else float(setting))
+    chosen = options(setting if setting in QUALITIES else float(setting))
     skin.build(s, atoms[:20], 0, options("coarse"))  # what is imported on first use
-    before = counters()[0]
+    before = counters()[1]  # the peak so far: what follows is how much further it goes
     start = time.perf_counter()
     mesh = skin.build(s, atoms, 0, chosen, near)
     seconds = time.perf_counter() - start
@@ -213,14 +212,8 @@ def measure(path: Path, ligand: str, settings: tuple) -> None:
     if ligand:  # away from the cut's edge, where a coarser mesh ends elsewhere
         reference = reference[cKDTree(site(s, ligand)).query(reference)[0] < skin.REACH - 1]
     reference = reference[:: len(reference) // SCORED + 1]
-    low, high = s.xyz(0)[atoms].min(axis=0), s.xyz(0)[atoms].max(axis=0)
     for setting, mesh, cost in meshes:
         name = str(setting)
-        if setting in TODAY and not ligand:  # the grid is widened to stay under the limit
-            wanted = options(setting).spacing
-            reach = float(vdw.max()) + PROBE + 3 * wanted
-            step = surface._grid(np.array([low, high]), reach, wanted, 8_000_000)[1]
-            name = f"{setting} {step:.2f}"
         missed = None if setting == finest else reference
         print(f"  {name:12} {len(mesh):8,} v {cost['seconds']:6.2f} s {cost['mb']:5} MB  "
               f"{score(mesh, truth, missed)}", flush=True)  # fmt: skip
@@ -258,7 +251,7 @@ def shapes() -> None:
     for name, s in SHAPES.items():
         print(f"\n{name}")
         for kind in (surface.SES, surface.SAS, surface.VDW):
-            for setting in (*TODAY, *FINER):
+            for setting in QUALITIES:
                 mesh = surface.build(s, np.arange(s.n_atoms), 0, options(setting, kind=kind))
                 said = score(mesh, truth_of(s, kind), None)
                 if kind == surface.SES and name in areas:
@@ -328,10 +321,10 @@ def main(argv: list[str]) -> None:
         shapes()
     elif what == "pockets":  # or those named: "pockets 1atp 5gnk"
         for path, ligand in _named(POCKETS, argv[1:]):
-            measure(path, ligand, (*TODAY, *FINER))
+            measure(path, ligand, QUALITIES)
     elif what == "proteins":
         for path, _ in _named([(path, "") for path in PROTEINS], argv[1:]):
-            measure(path, "", (*TODAY, FINER[0]))
+            measure(path, "", QUALITIES)
     else:
         print(__doc__)
 

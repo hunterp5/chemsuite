@@ -73,12 +73,16 @@ surface with the true normal — RMS 0.004 Å and 0.0° on the 1ATP pocket at Ve
 18° — and the false bubbles are gone. **The other four pockets' files are on the PC and the measured
 run there is owed** (`HANDOFF.md`).
 
-- **Phase 3, the finer grid built in blocks**, is next, and is what is left between the surface and
-  the targets: at Normal a groove 0.08 Å wide is still missed, because detail is the grid's to
-  catch, and memory (500–760 MB at the fine spacings) is the grid's too. It adds **Very Fine**
-  (0.25 Å) and **Ultra** (0.15 Å), and cancel between blocks.
-- Then hydrogens as an option (phase 4), crisp creases (phase 5: the few vertices that keep the
-  mesh's normal rather than their own are the ones to split), and the docs (phase 6).
+- **Phase 3 is done too (2026-12-23):** the grid is contoured a block at a time, so the spacing
+  asked for is the one used — the cap that quietly coarsened Fine to 0.43 Å on a large protein is
+  gone — **Very Fine** (0.25 Å) and **Ultra** (0.15 Å) are offered, a new pocket is made at Very
+  Fine, and cancel takes effect between blocks. The 1ATP pocket takes 2.4 s at Very Fine and 11 s
+  at Ultra, and the whole protein 3.4 s at Normal: every time target met. **Memory is what phase 3
+  owes** — the peak looks too high, the macOS measure is not to be trusted, and the budget that
+  sets it (`blocks.BLOCK_POINTS`) is one number waiting on the PC's figure.
+- **Phase 4, hydrogens** as an option under More Options, is next; then crisp creases (phase 5: the
+  few vertices that keep the mesh's normal rather than their own are the ones to split), and the
+  docs (phase 6).
 - **Waiting on the user:** whether the hydrophobicity colors (purple to green) change for atoms and
   cartoons too, not only surfaces.
 
