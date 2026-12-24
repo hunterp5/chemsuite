@@ -4,6 +4,31 @@ Open work only. An item leaves this file when it ships. What was built and measu
 [EXTRACTOR_PLAN.md](EXTRACTOR_PLAN.md) and the reviews in [extractor/](extractor/); what is owed by hand,
 machine by machine, is in `HANDOFF.md`. The suite-wide work is in [ROADMAP.md](ROADMAP.md).
 
+**The aim** (2026-12-24): the best open-source literature extractor there is, as good as paid software on
+the documents it is given.
+
+## In this order
+
+1. **Results that can be trusted:** a benchmark, the printed mass as a check, and repair by hand.
+   The plan is [EXTRACTOR_TRUST_PLAN.md](EXTRACTOR_TRUST_PLAN.md), saved for later (2026-12-24).
+2. **More of what a paper says:**
+   - **Names to structures.** IUPAC names in the experimental section, as a source and as a check. Which
+     parser is open: its license and what it needs to run are to be looked at first.
+   - **Supporting information** read together with its article, SMILES spreadsheets included.
+   - **The assay behind a value:** target, cell line and kind of assay; units made the same, pIC50.
+   - **Compounds and values given only in the text.**
+3. **Many documents at once:** a folder in, one table out without duplicates, each value linked to its
+   place on the page. Adding rows to an open table over the bridge belongs here.
+4. **Fetching** patents by number and open-access articles by DOI.
+5. **Known or new:** looking compounds up in ChEMBL or PubChem, only when asked, since it sends
+   structures out.
+6. **Reactions** (schemes with reagents, conditions and yields) and **Markush claims** (enumerating them, or
+   whether a compound falls within one). Each is a large project with a plan of its own.
+
+A second recognition model, to compare readings, comes after the mass check has been measured, if silent
+errors are still too many. The rest of this file is smaller work, taken up where the benchmark says it
+costs the most.
+
 ## Reading better
 
 What costs a person the most corrections, by the measurements in
@@ -20,13 +45,10 @@ What costs a person the most corrections, by the measurements in
 
 ## Joining more
 
-- Choose a table's scaffold by hand, for one that stands in a figure or scheme elsewhere.
 - Work the isomer a table names in words, (2S,6S), into the structure.
 - A drawn group with two open ends, over two columns; a group given with its place on a ring (`4-F` under
   R); a repeated part (n).
 
-## Left out of the first version
+## Other sources
 
-From the plan: fetching patents by number, adding rows to an open table over the bridge, reactions,
-Markush claim enumeration, WO and EP patents as a tested source, and reading vector drawings without a
-model.
+WO and EP patents as a tested source, and reading vector drawings without a model.
