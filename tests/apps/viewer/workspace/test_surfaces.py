@@ -23,11 +23,14 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.spatial import cKDTree
 
 from chemsuite.apps.viewer.look import colors, skin, surface
+from chemsuite.apps.viewer.pockets import Options, find_pockets
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.select import select
 from chemsuite.apps.viewer.workspace import superpose, surfaces
+from chemsuite.apps.viewer.workspace.pockets import box_points, lining_atoms, record_of
 from chemsuite.apps.viewer.workspace.session import WorkbenchSession
 from chemsuite.apps.viewer.workspace.surfaces import SurfaceRecord
 from chemsuite.core.assets import Asset, AssetStore, PutAsset
@@ -108,6 +111,31 @@ def test_focusing_adds_no_surface_and_a_pockets_stays_where_it_was_made(session)
     assert pocket.source == surfaces.POCKET and pocket.scheme == colors.HYDROPHOBICITY
     session.clear_focus()
     assert session.surfaces.get(pocket.key).visible
+
+
+def test_a_found_pockets_surface_is_the_wall_around_its_alpha_spheres(session, kinase) -> None:
+    """P2: the pocket the finder found is drawn as the part of the protein's surface near the
+    spheres that fill it, under the pocket's own name."""
+    record = record_of("1ATP", find_pockets(kinase, Options(samples=200)))
+    kept = record.found[0]
+    site = surfaces.site_of_pocket(session, "1ATP", kept)
+    assert site is not None
+    drawn = surfaces.of_pocket(session, site, name=kept.name)
+    assert drawn.name == "Pocket 1" and drawn.source == surfaces.POCKET
+    assert drawn.options.quality == surface.POCKET_QUALITY, "a pocket is drawn at its finest"
+
+    shown = session.display("1ATP")
+    covered = drawn.covers(shown)
+    away, _ = cKDTree(box_points(kept)).query(shown.xyz[covered])
+    assert covered.any() and away.max() <= drawn.reach
+    assert covered.sum() < drawn.mask(shown).sum() / 5, "the wall, not the whole protein"
+    lining = lining_atoms(shown.structure, kept) & drawn.mask(shown)
+    assert covered[lining].all(), "every polymer atom the pocket is lined with is under it"
+
+
+def test_a_protein_that_is_not_open_has_no_pocket_to_draw(session, kinase) -> None:
+    kept = record_of("1ATP", find_pockets(kinase, Options(samples=200))).found[0]
+    assert surfaces.site_of_pocket(session, "4XYZ", kept) is None
 
 
 def test_near_the_selection_is_a_piece_of_each_proteins_surface(session) -> None:

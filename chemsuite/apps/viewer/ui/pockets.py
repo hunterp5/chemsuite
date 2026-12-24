@@ -18,8 +18,9 @@
 The pockets are the document's (:mod:`chemsuite.apps.viewer.workspace.pockets`), found once and
 never searched again on load. Choosing one looks into it — its lining residues focused, so the
 camera frames the pocket, slabs it and fades the rest (``ui/pocket.py``) — and Forget drops a
-protein's search. Find… is the only thing the pane asks the commands layer for, since a search
-is a job with a dialog of its own (Structure ▸ Find Pockets…).
+protein's search. Surface draws the chosen pocket's wall and Dock here… docks into it, both
+through the commands layer, as Find… is: a search, a surface and a docking run are each a job
+with a dialog or a pane of its own.
 
 A protein edited since its search shows ⚠ and cannot be looked into: the atoms the pockets were
 found on are no longer the atoms that are there, and the honest answer is to search again.
@@ -80,11 +81,15 @@ class PocketsPanel(ToolPanel):
         session: WorkbenchSession,
         pockets: FoundPockets,
         search: Callable[[], object] | None = None,
+        surface: Callable[[str, int], object] | None = None,
+        dock: Callable[[str, int], object] | None = None,
     ) -> None:
         super().__init__()
         self.session = session
         self.pockets = pockets
         self._search = search
+        self._surface = surface
+        self._dock = dock
         self._filling = False
 
         self.rows = QTreeWidget()
@@ -106,12 +111,25 @@ class PocketsPanel(ToolPanel):
         self.find.setToolTip("Search a protein for the pockets its geometry has")
         self.find.setEnabled(search is not None)
         self.find.clicked.connect(self.search)
+        self.surface = QPushButton("Surface")
+        self.surface.setToolTip(
+            "Draw the wall of the chosen pocket: the part of the protein's surface around it, "
+            "which the Surfaces pane then colors like any other"
+        )
+        self.surface.setEnabled(False)
+        self.surface.clicked.connect(self.draw_chosen)
+        self.dock = QPushButton("Dock here…")
+        self.dock.setToolTip("Dock ligands into the chosen pocket, the search box around it")
+        self.dock.setEnabled(False)
+        self.dock.clicked.connect(self.dock_at_chosen)
         self.forget = QPushButton("Forget")
         self.forget.setToolTip("Drop what was found in the chosen protein")
         self.forget.setEnabled(False)
         self.forget.clicked.connect(self.forget_chosen)
         footer = QHBoxLayout()
         footer.addWidget(self.find)
+        footer.addWidget(self.surface)
+        footer.addWidget(self.dock)
         footer.addStretch(1)
         footer.addWidget(self.forget)
         fill_pane(self, self.rows, footer)
@@ -194,7 +212,23 @@ class PocketsPanel(ToolPanel):
             self.look_at(*found)
 
     def _selection_changed(self) -> None:
+        live = self.live_pocket() is not None
         self.forget.setEnabled(self.chosen() is not None)
+        self.surface.setEnabled(live and self._surface is not None)
+        self.dock.setEnabled(live and self._dock is not None)
+
+    def live_pocket(self) -> tuple[str, int] | None:
+        """The chosen pocket, where one is chosen and its protein has not been edited since the
+        search: what can be looked into, drawn and docked into. None otherwise."""
+        found = self.chosen()
+        if found is None or found[1] < 0:
+            return None
+        protein, index = found
+        record = self.pockets.of(protein)
+        shown = self.session.display(protein)
+        if record is None or shown is None or not 0 <= index < len(record.found):
+            return None
+        return None if stale(record, shown.structure) else found
 
     # -- what the buttons and the rows do ---------------------------------------------------------
     def look_at(self, protein: str, index: int) -> bool:
@@ -214,6 +248,24 @@ class PocketsPanel(ToolPanel):
         if self._search is not None:
             self._search()
 
+    def draw_chosen(self) -> bool:
+        """Draw the chosen pocket's wall (the Surface button); False when there is nothing to
+        draw or no one to draw it."""
+        found = self.live_pocket()
+        if found is None or self._surface is None:
+            return False
+        self._surface(*found)
+        return True
+
+    def dock_at_chosen(self) -> bool:
+        """Dock into the chosen pocket (the Dock here… button); False when there is no pocket
+        to dock into or no one to ask."""
+        found = self.live_pocket()
+        if found is None or self._dock is None:
+            return False
+        self._dock(*found)
+        return True
+
     def forget_chosen(self) -> bool:
         """Drop the chosen protein's search (the Forget button)."""
         found = self.chosen()
@@ -227,7 +279,7 @@ class PocketsPanel(ToolPanel):
         for stop in self._stops:
             stop()
         self._stops.clear()
-        self._search = None
+        self._search = self._surface = self._dock = None
 
 
 def _cells(kept: KeptPocket) -> list[str]:

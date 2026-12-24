@@ -3984,10 +3984,14 @@ is turned away with a line pointing at **Structure ▸ Prepare…**.
   ensemble's conformers largely search the same torsions again for a result that is then
   narrowed back to the **Poses** asked for. Raise it only for the geometry Vina holds fixed,
   such as a saturated ring's pucker: a run costs its ligands times this number.
-- **Box ▸ Around** is where the search box comes from: the **Active Ligand** in the viewer,
-  the **Selection** there, the **Whole Protein**, or **Typed** numbers of your own.
-  **Padding** is the room left around those atoms. The center and size are shown either way,
-  in ångströms.
+- **Box ▸ Around** is where the search box comes from: the **Ligand** the viewer has active,
+  the **Selection** there, a **Pocket** found in the protein, the whole **Protein**, or **Typed**
+  numbers of your own. **Padding** is the room left around those atoms. The center and size are
+  shown either way, in ångströms.
+  - **Pocket** lists what **Structure ▸ Find Pockets…** found in the chosen protein, best first,
+    and puts the box around that pocket's alpha spheres, which fill it, rather than around the
+    atoms lining it. It is offered only for a protein that has been searched and not edited since
+    — the pocket is then no longer where it was found.
 - **Flexible Side Chains** are the side chains Vina may turn while it docks, by residue
   (`A/MET 790`), which you can type or fill in. **Selection** takes the side chains of what is
   picked in the viewer — click residues in the 3D view, the sequence strip or the tree, they all
@@ -4473,12 +4477,19 @@ best first, with its volume (Å³, by Monte Carlo over its alpha spheres), how m
 line it, the share of those whose contact atoms are all apolar, and how many residues line it.
 - **Click a pocket** to look into it: its lining residues are focused, so the camera frames the
   pocket, keeps a slab of depth around it and fades the rest, as focusing a ligand does.
+- **Surface** draws the chosen pocket's wall: the part of the protein's surface within 5 Å of the
+  alpha spheres that fill it, at Very Fine, where its detail is. It is an ordinary surface once
+  made, so the **Surfaces** pane — which opens with it — colors it by hydrophobicity or any other
+  scheme, restyles it, hides it and deletes it.
+- **Dock here…** opens **Dock Ligands…** with its search box around that pocket's alpha spheres,
+  under **Around ▸ Pocket**. Nothing else about the run changes.
 - **Find…** opens the dialog again; **Forget** drops the chosen protein's search.
 - **Searching again** replaces that protein's last search. A result is dropped if its protein was
   edited while the search ran.
 - **Kept with the session** and never worked out again on opening, so a document shows the pockets
-  it was saved with. A protein edited since its search shows ⚠ and cannot be looked into until it
-  is searched again: the atoms its pockets were found on are no longer the atoms that are there.
+  it was saved with. A protein edited since its search shows ⚠ and can be neither looked into,
+  drawn nor docked into until it is searched again: the atoms its pockets were found on are no
+  longer the atoms that are there. Superposing a protein takes its pockets with it.
 
 **How the pockets are ranked, and what that does not say.** The ranking is the number of alpha
 spheres, the volume breaking a tie: the more of a wall a cluster covers, the more room there is

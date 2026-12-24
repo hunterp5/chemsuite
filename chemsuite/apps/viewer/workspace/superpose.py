@@ -15,11 +15,12 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Moving a protein (Superpose Proteins…) and what lies in its frame, as one undoable step.
 
-The protein's structure is replaced by its moved copy, and its docking runs, pharmacophores
-and density maps move with it (:class:`MoveRuns`, :class:`MoveHypotheses` and
-:class:`MoveMaps`, ops of the same edit, so Undo puts them all back). The rows a table links to
-the protein are the bridge's to move (``apps/viewer/commands/align/superpose.py``). Labels,
-measurements and the focus name atoms by uid, so they follow the atoms without being touched.
+The protein's structure is replaced by its moved copy, and its docking runs, pharmacophores,
+density maps and found pockets move with it (:class:`MoveRuns`, :class:`MoveHypotheses`,
+:class:`MoveMaps` and :class:`MovePockets`, ops of the same edit, so Undo puts them all back).
+The rows a table links to the protein are the bridge's to move
+(``apps/viewer/commands/align/superpose.py``). Labels, measurements and the focus name atoms by
+uid, so they follow the atoms without being touched.
 
 A pose is moved by rewriting the coordinates in its molblock, so it keeps exactly the atoms,
 bonds and properties it had.
@@ -106,6 +107,29 @@ class MoveMaps(Op):
     @property
     def nbytes(self) -> int:
         return 128 + 16 * len(self.keys)
+
+
+@dataclass(eq=False)
+class MovePockets(Op):
+    """Move the alpha spheres of one protein's found pockets by *transform*, and back by its
+    inverse: the surface and the search box a pocket gives stay on the pocket. Its lining is
+    uids and needs no moving."""
+
+    workspace: MacromoleculeWorkspace
+    protein: str
+    transform: np.ndarray
+
+    def apply(self, target: object) -> None:
+        self.workspace.pockets.move(self.protein, self.transform)
+
+    def inverse(self) -> Op:
+        return MovePockets(self.workspace, self.protein, np.linalg.inv(self.transform))
+
+    @property
+    def nbytes(self) -> int:
+        record = self.workspace.pockets.of(self.protein)
+        spheres = sum(kept.pocket.spheres for kept in record.found) if record else 0
+        return 256 + 24 * spheres
 
 
 @dataclass(eq=False)
@@ -205,5 +229,7 @@ def move_ops(workspace: MacromoleculeWorkspace, protein: str, transform: np.ndar
     maps = tuple(record.key for record in workspace.maps.of(protein))
     if maps:
         ops.append(MoveMaps(workspace, maps, np.asarray(transform, np.float64)))
+    if protein in workspace.pockets:
+        ops.append(MovePockets(workspace, protein, np.asarray(transform, np.float64)))
     ops.append(MoveSurfaces(workspace, protein, np.asarray(transform, np.float64)))
     return ops

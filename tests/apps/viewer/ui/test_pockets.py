@@ -111,6 +111,55 @@ def test_find_is_what_the_pane_asks_the_commands_for(qtbot, panel, pockets) -> N
     assert asked == [True], "a closed pane asks nothing more"
 
 
+def test_surface_and_dock_here_act_on_the_chosen_pocket(qtbot, panel, pockets) -> None:  # noqa: F811
+    drawn: list[tuple[str, int]] = []
+    docked: list[tuple[str, int]] = []
+    pockets.put(record_of("1ATP", find_pockets(structure("1atp.cif.gz"), QUICK)))
+    pane = PocketsPanel(
+        panel.session,
+        pockets,
+        surface=lambda protein, index: drawn.append((protein, index)),
+        dock=lambda protein, index: docked.append((protein, index)),
+    )
+    qtbot.addWidget(pane)
+    assert not pane.surface.isEnabled() and not pane.dock.isEnabled(), "nothing is chosen"
+    assert not pane.draw_chosen() and not pane.dock_at_chosen()
+
+    assert pane.choose("1ATP", -1)  # the protein's own row, not a pocket
+    assert pane.chosen() == ("1ATP", -1)
+    assert not pane.surface.isEnabled() and not pane.dock.isEnabled()
+
+    assert pane.choose("1ATP", 1)
+    assert pane.surface.isEnabled() and pane.dock.isEnabled()
+    pane.surface.click()
+    pane.dock.click()
+    assert drawn == [("1ATP", 1)] and docked == [("1ATP", 1)]
+    pane.close_panel()
+    pane.surface.click()
+    assert drawn == [("1ATP", 1)], "a closed pane asks nothing more"
+
+
+def test_an_edited_protein_can_be_neither_drawn_nor_docked_into(qtbot, panel, pockets) -> None:  # noqa: F811
+    asked: list[tuple[str, int]] = []
+    pockets.put(record_of("1ATP", find_pockets(structure("1atp.cif.gz"), QUICK)))
+    pane = PocketsPanel(
+        panel.session,
+        pockets,
+        surface=lambda protein, index: asked.append((protein, index)),
+        dock=lambda protein, index: asked.append((protein, index)),
+    )
+    qtbot.addWidget(pane)
+    assert pane.choose("1ATP", 0)
+    assert pane.live_pocket() == ("1ATP", 0)
+    shown = panel.session.display("1ATP")
+    lining = pockets.of("1ATP").found[0].pocket.atom_uids
+    gone = shown.structure.uid == int(lining[0])
+    assert panel.session.edit("Delete an atom", {"1ATP": edits.delete(shown.structure, gone)})
+    assert pane.live_pocket() is None
+    assert not pane.surface.isEnabled() and not pane.dock.isEnabled()
+    assert not pane.draw_chosen() and not pane.dock_at_chosen() and asked == []
+
+
 def test_the_pane_follows_the_document(pane, pockets, panel) -> None:  # noqa: F811
     pockets.remove("1ATP")
     assert pane.rows.topLevelItemCount() == 0

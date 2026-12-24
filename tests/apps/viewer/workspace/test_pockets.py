@@ -28,6 +28,7 @@ from chemsuite.apps.viewer.structure import edit as edits
 from chemsuite.apps.viewer.workspace.pockets import (
     FoundPockets,
     PocketRecord,
+    box_points,
     lining_atoms,
     record_of,
     stale,
@@ -159,3 +160,43 @@ def test_the_lining_is_found_by_uid_after_an_edit_elsewhere(record, lysozyme) ->
 def test_a_search_is_stale_once_one_of_its_lining_atoms_is_gone(record, lysozyme) -> None:
     edited = edits.delete(lysozyme, lining_atoms(lysozyme, record.found[0]))
     assert stale(record, edited)
+
+
+def test_a_pockets_extent_is_its_alpha_sphere_centers(record) -> None:
+    """What the surface is cut near and the docking box is built around."""
+    kept = record.found[0]
+    points = box_points(kept)
+    assert points.shape == (kept.pocket.spheres, 3)
+    assert points == pytest.approx(kept.pocket.sphere_xyz)
+
+
+def test_superposing_a_protein_moves_the_spheres_of_its_pockets(record) -> None:
+    """The spheres are coordinates where the lining is uids, so they are moved by hand."""
+    kept = FoundPockets()
+    kept.put(record)
+    heard: list[str] = []
+    kept.changed.connect(heard.append)
+    transform = np.eye(4)
+    transform[:3, 3] = (10.0, -5.0, 2.5)
+    kept.move("3HTB", transform)
+    moved = kept.of("3HTB")
+    assert moved is not None and heard == ["3HTB"]
+    for after, before in zip(moved.found, record.found, strict=True):
+        assert after.name == before.name
+        assert box_points(after) == pytest.approx(box_points(before) + transform[:3, 3])
+        assert np.array_equal(after.pocket.sphere_radius, before.pocket.sphere_radius)
+        assert np.array_equal(after.pocket.atom_uids, before.pocket.atom_uids)
+        assert np.array_equal(after.pocket.apolar, before.pocket.apolar)
+        assert after.measures == before.measures
+    kept.move("3HTB", np.linalg.inv(transform))
+    back = kept.of("3HTB")
+    assert back is not None
+    assert box_points(back.found[0]) == pytest.approx(box_points(record.found[0]))
+
+
+def test_moving_a_protein_that_has_no_pockets_changes_nothing(record) -> None:
+    kept, heard = FoundPockets(), []
+    kept.put(record)
+    kept.changed.connect(heard.append)
+    kept.move("1ATP", np.eye(4))
+    assert heard == []

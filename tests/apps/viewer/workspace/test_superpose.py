@@ -104,6 +104,36 @@ def test_a_pharmacophore_moves_with_its_protein_and_comes_back_on_undo() -> None
     assert workspace.pharmacophores.of("1ATP")[0].hypothesis == moved.hypothesis
 
 
+def test_the_pockets_found_in_a_protein_move_with_it_and_come_back_on_undo() -> None:
+    from chemsuite.apps.viewer.pockets import Options, find_pockets
+    from chemsuite.apps.viewer.workspace.pockets import box_points, record_of
+
+    store = AssetStore()
+    before = _add(store).payload
+    workspace = MacromoleculeWorkspace(store)
+    record = record_of("1ATP", find_pockets(before, Options(samples=200)))
+    workspace.pockets.put(record)
+    t = _transform()
+    store.edit("Superpose", move_ops(workspace, "1ATP", t))
+    moved = workspace.pockets.of("1ATP")
+    assert moved is not None
+    was = box_points(record.found[0])
+    assert np.allclose(box_points(moved.found[0]), was @ t[:3, :3].T + t[:3, 3])
+    assert moved.found[0].measures == record.found[0].measures, "only the spheres move"
+    store.undo()
+    assert np.allclose(box_points(workspace.pockets.of("1ATP").found[0]), was)
+    store.redo()
+    assert not np.allclose(box_points(workspace.pockets.of("1ATP").found[0]), was)
+
+
+def test_a_protein_with_no_pockets_needs_no_op_for_them() -> None:
+    store = AssetStore()
+    _add(store)
+    workspace = MacromoleculeWorkspace(store)
+    kinds = [type(op).__name__ for op in move_ops(workspace, "1ATP", _transform())]
+    assert "MovePockets" not in kinds
+
+
 def test_a_density_map_moves_with_its_protein_and_comes_back_on_undo() -> None:
     from chemsuite.apps.viewer.workspace.maps import MapRecord
 

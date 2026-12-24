@@ -242,11 +242,43 @@ The engine reaches the user: **Structure ▸ Find Pockets…** searches one prot
   list leaves in (`included_of`), hydrogens aside.
 - A duplicated protein takes its original's pockets (`FoundPockets.follow`, the same uids).
 
-## After P1
+## P2 — the pocket drawn, and docked into (built 2026-12-24)
 
-- **P2** — the pocket's surface drawn and colored by property, as MolManager's Pocket Surface did,
-  through `look/surface.py` at `POCKET_QUALITY`; **Dock here**, building a `dock.box.Box` from the
-  pocket's spheres.
+A found pocket becomes something to work with: its wall drawn and colored, and a docking run aimed
+at it. Almost no new machinery — a surface whose source is `pocket` already means "the part of the
+protein's surface within `reach` Å of these points", and a box already comes from a cloud of points
+— so P2 is mostly the wiring, with the alpha sphere centers as what a pocket's extent is.
+
+| File | What it holds |
+|---|---|
+| `workspace/pockets.py` | `box_points`, `KeptPocket.moved`, `FoundPockets.move` |
+| `workspace/surfaces.py` | `site_of_pocket`, and `of_pocket(…, name=…)` |
+| `workspace/superpose.py` | `MovePockets`, in `move_ops` beside `MoveSurfaces` |
+| `ui/pockets.py` | the Surface and Dock here… buttons, `live_pocket` |
+| `commands/pockets/pockets.py` | `draw`, `dock_at` |
+| `commands/dock/dock_dialog.py` | the `Pocket` box source and its chooser |
+
+- **The surface is the wall around the spheres**, cut at the ordinary `skin.REACH` (5 Å) from the
+  alpha sphere centers, not from the lining atoms: the spheres fill the pocket, so the cut follows
+  its shape. It is made through `Surfaces.make` with source `pocket`, which already opens the
+  session's first pocket surface at `POCKET_QUALITY` (Very Fine) — a pocket is small enough for the
+  finest grid, and that is where its detail is. Once made it is an ordinary surface, which the
+  Surfaces pane colors, restyles, hides and deletes; the pane opens with it, so that is in reach.
+  The surface is named for its pocket (**Pocket 3**), not `Pocket 3 Pocket`.
+- **The box goes around the spheres too** (`box.from_points`, the dialog's own padding), rather
+  than around the lining atoms, which would reach a shell further out on every side.
+- **`Pocket` is a box source of its own** in Dock Ligands…, with a chooser of the protein's
+  pockets, best first. It is disabled for a protein with no search and for one edited since its
+  search; nothing else about a run changes, and Save Input Files… and Flexible ▸ Near Box go on
+  working off the same box.
+- **Superposing moves the spheres** (`MovePockets`, undone with the rest of the move): the lining
+  is uids and needs no moving, but the spheres are coordinates, and the surface and box are built
+  from them.
+- **Neither is offered on a stale record**, as looking into one is not: the pocket is no longer
+  where it was found, and the honest answer is to search again.
+
+## After P2
+
 - **P3** — druggability, once the question above is settled; the score and the descriptors to the
   table as columns.
 - **P4** — pockets across a receptor ensemble, which the roadmap's next docking item wants.

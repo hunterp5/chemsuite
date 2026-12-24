@@ -40,6 +40,8 @@ from chemsuite.apps.viewer.dock import control as control_tools
 from chemsuite.apps.viewer.dock import vina
 from chemsuite.apps.viewer.dock.box import PADDING, Box
 from chemsuite.apps.viewer.structure.model import Structure
+from chemsuite.apps.viewer.workspace import pockets
+from chemsuite.apps.viewer.workspace.pockets import KeptPocket
 from chemsuite.apps.viewer.workspace.poses import MMGBSA
 from chemsuite.bridge.protocols import LigandRef
 from chemsuite.chem.io.formats import read_filter, readable
@@ -63,12 +65,15 @@ from . import dock, flexres, gbsa
 #: where the search box comes from
 FOCUSED = "focused"
 SELECTED = "selected"
+POCKET = "pocket"
 WHOLE = "whole"
 TYPED = "typed"
+#: short enough that five of them fit the segmented control without eliding
 SOURCES = (
-    (FOCUSED, "Active Ligand"),
+    (FOCUSED, "Ligand"),
     (SELECTED, "Selection"),
-    (WHOLE, "Whole Protein"),
+    (POCKET, "Pocket"),
+    (WHOLE, "Protein"),
     (TYPED, "Typed"),
 )
 SCORING = ((vina.VINA, "Vina"), (vina.VINARDO, "Vinardo"))
@@ -104,7 +109,10 @@ _last = vina.Options()  # remembered for the session
 
 
 class DockDialog(ToolDialog):
-    def __init__(self, ctx: ViewerContext) -> None:
+    """Dock Ligands…. *pocket*, a protein and the number of one of the pockets found in it,
+    opens the dialog on that pocket with the box around it (the Pockets pane's Dock here…)."""
+
+    def __init__(self, ctx: ViewerContext, pocket: tuple[str, int] | None = None) -> None:
         super().__init__(dialog_parent(ctx), "Dock Ligands", guide="dock")
         self.ctx = ctx
         # before any field: refresh() keeps it up to date, and the fields set that going
@@ -120,7 +128,7 @@ class DockDialog(ToolDialog):
         self.protein = QComboBox()
         for id, name in proteins(ctx):
             self.protein.addItem(name, id)
-        chosen = shown_protein(ctx)
+        chosen = pocket[0] if pocket is not None else shown_protein(ctx)
         if chosen is not None and self.protein.findData(chosen) >= 0:
             self.protein.setCurrentIndex(self.protein.findData(chosen))
         inputs.row("Protein", self.protein)
@@ -167,14 +175,24 @@ class DockDialog(ToolDialog):
             "record is docked under the name the file gives it.",
         )
 
-        where = self.section("Box")
+        where = self._box_section = self.section("Box")
         self.source = Segmented(SOURCES, FOCUSED)
         where.row(
             "Around",
             self.source,
-            help="The ligand the viewer has active, whatever is selected there, the whole "
-            "protein, or a center and size of your own.",
+            help="The ligand the viewer has active, whatever is selected there, one of the "
+            "pockets found in the protein (Structure ▸ Find Pockets…), the whole protein, or a "
+            "center and size of your own.",
         )
+        self.pocket = QComboBox()
+        self._pocket_protein = object()  # no protein's pockets listed yet
+        where.row(
+            "Pocket",
+            self.pocket,
+            help="The box goes around this pocket's alpha spheres, which fill it, rather than "
+            "around the atoms lining it.",
+        )
+        self._fill_pockets()
         self.padding = QDoubleSpinBox()
         self.padding.setRange(0.0, 20.0)
         self.padding.setSingleStep(0.5)
@@ -280,6 +298,13 @@ class DockDialog(ToolDialog):
         if not ctx.bridge.structure_columns():  # nothing to dock from the table
             self.where.set_value(dock.TEXT)
             self.where.set_enabled(dock.TABLE, False, "No table with a structure column is open.")
+        if pocket is not None:  # Dock here…, from the Pockets pane
+            self._fill_pockets()
+            at = self.pocket.findData(pocket[1])
+            if at >= 0:
+                self.pocket.setCurrentIndex(at)
+                self.source.set_value(POCKET)
+        self.pocket.currentIndexChanged.connect(lambda *_: self._update())
         self._update()
 
     # -- the box ------------------------------------------------------------------------------
@@ -336,6 +361,14 @@ class DockDialog(ToolDialog):
             cx, cy, cz = (float(field.value()) for field in self.center)
             sx, sy, sz = (float(field.value()) for field in self.size)
             return Box((cx, cy, cz), (sx, sy, sz))
+        if self.source.value() == POCKET:
+            found = self._found_pockets()
+            index = self.pocket.currentData()
+            if not isinstance(index, int) or not 0 <= index < len(found):
+                return None
+            return box_tools.from_points(
+                pockets.box_points(found[index]), padding=float(self.padding.value())
+            )
         s, atoms = self._atoms()
         if s is None or atoms is None or not atoms.any():
             return None
@@ -374,8 +407,45 @@ class DockDialog(ToolDialog):
             self.control.setCurrentIndex(max(0, self.control.findData(kept)))
         self._method_section.set_row_visible(self.control, self.control.count() > 1)
 
+    def _fill_pockets(self) -> None:
+        """The chosen protein's found pockets, best first; the one chosen stays chosen where it
+        is still there. A protein edited since its search offers none: what it found is no
+        longer what is there."""
+        protein = self.protein.currentData()
+        if protein == self._pocket_protein:
+            return
+        self._pocket_protein = protein
+        kept = self.pocket.currentData()
+        self.pocket.clear()
+        for index, one in enumerate(self._found_pockets()):
+            volume = one.measures.get("volume", 0.0)
+            self.pocket.addItem(f"{one.name}  {volume:,.0f} Å³", index)
+        if isinstance(kept, int):
+            self.pocket.setCurrentIndex(max(0, self.pocket.findData(kept)))
+
+    def _found_pockets(self) -> tuple[KeptPocket, ...]:
+        """The pockets the chosen protein was found to have, none where it has not been
+        searched, is not open, or has been edited since."""
+        protein = self.protein.currentData()
+        workspace = macromolecule_workspace(self.ctx)
+        if not isinstance(protein, str) or not workspace.started:
+            return ()
+        record = workspace.pockets.of(protein)
+        shown = workspace.session().display(protein)
+        if record is None or shown is None or pockets.stale(record, shown.structure):
+            return ()
+        return record.found
+
     def _update(self) -> None:
         self._fill_control()
+        self._fill_pockets()
+        found = self._found_pockets()
+        self.source.set_enabled(
+            POCKET,
+            bool(found),
+            "No pockets have been found in this protein (Structure ▸ Find Pockets…).",
+        )
+        self._box_section.set_row_visible(self.pocket, self.source.value() == POCKET)
         kind = self.where.value()
         for field, shown in (
             (self.structure, kind == dock.TABLE),
@@ -722,8 +792,8 @@ def _number(low: float, high: float, value: float = 0.0) -> QDoubleSpinBox:
     return field
 
 
-def open_dock(ctx: ViewerContext):
-    return ctx.show_dialog(DockDialog(ctx))
+def open_dock(ctx: ViewerContext, pocket: tuple[str, int] | None = None):
+    return ctx.show_dialog(DockDialog(ctx, pocket))
 
 
 def open_rescore(ctx: ViewerContext):

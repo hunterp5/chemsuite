@@ -24,9 +24,10 @@ in.
 
 A pocket names its lining atoms **by uid**, as the engine does, so an edit elsewhere in the
 protein leaves it on the same atoms; a record one of whose lining atoms is gone is stale
-(:func:`stale`), shown with a warning and never focused. Its alpha spheres are kept too,
-because the surface and the docking box of P2 are built from them; their coordinates are saved
-to three decimals, as a surface's are.
+(:func:`stale`), shown with a warning and never focused. Its alpha spheres are kept too, because
+the pocket's extent is taken from them (:func:`box_points`): its wall is the surface cut near
+them, and a docking run's search box is built around them. Their coordinates are saved to three
+decimals, as a surface's are, and superposing the protein moves them (:meth:`FoundPockets.move`).
 
 They are saved under ``pockets`` of the protein workspace's state, a list of records. A record
 keeps naming its protein while the protein is gone, so undoing a protein's removal brings its
@@ -38,7 +39,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -63,6 +64,12 @@ class KeptPocket:
     @property
     def measures(self) -> dict[str, float]:
         return self.pocket.measures
+
+    def moved(self, transform: np.ndarray) -> KeptPocket:
+        """The pocket with its alpha spheres moved by *transform* (4×4, Å): the protein was
+        superposed, and the spheres are coordinates where its lining is uids."""
+        moved = self.pocket.sphere_xyz @ transform[:3, :3].T + transform[:3, 3]
+        return replace(self, pocket=replace(self.pocket, sphere_xyz=frozen(moved)))
 
     def to_json(self) -> dict[str, Any]:
         found = self.pocket
@@ -230,6 +237,16 @@ class FoundPockets:
         if found is not None:
             self._kept[copy] = PocketRecord(copy, found.options, found.found, found.searched)
 
+    def move(self, protein: str, transform: np.ndarray) -> None:
+        """Move the alpha spheres of *protein*'s pockets by *transform* (4×4, Å), so the
+        surface and the search box a pocket gives stay on the pocket."""
+        found = self._kept.get(protein)
+        if found is None or not found.found:
+            return
+        moved = tuple(kept.moved(transform) for kept in found.found)
+        self._kept[protein] = replace(found, found=moved)
+        self.changed.emit(protein)
+
     # -- saving ---------------------------------------------------------------------------------
     def load(self, saved: Any) -> None:
         """The records *saved* lists, damaged entries left out."""
@@ -262,6 +279,12 @@ def lining_atoms(structure: Structure, kept: KeptPocket) -> np.ndarray:
     mask = np.zeros(structure.n_atoms, bool)
     mask[index[index >= 0]] = True
     return mask
+
+
+def box_points(kept: KeptPocket) -> np.ndarray:
+    """What a pocket's extent is taken from: its alpha sphere centers (m, 3), the points a
+    surface is cut near and a docking box is built around."""
+    return np.asarray(kept.pocket.sphere_xyz, dtype=float).reshape(-1, 3)
 
 
 def stale(record: PocketRecord, structure: Structure) -> bool:

@@ -32,7 +32,7 @@ from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.dock import dock, dock_dialog
 from chemsuite.apps.viewer.commands.viewer_host import ViewerHost
 from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace, open_viewer, say
-from chemsuite.apps.viewer.dock import export
+from chemsuite.apps.viewer.dock import box, export
 from chemsuite.apps.viewer.dock import run as dock_run
 from chemsuite.apps.viewer.dock.vina import Pose
 from chemsuite.apps.viewer.prepare import pipeline
@@ -125,6 +125,63 @@ def test_the_box_comes_from_the_atoms_it_is_asked_for(opened) -> None:
     assert typed is not None
     assert typed.center == pytest.approx((1.0, 2.0, 3.0))
     assert typed.size == pytest.approx((15.0, 15.0, 15.0))
+    dialog.close()
+
+
+def test_the_box_goes_around_a_found_pocket(opened) -> None:
+    """P2: the pockets found in the protein are a box source of their own, the box around the
+    alpha spheres that fill the pocket rather than the atoms lining it."""
+    from chemsuite.apps.viewer.pockets import Options, find_pockets
+    from chemsuite.apps.viewer.workspace.pockets import box_points, record_of
+
+    ctx = viewer_context(opened)
+    workspace = macromolecule_workspace(ctx)
+    without = dock_dialog.DockDialog(ctx)
+    assert not without.source.buttons[dock_dialog.POCKET].isEnabled()
+    assert "Find Pockets" in without.source.buttons[dock_dialog.POCKET].toolTip()
+    without.close()
+
+    shown = workspace.session().display("1CRN")
+    found = find_pockets(shown.structure, Options(samples=400, fewest_spheres=10))
+    assert len(found) > 1
+    workspace.pockets.put(record_of("1CRN", found))
+
+    dialog = dock_dialog.DockDialog(ctx)
+    assert dialog.source.buttons[dock_dialog.POCKET].isEnabled()
+    assert dialog.pocket.count() == len(found)
+    assert dialog.pocket.itemText(0).startswith("Pocket 1")
+    dialog.source.set_value(dock_dialog.POCKET)
+    kept = workspace.pockets.of("1CRN").found
+    first = dialog.box()
+    assert first == box.from_points(box_points(kept[0]), padding=dialog.padding.value())
+    assert first.holds(box_points(kept[0]))
+    dialog.pocket.setCurrentIndex(1)
+    assert dialog.box() == box.from_points(box_points(kept[1]), padding=dialog.padding.value())
+    assert dialog.box() != first
+    assert [field.value() for field in dialog.center] == pytest.approx(
+        [round(v, 2) for v in dialog.box().center], abs=0.01
+    ), "the dialog shows the box the pocket gives"
+    dialog.close()
+
+
+def test_a_pocket_of_an_edited_protein_is_not_offered_as_a_box(opened) -> None:
+    from chemsuite.apps.viewer.pockets import Options, find_pockets
+    from chemsuite.apps.viewer.structure import edit as edits
+    from chemsuite.apps.viewer.workspace.pockets import lining_atoms, record_of
+
+    ctx = viewer_context(opened)
+    workspace = macromolecule_workspace(ctx)
+    session = workspace.session()
+    shown = session.display("1CRN")
+    found = find_pockets(shown.structure, Options(samples=400, fewest_spheres=10))
+    workspace.pockets.put(record_of("1CRN", found))
+    lining = lining_atoms(shown.structure, workspace.pockets.of("1CRN").found[0])
+    assert session.edit("Delete", {"1CRN": edits.delete(shown.structure, lining)})
+
+    dialog = dock_dialog.DockDialog(ctx)
+    assert not dialog.source.buttons[dock_dialog.POCKET].isEnabled()
+    assert dialog.pocket.count() == 0
+    assert dialog.source.value() != dock_dialog.POCKET
     dialog.close()
 
 

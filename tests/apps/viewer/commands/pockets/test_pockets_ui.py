@@ -14,7 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Structure ▸ Find Pockets… on 3HTB: the dialog, the job, what is kept with the document, the
-pane it opens, and looking into a pocket (POCKET_PLAN, P1).
+pane it opens, looking into a pocket (POCKET_PLAN, P1), and what is then done with one: its
+wall drawn as a surface, and Dock here… (P2).
 
 The engine itself is tested in ``tests/apps/viewer/pockets``; these tests are the bridge.
 """
@@ -29,6 +30,7 @@ from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.pockets import pockets
 from chemsuite.apps.viewer.commands.pockets.pockets_dialog import FindPocketsDialog
 from chemsuite.apps.viewer.commands.window import macromolecule_workspace, open_viewer
+from chemsuite.apps.viewer.dock import box
 from chemsuite.apps.viewer.pockets import Options
 from chemsuite.apps.viewer.structure import edit as edits
 from chemsuite.apps.viewer.ui.pockets import PocketsPanel
@@ -167,6 +169,50 @@ def test_looking_into_a_pocket_focuses_its_lining(opened, qtbot) -> None:
     drawn = set(shown.structure.uid[lining & shown.active].tolist())
     assert set(session.focus_area["3HTB"]) == drawn and drawn
     assert shown.ghost.any(), "what is not the pocket is faded"
+
+
+def test_drawing_a_pocket_makes_its_wall_a_surface_and_opens_the_surfaces_pane(
+    opened, qtbot, said
+) -> None:
+    from chemsuite.apps.viewer.commands import open_panes
+    from chemsuite.apps.viewer.workspace import surfaces as made
+
+    searched(opened, qtbot)
+    ctx = viewer_context(opened)
+    session = macromolecule_workspace(ctx).session()
+    drawn = pockets.draw(ctx, "3HTB", 1)
+    assert drawn is not None
+    assert drawn.name == "Pocket 2" and drawn.protein == "3HTB"
+    assert drawn.source == made.POCKET
+    assert list(session.surfaces) == [drawn]
+    assert said[-1] == "Pocket 2 of 3HTB drawn"
+    assert ctx.find_panel(open_panes.SURFACES_ID) is not None, "where it is colored"
+
+
+def test_a_pocket_that_is_not_there_is_neither_drawn_nor_docked_into(opened, qtbot, said) -> None:
+    searched(opened, qtbot)
+    ctx = viewer_context(opened)
+    assert pockets.draw(ctx, "3HTB", 99) is None
+    assert said[-1] == "That pocket is not there to draw"
+    assert pockets.dock_at(ctx, "4XYZ", 0) is None
+    assert said[-1] == "That pocket is not there to dock into"
+    assert not list(macromolecule_workspace(ctx).session().surfaces)
+
+
+def test_dock_here_opens_the_dialog_on_the_pocket(opened, qtbot) -> None:
+    from chemsuite.apps.viewer.commands.dock import dock_dialog
+    from chemsuite.apps.viewer.workspace.pockets import box_points
+
+    searched(opened, qtbot)
+    ctx = viewer_context(opened)
+    dialog = pockets.dock_at(ctx, "3HTB", 2)
+    assert isinstance(dialog, dock_dialog.DockDialog)
+    assert dialog.protein.currentData() == "3HTB"
+    assert dialog.source.value() == dock_dialog.POCKET
+    assert dialog.pocket.currentData() == 2 and dialog.pocket.currentText().startswith("Pocket 3")
+    kept = found(opened).of("3HTB").found[2]
+    assert dialog.box() == box.from_points(box_points(kept), padding=dialog.padding.value())
+    dialog.close()
 
 
 def test_the_pane_is_listed_in_the_panels_menu_and_reopens_with_the_document(opened, qtbot) -> None:

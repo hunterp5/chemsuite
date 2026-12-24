@@ -23,6 +23,11 @@ structure the job was given — an edit under a running search makes its answer 
 The result is stored and never worked out again: the clustering is measured
 (`docs/pockets/p0-review.md`) and may change between versions, so a document opens with the
 pockets it was saved with.
+
+What is then done with a pocket is here too, since the pane asks for it rather than reaching for
+a command of its own: :func:`draw` makes its wall a surface (an ordinary surface once made, so
+the Surfaces pane colors and restyles it), and :func:`dock_at` opens Dock Ligands… with the
+search box around it. Neither is offered on a protein edited since its search.
 """
 
 from __future__ import annotations
@@ -31,7 +36,12 @@ from datetime import datetime
 
 from chemsuite.apps.viewer.pockets import Options, find_pockets
 from chemsuite.apps.viewer.structure.model import Structure
-from chemsuite.apps.viewer.workspace.pockets import FoundPockets, record_of
+from chemsuite.apps.viewer.workspace.pockets import (
+    FoundPockets,
+    KeptPocket,
+    record_of,
+    stale,
+)
 from chemsuite.ui.shell.jobs import QUICK
 
 from ..context import ViewerContext
@@ -76,6 +86,53 @@ def keep(ctx: ViewerContext, protein: str, given: Structure, found) -> str:
     return f"{len(found)} pocket{'s' if len(found) != 1 else ''} in {name}"
 
 
+def draw(ctx: ViewerContext, protein: str, index: int):
+    """Draw the wall of pocket *index* of *protein* as a surface, and open the Surfaces pane,
+    where it is colored and restyled like any other."""
+    from chemsuite.apps.viewer.workspace import surfaces as made
+
+    from .. import open_panes
+
+    workspace = macromolecule_workspace(ctx)
+    kept = _pocket(ctx, protein, index)
+    session = workspace.session() if workspace.started else None
+    site = None if kept is None or session is None else made.site_of_pocket(session, protein, kept)
+    if kept is None or session is None or site is None:
+        say(ctx, "That pocket is not there to draw")
+        return None
+    record = made.of_pocket(session, site, name=kept.name)
+    open_panes.show_surfaces(ctx)
+    say(ctx, f"{kept.name} of {_name(ctx, protein)} drawn")
+    return record
+
+
+def dock_at(ctx: ViewerContext, protein: str, index: int):
+    """Dock into pocket *index* of *protein*: the Dock Ligands dialog, its search box around
+    that pocket's alpha spheres."""
+    from .. import open_panes
+
+    if _pocket(ctx, protein, index) is None:
+        say(ctx, "That pocket is not there to dock into")
+        return None
+    return open_panes.open_dock(ctx, pocket=(protein, index))
+
+
+def _pocket(ctx: ViewerContext, protein: str, index: int) -> KeptPocket | None:
+    """Pocket *index* of *protein*, where it is there and its protein has not been edited since
+    the search; None otherwise."""
+    record = kept_pockets(ctx).of(protein)
+    workspace = macromolecule_workspace(ctx)
+    shown = workspace.session().display(protein) if workspace.started else None
+    if record is None or shown is None or not 0 <= index < len(record.found):
+        return None
+    return None if stale(record, shown.structure) else record.found[index]
+
+
+def _name(ctx: ViewerContext, protein: str) -> str:
+    asset = ctx.store.assets.get(protein)
+    return asset.name if asset is not None else protein
+
+
 def _model(ctx: ViewerContext, protein: str) -> int:
     """The model the viewer is showing of *protein* (0 where it is not open)."""
     workspace = macromolecule_workspace(ctx)
@@ -95,6 +152,8 @@ def show_pockets(ctx: ViewerContext):
         macromolecule_workspace(ctx).session(),
         kept_pockets(ctx),
         search=lambda: open_find_pockets(ctx),
+        surface=lambda protein, index: draw(ctx, protein, index),
+        dock=lambda protein, index: dock_at(ctx, protein, index),
     )
     ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
     return panel

@@ -41,13 +41,15 @@ whether that ligand's search should have more threads is unmeasured.
   (P0, 2026-12-23, the second clustering pass 2026-12-24) and it is **in the app** since P1
   (2026-12-24): Structure ▸ Find Pockets… searches one protein, the Pockets pane lists what it
   found ranked under its protein, clicking one looks into it, and what is found is kept with the
-  document and never searched again on opening. On
+  document and never searched again on opening. **P2 (2026-12-24)** draws a pocket's wall as a
+  surface at Very Fine and docks into it, the search box around its alpha spheres
+  (Dock Ligands… ▸ Around ▸ Pocket). On
   the 48 bound structures of the PocketPicker set it finds the ligand's own site somewhere in its
   list for 43 of them and ranks it first for 32 — level with or ahead of fpocket's clustering once
   both are ranked by the same rule, where one clustering pass was 10 points behind it. **All four
   gates are met on the Mac**, P0-d is owed on the PC, and five open, shallow sites are missed for a
-  reason measured at the ligand; the surface and **Dock here** are P2, the druggability score P3,
-  and pockets across a receptor ensemble P4.
+  reason measured at the ligand; the druggability score is P3 and pockets across a receptor
+  ensemble P4.
 - **Receptor ensembles and consensus scoring**: ligand ensembles already dock (one conformer each by
   default, capped); several receptor conformations and a consensus across scoring functions are not
   built.

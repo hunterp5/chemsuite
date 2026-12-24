@@ -43,6 +43,7 @@ from ..look.legend import RGB
 from ..look.surface import DEFAULT_OPTIONS, POCKET_QUALITY, SurfaceOptions
 from ..structure.model import AMINO, NUCLEIC
 from .md_runs import Records
+from .pockets import KeptPocket, box_points
 
 if TYPE_CHECKING:
     from .session import WorkbenchSession
@@ -327,9 +328,21 @@ def site_of_pose(session: WorkbenchSession) -> Site | None:
     return Site(session.pose.name, points_of(shown.xyz[mask]), "Pose") if mask.any() else None
 
 
-def of_pocket(session: WorkbenchSession, site: Site) -> SurfaceRecord:
-    """The wall of the pocket at *site*."""
-    return session.surfaces.make(site.protein, f"{site.name} Pocket", POCKET, near=site.near)
+def site_of_pocket(session: WorkbenchSession, protein: str, kept: KeptPocket) -> Site | None:
+    """The site of a found pocket (:mod:`.pockets`): its alpha spheres fill it, so the wall is
+    the part of the protein's surface near their centers."""
+    shown = session.display(protein)
+    if shown is None or not kept.pocket.spheres:
+        return None
+    return Site(protein, points_of(box_points(kept)), kept.name)
+
+
+def of_pocket(session: WorkbenchSession, site: Site, name: str = "") -> SurfaceRecord:
+    """The wall of the pocket at *site*, called *name* (by default the site's, as a ligand's
+    pocket is: ``ATP Pocket``)."""
+    return session.surfaces.make(
+        site.protein, name or f"{site.name} Pocket", POCKET, near=site.near
+    )
 
 
 def near_selection(session: WorkbenchSession) -> list[SurfaceRecord]:

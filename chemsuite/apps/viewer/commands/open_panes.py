@@ -125,10 +125,12 @@ def family_regions(ctx: ViewerContext):
     return run(ctx)
 
 
-def open_dock(ctx: ViewerContext):
+def open_dock(ctx: ViewerContext, pocket: tuple[str, int] | None = None):
+    """Dock Ligands…, its search box around the found *pocket* (a protein and the number of one
+    of its pockets) where one is named."""
     from .dock.dock_dialog import open_dock as show
 
-    return show(ctx)
+    return show(ctx, pocket)
 
 
 def open_rescore(ctx: ViewerContext):
