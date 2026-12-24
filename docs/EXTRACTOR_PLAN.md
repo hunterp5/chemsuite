@@ -64,7 +64,8 @@ far (`pages`, `workspace`, `ui`, `commands`). Also shared: `ui/widgets/status_st
 **Built 2026-12-23**: `docs/extractor/m2-review.md`. Three changes. Text with its positions, line
 paths and the patent's XML text move to M4, where they are first used. A patent's drawings are
 split by their ChemDraw files, which are also the second opinion; the MOL files are not used. The
-window lists what was found; M3 replaces the list. **Still open: publishing the weights.**
+window lists what was found; M3 replaces the list. The weights were published the same day
+(release `extractor-weights-1`).
 
 - `pages`: render pages, text with positions and line paths through **pypdfium2** (never PyMuPDF:
   AGPL). The USPTO zip gives XML text, pictures, MOL and CDX (read by `chem/sketch/cdx.py`). Both

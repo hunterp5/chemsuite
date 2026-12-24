@@ -42,9 +42,7 @@ Items older than December were carried over and not all rechecked.
 ## The two machines
 
 - **After pulling extractor's M2:** run `pip install -e .[dev]` again (onnxruntime, pypdfium2).
-- **extractor's recognition models** are not published yet, so its download fails. Until then use
-  Extract ▸ Install Models from Folder… with `samples/ocsr/onnx` (on the Mac only). M2 has not been
-  tried on Windows or Linux.
+- **extractor's M2** has not been tried on Windows or Linux.
 - **After pulling the suite's folders (S6):** run `pip install -e .[dev]` again, and delete leftover
   `chemsuite/{simulate,protein}` and `tests/{simulate,protein}` folders. They hold only `__pycache__`
   but still import as empty packages.
