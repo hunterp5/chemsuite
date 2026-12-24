@@ -309,7 +309,7 @@ Two more things were settled on the way, both of them P0 readings that scoring e
 | `pockets/alpha.py` | `APOLAR_CONTACTS = 3`, the apolar test fpocket's own proportions give |
 | `pockets/find.py` | `hydrophobicity` and `polarity` per pocket, `_add_druggability` over them |
 | `ui/pockets.py` | the **Drug** column, and `—` for a search from before it |
-| `scripts/review/pocket_bench.py` | the `drug` and `site` steps the review is measured with |
+| `scripts/review/pocket_bench.py` | the `drug`, `site` and `merge` steps the review is measured with |
 
 - **The ranking does not change.** It is still the alpha sphere count, which is what P0-a and P0-b
   were measured against; druggability is a column beside it.
@@ -320,10 +320,12 @@ Two more things were settled on the way, both of them P0 readings that scoring e
   the benchmark's pockets agree within 0.05 and 96.2% on the side of 0.5, with a tail that neither
   a different normalization nor refitting the constants explains.
 - **What the score inherits from the clustering:** with the apolar test fixed, 1ATP's ATP site
-  measures what fpocket measures there (density 39.07 against 38.95), but our clusters still reach
-  further (202 spheres against 106) and our run holds a denser pocket than it — PKA's myristyl
-  pocket — so the normalization reads the ATP site at 0.18. P0's gates are about finding sites and
-  are frozen; the open question is in `HANDOFF.md`.
+  measures what fpocket measures there (density 39.07 against 38.95), but our clusters hold about
+  1.6 times the spheres and our run holds a denser pocket than it — PKA's myristyl pocket — so
+  the normalization reads the ATP site at 0.18. **That was measured out** (`pocket_bench.py
+  merge`): the second pass is not the cause, no joining distance both matches fpocket's extent and
+  finds sites, and the denser sphere set cannot be thinned without losing sites. Nothing changed;
+  the score is read against the protein's other pockets.
 - **Not done here:** the score and the descriptors to the table as columns over the bridge.
 
 ## After P3

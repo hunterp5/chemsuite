@@ -226,14 +226,14 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
   short leaves a **partial** library that the next run screens without a word: a stopped `aces` left
   470 of 1,100 compounds. It reports `cached` and the names it found but never checks them against
   the library it was asked for. Delete the file if a screen was interrupted (the stopped one was).
-- **The pocket clustering reaches further than fpocket's** (found 2026-12-24, P3): on 1ATP our
-  ATP-site pocket holds 202 alpha spheres to fpocket's 106 and 19 polar lining residues to its 14.
-  Finding sites is unaffected (P0's gates are frozen and still met with room to spare), but a
-  pocket merged with the ground around it scores lower for druggability, and the score is read
-  against the protein's other pockets. The measurement that would settle whether
-  `cluster.merge_touching` is too generous: our cluster extent against fpocket's pocket by pocket
-  on the benchmark set, which `scripts/review/pocket_bench.py drug` now has the plumbing for. The
-  apolar-test half of this was a real defect and is fixed (`docs/pockets/p3-review.md`).
+- **Our pockets hold about 1.6 times the alpha spheres fpocket's do** at the same site (measured
+  2026-12-24, P3, `scripts/review/pocket_bench.py merge`). Not a defect to fix: the second
+  clustering pass is not the cause (switched off they are still 1.59 times), no joining distance
+  both matches fpocket's extent and finds sites, and the extra is a denser sphere set rather than
+  a wider reach (1.40 times as many spheres in the same space, 14% of ours outside fpocket's
+  cloud) which cannot be thinned without losing sites — dropping vertices within 0.05 Å of another
+  costs 6.3 points of Top-1. The consequence is that druggability is to be read against the
+  protein's other pockets, which `docs/pockets/p3-review.md` and the user guide both say.
 - `scripts/screenshot.py` stops at `window.edit_current_structure()`, which no longer exists.
 - Edit ▸ Select All after clicking a column header stays in column mode: Delete Selection does nothing.
 - The Layout and Log buttons keep white text after switching to the light theme while running.

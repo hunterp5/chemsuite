@@ -706,6 +706,92 @@ def _combinations(args) -> list[Options]:
     ]
 
 
+#: Å: how near one of fpocket's pocket centers must come to one of our alpha spheres to count as
+#: lying inside our pocket
+INSIDE = 2.0
+
+
+def step_merge(args) -> None:
+    """How our clusters line up with fpocket's, one option set a row.
+
+    The question is whether `cluster.merge_touching` joins what fpocket keeps apart: a pocket of
+    ours that holds two or more of fpocket's pocket centers has merged two of its sites. Beside
+    it, what any such change would cost: the site-finding rates P0's gates are written on, and
+    what the ligand's own site then scores for druggability, which is what asked the question
+    (`docs/pockets/p3-review.md`).
+
+    fpocket's own run is the cached one (`out/fpocket-strip.json`), so this step needs no
+    fpocket binary and compares against the very run P0 was measured against.
+    """
+    cached = OUT / "fpocket-strip.json"
+    if not cached.exists():
+        raise SystemExit(f"no fpocket run at {cached}: run `run --engine fpocket` first")
+    theirs_all = json.loads(cached.read_text())
+    loaded = []
+    for entry in read_set():
+        if entry.code not in theirs_all:
+            continue
+        structure = load(entry.code)
+        xyz, copies = site_xyz(structure, entry)
+        theirs = np.asarray(theirs_all[entry.code]["centers"], dtype=float).reshape(-1, 3)
+        loaded.append((entry, apo(structure, entry), xyz, copies, theirs))
+    print(f"\n{len(loaded)} structures, stripped, against the cached fpocket run\n")
+    measures = list(_rates([]))
+    head = f"{'join':>5s} {'fewest':>6s} {'rejoin':>6s} {'touch':>5s} {'under':>5s}"
+    head += "".join(f"{m:>9s}" for m in measures)
+    head += f" {'merged':>7s} {'theirs in':>10s} {'ours÷theirs':>12s} {'site drug':>10s}"
+    print(head)
+    print("-" * len(head))
+    for options in _combinations(args):
+        ranks: list[tuple[int, int]] = []
+        merged = covered = their_total = 0
+        ratios: list[float] = []
+        site_scores: list[float] = []
+        for _entry, receptor, xyz, copies, theirs in loaded:
+            found = list(find_pockets(receptor, options))
+            rank, _apart = rank_of_site([p.center.tolist() for p in found], xyz)
+            ranks.append((rank, copies))
+            if rank:
+                site_scores.append(found[rank - 1].measures["druggability"])
+            their_total += len(theirs)
+            for pocket in found:
+                spheres = np.asarray(pocket.sphere_xyz, dtype=float).reshape(-1, 3)
+                if not len(spheres) or not len(theirs):
+                    continue
+                near = np.linalg.norm(theirs[:, None, :] - spheres[None, :, :], axis=-1).min(axis=1)
+                held = int((near <= INSIDE).sum())
+                if held >= 2:
+                    merged += 1
+                    covered += held
+                elif held == 1:
+                    j = int(np.argmin(near))
+                    their_spheres = (
+                        float(theirs_all[_entry.code]["spheres"][j])
+                        if ("spheres" in theirs_all[_entry.code])
+                        else 0.0
+                    )
+                    if their_spheres > 0:
+                        ratios.append(pocket.measures["spheres"] / their_spheres)
+        rate = _rates(ranks)
+        row = (
+            f"{options.join:5.2f} {options.fewest_spheres:6d} {options.rejoin:6.2f} "
+            f"{options.rejoin_touches:5d} {options.rejoin_under:5d}"
+        )
+        row += "".join(f"{rate[m]:9.1f}" for m in measures)
+        ratio = float(np.median(ratios)) if ratios else float("nan")
+        row += (
+            f" {merged:7d} {covered}/{their_total:>5d} {ratio:12.2f} "
+            f"{float(np.median(site_scores)) if site_scores else float('nan'):10.3f}"
+        )
+        print(row)
+    print(
+        f"\nmerged: our pockets holding two or more of fpocket's centers (within {INSIDE:.0f} Å "
+        f"of one of our spheres); theirs in: how many of fpocket's pockets those swallow, of all "
+        f"of them; ours÷theirs: the median sphere count where one of ours holds one of theirs; "
+        f"site drug: the median druggability of the ligand's own site"
+    )
+
+
 def step_sweep(args) -> None:
     """Our engine over the whole set, once per option set, scored in memory.
 
@@ -783,6 +869,13 @@ def main() -> None:
     p_drug.add_argument("--again", action="store_true", help="redo what is already done")
     p_site = steps.add_parser("site")
     p_site.add_argument("--again", action="store_true", help="redo what is already done")
+    p_merge = steps.add_parser("merge")
+    p_merge.add_argument("--hetero", default="strip", choices=["strip", "keep"])
+    p_merge.add_argument("--join", type=float, nargs="+", default=[Options().join])
+    p_merge.add_argument("--fewest", type=int, nargs="+", default=[Options().fewest_spheres])
+    p_merge.add_argument("--rejoin", type=float, nargs="+", default=[Options().rejoin])
+    p_merge.add_argument("--touches", type=int, nargs="+", default=[Options().rejoin_touches])
+    p_merge.add_argument("--under", type=int, nargs="+", default=[Options().rejoin_under])
     p_sweep = steps.add_parser("sweep")
     p_sweep.add_argument("--hetero", default="strip", choices=["strip", "keep"])
     p_sweep.add_argument("--join", type=float, nargs="+", default=[Options().join])
@@ -797,6 +890,7 @@ def main() -> None:
         "score": step_score,
         "drug": step_drug,
         "site": step_site,
+        "merge": step_merge,
         "sweep": step_sweep,
     }[args.step](args)
 

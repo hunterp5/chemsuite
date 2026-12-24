@@ -208,11 +208,51 @@ Given d1 = 1.0 the same pocket would score 0.75.
 
 So the number to read is comparative, and the published model means it that way: **a pocket is
 scored against the other pockets of its own protein.** Finding one more hydrophobic pocket than
-fpocket did lowers every other pocket's score, and our clusters also reach further than fpocket's
-(202 spheres against 106 here, 19 polar lining residues against 14), which brings in polar ground
-around a site. P0 measured the clustering on *finding* sites, where it is level with fpocket or
-ahead, and its gates are frozen; whether the merge pass is too generous is the open question, and
-it is in `HANDOFF.md`.
+fpocket did lowers every other pocket's score.
+
+## Are our clusters too big? Measured, and the answer is to change nothing
+
+Our pockets hold about 1.6 times the alpha spheres fpocket's do at the same site, which is what
+makes the comparison above read oddly. `pocket_bench.py merge` asks whether the clustering is at
+fault, against the cached fpocket run on the same 48 structures: a pocket of ours holding two or
+more of fpocket's pocket centers has merged two of its sites.
+
+| join | rejoin | touches | Top-n | Top-1 | our pockets merging two of theirs | of their 739 | ours ÷ theirs |
+|---|---|---|---|---|---|---|---|
+| 1.73 | **2.5** | **12** | **72.9** | **66.7** | 19 | 41 | 1.71 |
+| 1.73 | off | — | 58.3 | 54.2 | 15 | 31 | 1.59 |
+| 1.73 | 2.0 | 12 | 58.3 | 54.2 | 16 | 33 | 1.59 |
+| 1.73 | 2.5 | 20 | 60.4 | 56.2 | 16 | 33 | 1.65 |
+| 1.40 | 2.5 | 12 | 54.2 | 47.9 | 6 | 13 | 1.52 |
+| 1.55 | 2.5 | 12 | 58.3 | 54.2 | 12 | 25 | 1.58 |
+| 1.90 | 2.5 | 12 | 62.5 | 60.4 | 33 | 68 | 1.83 |
+| 2.10 | 2.5 | 12 | 70.8 | 60.4 | 48 | 108 | 1.95 |
+
+**The second pass is not the cause.** Switched off, our clusters are still 1.59 times fpocket's,
+and the cost is 12.5 points of Top-1. Tightening it costs almost as much. No joining distance both
+matches fpocket's extent and finds sites: 1.73 Å is the best of them, which is what P0 measured.
+Only 41 of fpocket's 739 pockets (5.5%) end up inside a pocket of ours that holds another, so
+wholesale merging of two sites is rare.
+
+**Where the size actually comes from.** Over the 352 pockets of ours that sit on one of fpocket's,
+sphere by sphere: in the *same space* we hold **1.40 times** as many alpha spheres, and only
+**14%** of our spheres lie outside fpocket's own cloud. It is a denser sphere set, not a wider
+reach. Some of that density is duplication — 6% of our vertices are within 0.05 Å of another,
+which co-spherical atoms produce — but **removing them makes the engine worse**, because the
+sphere floor was swept against the set as it is:
+
+| drop vertices within | Top-n | Top-1 | the ligand's site, median | at or above 0.5 |
+|---|---|---|---|---|
+| **nothing (as it is)** | **72.9** | **66.7** | 0.532 | 51% |
+| 0.05 Å | 64.6 | 60.4 | 0.478 | 49% |
+| 0.20 Å | 58.3 | 58.3 | 0.618 | 56% |
+| 0.50 Å | 43.8 | 37.5 | 0.678 | 59% |
+
+**So nothing changes.** The sphere set and `fewest_spheres = 35` are a measured pair, and pulling
+on either end loses sites, which is what a pocket finder is for. The consequence for druggability
+is a caveat, not a defect: our pockets are somewhat larger than fpocket's, so their polarity reads
+a little higher and their hydrophobic density a little lower, and the score is to be read against
+the protein's other pockets rather than as an absolute.
 
 ## What the score does not say
 
@@ -231,10 +271,13 @@ it is in `HANDOFF.md`.
 python scripts/review/pocket_bench.py fetch
 python scripts/review/pocket_bench.py drug --fpocket ~/Projects/tools/fpocket/bin/fpocket
 python scripts/review/pocket_bench.py site
+python scripts/review/pocket_bench.py merge
 ```
 
 `drug` caches fpocket's reported descriptors in `samples/pockets/out/fpocket-drug.json` and `site`
-our own scores in `ours-drug.json`; both skip what is already done unless `--again` is given. The
+our own scores in `ours-drug.json`; both skip what is already done unless `--again` is given.
+`merge` needs no fpocket binary — it reads the cached run `fetch`/`run` leave behind — and takes
+the same option lists as `sweep`, which is how the table above was made. The
 scale was solved, and the wider normalization grid run, from those two files.
 
 ## Where this leaves P3
