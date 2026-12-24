@@ -111,7 +111,7 @@ is usually better than an exemption.
 ## Decisions
 
 - **chemsuite is a suite of applications** (decided 2026-12-22): the *table*, the *viewer*
-  and later *litextractor*. They have no dependency on each other and are joined only by a bridge
+  and later *extractor*. They have no dependency on each other and are joined only by a bridge
   that passes information between them (`chemsuite/bridge`). How they were split is in
   `docs/HISTORY.md` §7.0l; what a new application needs is in `CLAUDE.md`.
 - **Structures are a column kind** (`StructureColumn`), not a separate store: one undo, copy and

@@ -5,7 +5,8 @@ application**, and this page holds only what belongs to neither alone:
 
 - **the table**: [ROADMAP_TABLE.md](ROADMAP_TABLE.md);
 - **the Protein Viewer**: [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md);
-- **litextractor**: later, and nothing is decided.
+- **extractor**: structures and data out of papers and patents; the first version is planned in
+  [EXTRACTOR_PLAN.md](EXTRACTOR_PLAN.md).
 
 What was built, measured and found is in [HISTORY.md](HISTORY.md), whose appendix is the roadmap as
 it stood on 2026-12-23 — the record of a year's decisions, and where the section numbers the plans

@@ -21,7 +21,7 @@ never import each other; a bridge passes information between them.
 - **The Protein Viewer** (`chemsuite-viewer`, `.cspx`): binding modes, PLIF, alignment, preparation,
   docking, MD, and later free energy. That is its name everywhere: not Macromolecule Viewer or
   Workbench. (The table's own 2D/3D panel is the **Browser**.)
-- **litextractor**: later.
+- **extractor**: later.
 
 Each has its own jobs, status bar and Log; never report one's work in another's window. chemsuite
 replaces MolManager, whose 60-mixin window, `getattr` fallbacks and blind excepts are the
