@@ -55,6 +55,17 @@ Items older than December were carried over and not all rechecked.
   the Mac's are peak resident set, which counts freed pages, and the target was set against
   Windows' private working set. What they say sets `blocks.BLOCK_POINTS` (4 million points today);
   lowering it lowers the peak and costs time steeply.
+- **Owed on the PC:** the pharmacophore screen's **gates 2 and 3 on all ten DUD-E targets**, at the
+  committed settings — `pharm_bench.py screen --actives 100 --decoys 1000 --conformers 50 --omit 1
+  --features 4 --jobs 8`, one `--target` each. It was started on the Mac and stopped: ETKDG at 50
+  conformers runs on one core and measured **~66 min a target, about 11 h for the ten**, which is
+  the PC's job. The ten archives are downloaded on the Mac only (`samples/` is local and
+  git-ignored), so the PC fetches them itself. What this settles is written up in
+  [docs/pharmacophore/h7-review.md](docs/pharmacophore/h7-review.md): two changes are measured,
+  reverted and recorded because CDK2 and THRB answer them with **opposite signs** — letting a
+  probe's own uncertainty widen the cone (THRB ROC-AUC 0.552 → 0.706, CDK2 actives 14.5% → 10.6%)
+  and reading the cone from the `.pml`'s own geometry. Ten targets are what decide them. Run the
+  ablation per configuration on the same conformers, not one engine per run.
 - **Owed on the PC:** gnina's **Test** button (Settings ▸ External, G2) has never been pressed
   against the real 1.3.3 install — it was written on the Mac, where gnina is not offered. Set the
   two paths below and check that Test reports the version, and that clearing the libraries folder
@@ -90,6 +101,10 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
 
 ## Found, not fixed
 
+- `pharm_bench.py`'s `_write_conformers` reuses an existing `conformers.sdf` on sight, so a run cut
+  short leaves a **partial** library that the next run screens without a word: a stopped `aces` left
+  470 of 1,100 compounds. It reports `cached` and the names it found but never checks them against
+  the library it was asked for. Delete the file if a screen was interrupted (the stopped one was).
 - `scripts/screenshot.py` stops at `window.edit_current_structure()`, which no longer exists.
 - Edit ▸ Select All after clicking a column header stays in column mode: Delete Selection does nothing.
 - The Layout and Log buttons keep white text after switching to the light theme while running.
