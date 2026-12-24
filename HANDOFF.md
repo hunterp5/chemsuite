@@ -11,20 +11,24 @@ all, in [docs/ROADMAP.md](docs/ROADMAP.md); each carries its own questions waiti
 What was built, measured and found is in [docs/HISTORY.md](docs/HISTORY.md) and in each plan.
 Items older than December were carried over and not all rechecked.
 
-## In flight: the semi-empirical QM layer (X0 to X2), measured on the Mac 2026-12-23 and 24
+## In flight: the semi-empirical QM layer (X0 to X3), measured on the Mac 2026-12-23 and 24
 
 X0's six gates are **measured and frozen** (2026-12-24,
 [docs/qm/x0-review.md](docs/qm/x0-review.md)), **X1 is built and measured**
 ([docs/qm/x1-review.md](docs/qm/x1-review.md)): **Simulation ▸ Ligand Strain…**, a Strain column
 per pose in the Poses pane, and xtb's row in Settings ▸ External with Download…. **X2 is built**:
 **Chemistry ▸ 3D ▸ Ligand Strain…** in the table, and the layer moved to `chemsuite/chem/qm/`.
-**X3 — global strain against the conformer ensemble — is next.** X2 is **not measured in the app
-yet** (`docs/qm/x2-review.md` is owed; see "Owed by hand").
+**X3 is built**: **Chemistry ▸ 3D ▸ Rank Conformers (GFN2)…** ranks an ensemble by GFN2 and
+writes global strain for a pose column. **X4 — GFN2 torsion profiles beside MMFF94 — is next.**
+Neither X2 nor X3 is **measured in the app yet** (`docs/qm/x2-review.md` and
+`docs/qm/x3-review.md` are owed; see "Owed by hand").
 
 - **Built and green:** `chemsuite/chem/qm/` (the Qt-free driver, `config.py` and `batch.py`),
   `chemsuite/apps/viewer/commands/qm/` (the viewer's dialog and job), the Strain column in
   `ui/poses.py`, `PoseStrain` and `replace_docked` in `workspace/`,
-  `chemsuite/apps/table/tools/strain/` (the table's dialog), `chemsuite/ui/shell/settings_xtb.py`
+  `chemsuite/chem/qm/ensemble.py` (the ranked ensemble and global strain),
+  `chemsuite/apps/table/tools/strain/` (the table's two dialogs),
+  `chemsuite/ui/shell/settings_xtb.py`
   (xtb's External row, shared by both pages), xtb in `core/external_tools.py` and both tuples of
   `core/suite.py`, `scripts/review/qm_bench.py` (with its `poses` mode), `docs/QM_PLAN.md`,
   `docs/qm/x0-review.md`, `docs/qm/x1-review.md`, the `USER_GUIDE.md` sections, the
@@ -46,6 +50,12 @@ yet** (`docs/qm/x2-review.md` is owed; see "Owed by hand").
   `scripts/move_modules.py`, the table's column being the second user
   `test_code_is_shared_only_when_two_applications_use_it` was waiting for. `qm` is gone from
   `VIEWER_LAYERS`. Each application keeps its own dialog and job.
+- **X3's own decisions** (the user, 2026-12-24): the global minimum is the lowest of the
+  conformers' **own GFN2 minima** (not single points on the force field's geometries); the
+  cost is bounded by an **energy window**, with the real conformer total in the button because
+  the window does not bound it; and **the ranked column holds only the conformers that were
+  ranked** — carrying the rest would mix MMFF94 ΔE with GFN2 ΔE in one list. Global strain is
+  **local plus the gap** between the two minima, off numbers `batch` already carries.
 - **Two things X2 decided that X1 never had to** (the user, 2026-12-24), because a docked pose
   always arrives with meeko's hydrogens and as one geometry: a table row with **no explicit
   hydrogens gets them** (placed on the geometry, settled by the restrained step, and **counted in
@@ -83,6 +93,19 @@ yet** (`docs/qm/x2-review.md` is owed; see "Owed by hand").
   1.6 s a ligand, that **a hydrogen-less SD column gives the same strains as the same ligands with
   hydrogens already on them** (the one thing X2 adds that no review has measured), and that the
   table's number equals the viewer's for the same pose.
+- **Rank Conformers (X3), and `docs/qm/x3-review.md` with it:** Generate Conformers, then
+  Chemistry ▸ 3D ▸ Rank Conformers (GFN2)… with and without a Measure column — the ranked
+  order against the Browser's conformer list (its tooltips must now say GFN2-xTB), the button's
+  conformer count, a cancel partway, and save/reopen with the order and energies intact. What
+  the review has to measure: **how often GFN2 puts a different conformer first than MMFF94**
+  over ~30 LigBoundConf ligands (the number that says whether the tool earns its cost), the
+  seconds a conformer against gate 2's 1.6 s, what a 10 kcal/mol window actually selects on a
+  floppy ligand, and that global strain equals local plus the gap on real molecules.
+  **One thing to look at with your own eyes while you are there:** a GFN2 *total* energy in
+  kcal/mol is a large negative number, so the Browser's conformer list shows Energy as about
+  −26,355.4 where MMFF94 shows tens. ΔE and Population are unaffected and are what the column
+  is read for, and the number is true, so nothing was invented to hide it — but say if that
+  column should show ΔE from the global minimum instead on a GFN2 column.
 - **Trajectory Analysis on 4UJ1:** Ligand Interactions, the Stability preset, PCA and DCCM, play PC1,
   two runs ticked, a count of waters near the ligand.
 - **System Builder:** each new box shape built, drawn and simulated for a few ps.

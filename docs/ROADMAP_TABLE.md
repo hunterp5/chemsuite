@@ -101,11 +101,11 @@ and a command line, which needs each tool's work separated from its dialog — s
 - **Confab conformers**: not started, no Open Babel code in the tree, and arguably superseded by
   CONFORGE, which is the default generator.
 - **The semi-empirical layer's remaining columns** ([QM_PLAN.md](QM_PLAN.md)). Chemistry ▸ 3D ▸
-  Ligand Strain… ships the local GFN2-xTB strain per row (X2, 2026-12-24). Still open here:
-  **global strain** against the conformer ensemble and **GFN2 conformer re-ranking** (X3), which is
-  a second, separately labeled column and never folded into the local one, and **GFN2 torsion
-  profiles** beside MMFF94 in the Browser's torsion mode (X4), which needs a measured cost first —
-  a relaxed scan is 36 constrained optimizations at about 1.6 s each.
+  Ligand Strain… ships the local GFN2-xTB strain per row (X2) and Rank Conformers (GFN2)… the
+  GFN2-ranked ensemble and global strain (X3), both 2026-12-24. Still open here: **GFN2 torsion
+  profiles** beside MMFF94 in the Browser's torsion mode (X4), which needs a measured cost first
+  — a relaxed scan is 36 constrained optimizations at about 1.6 s each — and **tautomer and
+  protomer energies** feeding pKa (X5).
 - **PCoA (classical MDS) on Tanimoto distance**, low priority: a fourth method in Data ▸
   Dimensionality Reduction, not a tool of its own. Gower, *Biometrika* 1966. It needs the full n²
   distance matrix, so it is for a few thousand compounds at most.

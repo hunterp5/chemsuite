@@ -163,10 +163,10 @@ A macro repeats a series of steps, with their settings, on another table. It is 
    recording.
 
 - **What is recorded:** most of the tools under Chemistry and Analyze — Standardize, Descriptors,
-  pKa, Structural Alerts, Sites of Metabolism, Generate Conformers, Ligand Strain, Torsion
-  Strain, Fix Bad Torsions, Superpose, the Similarity searches and the 3D Pharmacophore
-  Screen, Diverse Subset,
-  Cluster, the Reaction tools, Fragments, Central Ring, Prepare Reagents, R-Groups on a Core,
+  pKa, Structural Alerts, Sites of Metabolism, Generate Conformers, Ligand Strain, Rank
+  Conformers, Torsion Strain, Fix Bad Torsions, Superpose, the Similarity searches and the
+  3D Pharmacophore Screen, Diverse Subset, Cluster, the Reaction tools, Fragments, Central
+  Ring, Prepare Reagents, R-Groups on a Core,
   Recombine Fragments, R-Group Decomposition, Retrosynthesis, Calculator and MPO Score.
 - **Columns:** Rename, Duplicate, Delete, Column Type, Logarithmic, Precision, Color, Show as SMILES,
   Split Column and Join Columns, from any menu or shortcut.
@@ -2257,6 +2257,59 @@ it — a strain *energy*, never a ΔG — and it is never negative.
 - xtb is not shipped with chemsuite: set its path, or fetch it, under **Settings ▸ External**
   (see [Setting up xtb](#setting-up-xtb)). Until it is, the dialog says so and will not start.
 
+### Rank Conformers
+
+**Chemistry ▸ 3D ▸ Rank Conformers (GFN2)…** relaxes each of a row's conformers to its own
+GFN2-xTB minimum and writes the ensemble back ordered by that energy. The ensembles
+[Generate Conformers](#generate-conformers) makes are ordered and populated by **MMFF94**, and
+whether that order is right is exactly what a semi-empirical method is worth asking. The message
+says **how many rows GFN2 put a different conformer first**, which is the answer to the question
+the tool exists for.
+
+It also answers the other thing people call ligand strain. [Ligand Strain](#ligand-strain) above
+measures a geometry against its *own* nearest minimum; **Global Strain** measures it against the
+*best* conformer the molecule has — the global minimum this ranking just found:
+
+    global strain = local strain + (this geometry's own minimum − the global minimum)
+
+The two are read side by side, and the second is never folded into the first. **A small local
+strain with a large global one is a reasonable geometry of the wrong conformer** — the pose is not
+bent, it is simply not the shape the molecule prefers.
+
+- **Input:**
+  - **Conformers:** the column to rank. Rows with no 3D structure are left blank and counted.
+  - **All**, **Shown** or **Selected** rows.
+  - **Measure:** an optional second column of poses or crystal structures to measure against the
+    global minimum. Leave it at **None** to rank only. Global strain is not written for the
+    ranked column itself — after ranking, its first conformer *is* the global minimum, so the
+    number would be zero by construction.
+- **Method:**
+  - **Within:** only conformers this far above the ensemble's lowest force-field energy are
+    relaxed (10 kcal/mol by default); the rest are left out of the ranked column and counted. An
+    ensemble that carries no energies — an imported SD file of conformers — has **every**
+    conformer relaxed, and the message says so.
+  - **Geometries:** **Relaxed** (the default) writes the GFN2 minima themselves, so each energy
+    belongs to the geometry it is reported for. **As Generated** keeps the coordinates and
+    changes only the order.
+- **Write to** a **New Column** (*Conformers (GFN2)* by default) or back into **Source**. New
+  Column is the default so the generator's own ensemble stays in the table beside the ranked one.
+  **The ranked column holds the conformers that were ranked and no others**: carrying the rest
+  along would put MMFF94 ΔE and GFN2 ΔE in one list with no way to tell which is which.
+- **Also ▸ Global Strain** writes the column described above, in kcal/mol, for the **Measure**
+  column's geometry. It is available only when a Measure column is chosen.
+- The ranked conformers carry their GFN2 energy, ΔE and Boltzmann population, and the
+  [Browser](#browser)'s conformer list shows them with **GFN2-xTB** named in its header tooltips
+  in place of the force field.
+- **Cost.** Each conformer is a relaxation of about a second and a half, several at a time, and
+  the energy window does not by itself bound how many there are — a rigid molecule has one
+  conformer inside 10 kcal/mol and a floppy one can have fifty. **The button states the real
+  total before anything starts** (*Rank 847 Conformers*). **Canceling** keeps the rows already
+  ranked.
+- A conformer xtb cannot do honestly is **refused by name** and counted while the rest of the
+  ensemble ranks.
+- xtb is not shipped with chemsuite: set its path, or fetch it, under **Settings ▸ External**
+  (see [Setting up xtb](#setting-up-xtb)).
+
 ### Torsion Strain
 
 **Chemistry ▸ 3D ▸ Torsion Strain…** grades every rotatable bond of each row's 3D structure
@@ -2382,8 +2435,9 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   (kcal/mol)** and **Torsion Strain** (statistical, as in [Torsion Strain](#torsion-strain);
   not an energy). It follows the view: click a line to show that conformer; stepping moves the
   highlight. Select several lines (Shift- or Ctrl-click; ⌘-click on macOS) to overlay just those. Click a
-  heading to sort; drag the boundary above the list to resize it. The header tooltips name
-  the force field.
+  heading to sort; drag the boundary above the list to resize it. **The header tooltips name the
+  method the energies come from** — the force field the conformers were generated with, or
+  **GFN2-xTB** on a column written by [Rank Conformers](#rank-conformers).
 - **Overlay Rows** draws every row being browsed at once (all, shown or selected, as
   **Browse Selected** and **Browse Visible** set; up to 200), as thin sticks, each at the
   conformer shown, or all of its conformers with **Overlay** on too. On a column written by

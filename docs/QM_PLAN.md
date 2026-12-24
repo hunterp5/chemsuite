@@ -1,12 +1,13 @@
-# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X2 built)
+# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X3 built)
 
 **The six gates in [qm/x0-review.md](qm/x0-review.md) are measured and frozen** (the user,
 2026-12-24), as every phase of this size has worked (dose E0, density V0, families F0, dock G0,
 gbsa G0). **X1 is built and measured** ([qm/x1-review.md](qm/x1-review.md)): a chemist can measure
 the strain of every pose a run produced. **X2 is built**: the table measures a column of 3D
 structures the same way, and the layer is shared code (`chemsuite/chem/qm/`) now that both
-applications use it. One thing is still owed by hand and holds nothing up: the PC's half of
-gate 4.
+applications use it. **X3 is built**: an ensemble can be ranked by GFN2 instead of by MMFF94,
+and a pose measured against the global minimum that finds. Owed by hand and holding nothing
+up: the PC's half of gate 4, and the reviews for X2 and X3.
 
 [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md) ends on "A question worth answering": chemsuite has no QM or
 semi-empirical layer at all — no single-point energy, no optimization, no xtb, nothing a chemist can
@@ -91,6 +92,7 @@ cancels between them; whether it cancels well enough to leave out is gate 1's bu
 | `install.py` | The pinned download and the unpacking |
 | `config.py` | Which xtb to run: Settings ▸ External, then the downloaded copy, then `PATH` (X1) |
 | `batch.py` | A column of structures at once, and the `StrainSettings` both applications ask with (X2) |
+| `ensemble.py` | An ensemble ranked by GFN2, the global minimum that gives, and global strain (X3) |
 
 Four details that are not obvious and are the reason the driver is its own code rather than a
 `subprocess.run` call:
@@ -190,8 +192,32 @@ against the real binary.
    The package moved to `chem/qm/` in this phase, and xtb's row on the External page moved with
    it to `chemsuite/ui/shell/settings_xtb.py`, so one path, one download and one cache folder
    serve both applications.
-3. **X3 — global strain** against the conformer ensemble, separately labeled, and GFN2 conformer
-   re-ranking.
+3. **X3 — GFN2 conformer re-ranking and global strain: built.** **Chemistry ▸ 3D ▸ Rank
+   Conformers (GFN2)…** relaxes each conformer to its own GFN2 minimum and orders the ensemble
+   by that energy, rewriting each conformer's ΔE, population and method label through
+   `chem/conformers/energies.annotate` — so the Browser's conformer list and its tooltips
+   followed with no change at all. Decided with the user (2026-12-24):
+   - **The global minimum is the lowest of the conformers' own GFN2 minima**, each found by a
+     free relaxation. Scoring the force field's geometries with GFN2 single points is a third
+     of the cost and was declined: it charges the number for where MMFF94 put the hydrogens,
+     which X1 measured as worth tens of kcal/mol. Reusing MMFF94's own minimum was declined
+     for taking the two halves of one number from two methods.
+   - **Its own tool, not another checkbox on Ligand Strain**: it rewrites a structure column,
+     which Ligand Strain never does. **One dialog, two columns** — the ensemble to rank and,
+     optionally, the poses to measure — so one pass of xtb does both.
+   - **An energy window, not a count**, bounds the cost, with the real conformer total in the
+     button because the window does not bound it by itself.
+   - **The ranked column holds the relaxed geometries** by default (*As Generated* beside it),
+     so each energy belongs to the geometry it is reported for, and **holds only the
+     conformers that were ranked**: carrying the rest would put MMFF94 ΔE and GFN2 ΔE in one
+     list with no way to tell which is which. Nothing is lost by it — the default output is a
+     new column, so the generator's own ensemble stays in the table.
+
+   Global strain is **local plus the gap** between the geometry's own minimum and the best
+   one, computed from numbers `batch` already carries (`StrainResults.relaxed`, added here) so
+   a pose is never relaxed twice. It is **not** written for the ranked ensemble itself, whose
+   first conformer is the global minimum by construction. **The viewer gets no global strain
+   in X3**: a docked pose has no ensemble there, and generating one is its own decision.
 4. **X4 — GFN2 torsion profiles**, as a choice beside MMFF94 in `chem/torsions/energy.py`. Each
    relaxed scan is 36 constrained optimizations, so this needs a measured cost before it is
    offered; the constraints themselves are `run.Constraints`, built in X1.

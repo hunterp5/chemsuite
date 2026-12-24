@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Chemistry ▸ 3D ▸ Ligand Strain…"""
+"""Chemistry ▸ 3D ▸ Ligand Strain… and Rank Conformers (GFN2)…"""
 
 from __future__ import annotations
 
@@ -26,14 +26,33 @@ def _dialog(ctx: ToolContext):
     return LigandStrainDialog(ctx)
 
 
-TOOL = Tool(
-    id="ligand_strain",
-    title="Ligand Strain…",
-    menu=("Chemistry", "3D"),
-    open=shown(_dialog),
-    dialog=_dialog,
-    requires=("rdkit",),
-    needs_structures=True,
-    tip="What a 3D geometry costs the ligand, from GFN2-xTB: the energy above its nearest "
-    "local minimum, in kcal/mol. Needs xtb (Settings ▸ External).",
+def _rank(ctx: ToolContext):
+    from .rank_dialog import RankConformersDialog
+
+    return RankConformersDialog(ctx)
+
+
+TOOLS = (
+    Tool(
+        id="ligand_strain",
+        title="Ligand Strain…",
+        menu=("Chemistry", "3D"),
+        open=shown(_dialog),
+        dialog=_dialog,
+        requires=("rdkit",),
+        needs_structures=True,
+        tip="What a 3D geometry costs the ligand, from GFN2-xTB: the energy above its nearest "
+        "local minimum, in kcal/mol. Needs xtb (Settings ▸ External).",
+    ),
+    Tool(
+        id="rank_conformers",
+        title="Rank Conformers (GFN2)…",
+        menu=("Chemistry", "3D"),
+        open=shown(_rank),
+        dialog=_rank,
+        requires=("rdkit",),
+        needs_structures=True,
+        tip="Relax each conformer with GFN2 and order the ensemble by that energy rather than "
+        "by MMFF94, with the global strain of a pose beside it. Needs xtb (Settings ▸ External).",
+    ),
 )

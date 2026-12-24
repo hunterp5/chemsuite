@@ -102,6 +102,9 @@ class StrainResults:
     moved: list[float] = field(default_factory=list)
     #: how far the preparation itself moved the heavy atoms before the energy was taken (Å)
     settled: list[float] = field(default_factory=list)
+    #: where the row's own relaxation ended (Hartree). Not shown to anybody: it is what
+    #: :func:`.ensemble.global_strain` adds the gap to, so a pose is never relaxed twice.
+    relaxed: list[float] = field(default_factory=list)
     #: cells that held a molecule but no 3D conformer
     not_3d: int = 0
     #: rows whose missing hydrogens were placed before measuring
@@ -113,10 +116,11 @@ class StrainResults:
     def __len__(self) -> int:
         return len(self.kcal)
 
-    def add(self, kcal: float, moved: float, settled: float) -> None:
+    def add(self, kcal: float, moved: float, settled: float, relaxed: float = math.nan) -> None:
         self.kcal.append(kcal)
         self.moved.append(moved)
         self.settled.append(settled)
+        self.relaxed.append(relaxed)
 
     @property
     def measured(self) -> int:
@@ -137,6 +141,8 @@ class _Row:
     kcal: float = math.nan
     moved: float = math.nan
     settled: float = math.nan
+    #: where the row's own relaxation ended (Hartree)
+    relaxed: float = math.nan
     #: whether the row's missing hydrogens were placed before measuring
     added: bool = False
     #: what xtb or the driver turned the row down for, by name; ``""`` when it was measured
@@ -145,7 +151,7 @@ class _Row:
     not_3d: bool = False
 
 
-def _mol(cell: Cell) -> Chem.Mol | None:
+def mol_of(cell: Cell) -> Chem.Mol | None:
     """A cell as a molecule, **keeping its hydrogens**.
 
     :func:`~chemsuite.core.mols.mol_from_text` hands a molfile to RDKit's reader with its
@@ -221,7 +227,7 @@ def strain_cells(
 
     def one(index: int) -> _Row:
         with rdBase.BlockLogs():
-            mol = _mol(cells[index])
+            mol = mol_of(cells[index])
             if mol is None or not has_3d(mol):
                 # a blank or unreadable cell is not a structure that was turned down: only one
                 # that parsed and had no 3D geometry is counted and worth saying
@@ -235,7 +241,7 @@ def strain_cells(
         except QmError as refused:
             log.info("no strain for row %s: %s", index, refused)
             return _Row(added=added, refused=str(refused))
-        return _Row(found.kcal, found.moved, found.settled, added)
+        return _Row(found.kcal, found.moved, found.settled, found.relaxed, added)
 
     def tick(_result) -> None:
         with lock:
@@ -248,7 +254,7 @@ def strain_cells(
         found = ordered_map(one, range(total), pool, cancel=cancel, finished=tick)
         try:
             for row in found:
-                results.add(row.kcal, row.moved, row.settled)
+                results.add(row.kcal, row.moved, row.settled, row.relaxed)
                 results.hydrogens_added += row.added
                 results.not_3d += row.not_3d
                 if row.refused:
