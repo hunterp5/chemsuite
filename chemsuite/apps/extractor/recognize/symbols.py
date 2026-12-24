@@ -30,6 +30,17 @@ RGROUPS = frozenset(
      "Ar")
 )  # fmt: skip
 
+_NUMBERED = re.compile(r"(\d+)\*")
+
+
+def printed(label: str) -> str:
+    """What the picture has for an atom the network labeled *label*: R1 for [1*] and [R1], "" for
+    an open end."""
+    name = label.strip("[]")
+    number = _NUMBERED.fullmatch(name)
+    return f"R{number[1]}" if number else name.replace("*", "")
+
+
 #: names -> SMILES whose first atom takes the bond
 _GROUPS = {
     ("NO2", "O2N"): "[N+](=O)[O-]",

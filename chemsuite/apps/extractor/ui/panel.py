@@ -105,6 +105,8 @@ class ExtractorPanel(ToolPanel):
         states = Counter(self.document.review_of(one).state for one in found.structures)
         said += [f"{states[state]} {state.value}" for state in (State.ACCEPTED, State.REJECTED)
                  if states[state]]  # fmt: skip
+        if joined := sum(bool(c.joined.smiles) for c in self.review.joined.found.compounds):
+            said.append(f"{joined} joined")
         self.status.set_detail(" · ".join(said))
 
     def close_panel(self) -> None:

@@ -20,7 +20,7 @@ import pytest
 
 from chemsuite.apps.extractor.recognize.graph import HASH, WEDGE, smiles_from
 from chemsuite.apps.extractor.recognize.read import Reading
-from chemsuite.apps.extractor.recognize.redraw import sketch_of
+from chemsuite.apps.extractor.recognize.redraw import named_sketch, sketch_of
 from chemsuite.chem.sketch import convert
 from chemsuite.chem.sketch.model import Order
 
@@ -66,3 +66,11 @@ def test_what_is_no_molecule_is_drawn_as_it_was_seen() -> None:
     assert len(drawn.atoms) == 6 and len(drawn.bonds) == 5
     assert all(bond.order is Order.SINGLE for bond in drawn.bonds.values())
     assert sketch_of(Reading((), (), (), "", 0.0), 1.0).is_empty()
+
+
+def test_what_is_printed_for_an_atom_is_kept_beside_the_drawing() -> None:
+    labels = ["C", "[Ph]", "[2*]", "[HetAr]"]
+    read = reading(labels, STAR, [(0, 1, 1), (0, 2, 1), (0, 3, 1)])
+    drawn, names = named_sketch(read, 1.0)
+    there = {names[n]: atom.symbol for n, atom in drawn.atoms.items() if n in names}
+    assert there == {"C": "C", "R2": "R#", "HetAr": "*"}  # and none for the phenyl's atoms

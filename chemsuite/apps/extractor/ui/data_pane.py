@@ -34,9 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.extractor.compounds.links import CellKey, Value
-
-#: under this a value read from a picture is marked, to be compared with it
-SURE = 0.7
+from chemsuite.apps.extractor.workspace.assembly import SURE
 
 
 class DataPane(QWidget):

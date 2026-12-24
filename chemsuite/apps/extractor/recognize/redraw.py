@@ -32,8 +32,9 @@ from chemsuite.chem.sketch import convert
 from chemsuite.chem.sketch.model import Atom, Bond, Order, Sketch, Stereo
 
 from .found import Structure
-from .graph import DOUBLE, HASH, SOURCE, TRIPLE, WEDGE, agree, molecule_from
+from .graph import DOUBLE, HASH, SOURCE, TRIPLE, WEDGE, agree, is_tangle, molecule_from
 from .read import Reading
+from .symbols import printed
 
 log = logging.getLogger(__name__)
 
@@ -52,16 +53,27 @@ def shape_of(structure: Structure) -> float:
 def sketch_of(reading: Reading, shape: float) -> Sketch:
     """The drawing of *reading*, which means the same molecule; *shape* is the picture's width
     over its height. A reading that is no molecule is drawn as it was seen, to be corrected."""
-    if not reading.labels:
-        return Sketch()
+    return named_sketch(reading, shape)[0]
+
+
+def named_sketch(reading: Reading, shape: float) -> tuple[Sketch, dict[int, str]]:
+    """The same with what the picture has for each atom that stands in it (X, HetAr), by the
+    sketch's number: the sketcher has no such names."""
+    if not reading.labels or is_tangle(reading.labels, reading.bonds):
+        return Sketch(), {}
+    seen = [printed(label) for label in reading.labels]
     points = _points(reading, shape)
     mol = molecule_from(list(reading.labels), list(reading.places), list(reading.bonds), shape)
     if mol is not None:
         for laid_out in (_as_seen(mol, points), None):
             made = _sketch(mol if laid_out is None else laid_out, reading.smiles)
-            if made is not None:
-                return made
-    return _raw(reading, points)
+            if made is not None:  # its atoms are in the molecule's order
+                names = {number: seen[atom.GetIntProp(SOURCE)]
+                         for number, atom in zip(made.atoms, mol.GetAtoms(), strict=True)
+                         if atom.HasProp(SOURCE)}  # fmt: skip
+                return made, names
+    made = _raw(reading, points)
+    return made, dict(zip(made.atoms, seen, strict=True))
 
 
 def _points(reading: Reading, shape: float) -> np.ndarray:

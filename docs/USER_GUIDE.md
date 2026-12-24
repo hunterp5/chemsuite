@@ -5982,8 +5982,8 @@ You can change any of these in Edit ▸ Settings ▸ Hotkeys.
 Extractor is a program of its own for journal articles and US patents, started with the command
 `chemsuite-extractor` (`chemsuite-extractor article.pdf` opens that file). It is being built: so
 far it finds and reads the structures in a document, with their compound numbers and the data in its
-tables, and you check and correct them; putting scaffolds and R-groups together, and exporting,
-come next.
+tables, puts scaffolds and their R-groups together, and you check and correct them; exporting comes
+next.
 
 - **File ▸ Open…** (Ctrl+O), or the button in the empty window, opens an article's PDF, a patent's
   zip as the USPTO publishes it, or an extraction saved before (`.csxt`). You can also drop a file on
@@ -6059,6 +6059,35 @@ that compound, one line for each column of each table.
 - Tables of compounds are read when a column is headed Compound, Example, Entry or the like, or when
   the compounds stand along the top. A table that lists one compound's properties is not read, nor is
   one of cell lines or conditions. A letter O alone in a cell can be read as 0.
+
+### Joined compounds
+
+Many tables draw a scaffold once and give each compound by its R, X or fragment columns. Extractor
+puts these together: **Joined**, the tab beside **Structures**, lists a whole structure for each such
+row, with how many there are. The tabs are there only when a document has such a table.
+
+- The current compound shows its scaffold's picture, what stands at each **Position**, its data, and the
+  whole structure. Click a position to see where it is printed.
+- **A joined compound is corrected in what it is made of.** Double-click a text to correct it, or a
+  drawn part (listed by its state, such as Unreviewed) to go to its drawing; **Edit Structure** (E)
+  goes to the first drawing not accepted yet. Every compound made of it follows.
+- **Accept** and **Reject** work as for structures. A compound can be accepted only once its scaffold and
+  drawn parts are, and it has to be accepted again when one of them, or a text, changes what it is.
+- **Groups given as text** can be abbreviations and formulas (Me, CF3, CH2OMe, CONHMe), names
+  (2-methylpropyl, cyclopropylmethyl), substituted phenyls (4-F-Ph, 3,4-dichlorophenyl), what stands in
+  a ring for an X (CH2, O, N-Me), and a chain over two columns that closes a ring (—CH2—CH2—). A 0 for
+  an X is taken as O.
+- **What is not clear is not joined**, and the line says why: a text that is not understood or could mean
+  two things (C3H7), a position the row leaves empty, a drawn part without an open end, several scaffolds
+  that fit, or a column (n) that repeats a part of the scaffold.
+- **⚠ says what to look at**: **The table says (2S,6S)** is an isomer named in words, which is not worked
+  into the structure; **The same structure as 25** often means two isomers or a misread part; a text
+  can also have been **read with low confidence**, and a drawn part **may have a carbon too many at its
+  open end**, where the wavy line was read as a bond. A wrong part is not always marked, so compare
+  every part, and the wedges of the scaffold, with the picture: a wedge that was not read is missing
+  from every compound.
+- **The box over the list** shows **All**, **Unreviewed**, **Flagged**, **Not Joined**, **Accepted** or
+  **Rejected**.
 
 ### Settings and Log
 

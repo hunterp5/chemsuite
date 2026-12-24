@@ -32,7 +32,7 @@ from chemsuite.apps.extractor.tables.table import NAMES, WHOLE, Drawn, Row, Tabl
 
 #: a table's place, its number among the tables there, the row and the column
 CellKey = tuple[int, int, int, int]
-_PART = re.compile(r"(R|X|Y|Z|W|Q|L|A|B|Ar|HetAr)[\d⁰¹²³⁴⁵⁶⁷⁸⁹a-z'′]{0,3}$")
+_PART = re.compile(r"(R|X|Y|Z|W|V|Q|L|A|B|Ar|HetAr)[\d⁰¹²³⁴⁵⁶⁷⁸⁹a-z'′]{0,3}$")
 _WHOLE_ONE = re.compile(r"structures?\b|compounds?\b", re.IGNORECASE)
 
 
@@ -72,7 +72,7 @@ class Links:
         for table in findings.tables:
             number = count[table.place]
             count[table.place] += 1
-            for i in self._found(table.over):
+            for i in self.found(table.over):
                 self._parts[i] = "Scaffold"
                 self._names[i] = ""
             for at, row in enumerate(table.rows):
@@ -101,7 +101,7 @@ class Links:
                     found.append(Value(head, cell.text, cell.sure, key, table.title, cell.box))
         return found
 
-    def _found(self, drawn: tuple[Drawn, ...]) -> list[int]:
+    def found(self, drawn: tuple[Drawn, ...]) -> list[int]:
         """The structures these are."""
         found = []
         for place, number in drawn:
@@ -116,7 +116,7 @@ class Links:
         whole, likely = [], []
         headed = False  # a column is for the compounds' structures: the others hold something else
         for head, cell in zip(table.columns, row.cells, strict=True):
-            for i in self._found(cell.drawn):
+            for i in self.found(cell.drawn):
                 self._names[i] = ""
                 headed |= bool(_WHOLE_ONE.match(head))
                 if self._structures[i].marks or _PART.match(head):

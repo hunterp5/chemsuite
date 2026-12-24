@@ -19,6 +19,12 @@ and the measurements behind it `docs/extractor/`.
 - **A compound's name is a suggestion** (`compounds/links.py`, made anew from the findings);
   `Review.label` is what a person said. A wrong name puts another compound's data on a structure, so
   where it is not clear, leave it out. A value belongs to a cell (`CellKey`), corrections included.
+- **A joined compound** (`compounds/join.py`, `workspace/assembly.py`) is made anew from its scaffold,
+  parts and cells, never stored or drawn on. Its review (`Settled`) holds only for the SMILES that was
+  reviewed. What a text means is `compounds/substituents.py`: a text it is not sure of means nothing.
+  Do not read these with `recognize/symbols.smiles_of`, which makes SO2NHMe a nitro group.
+- **RDKit crashes on a large enough tangle of bonds**, which lettering is sometimes read as: a reading
+  goes through `graph.is_tangle` before RDKit sees it.
 - The networks (`recognize/models.py`) are not in the repository. Tests use the stand-ins in
   `tests/apps/extractor/made.py`; `scripts/review/extractor_check.py` measures the real ones
   against the originals, from `samples/ocsr`. Run it after a change in `recognize`.
@@ -35,6 +41,7 @@ and the measurements behind it `docs/extractor/`.
 
 - **Never trust a file:** what one is is read from its bytes, sizes are checked before unpacking, and
   no path inside a zip is ever written to.
+- **Never join what is ambiguous**: say why instead.
 - **Never accept a structure automatically**, whatever a recognizer's confidence: it separates right
   from wrong too little.
 - **Never treat the USPTO's MOL or CDX files as the truth:** some are wrong without a sign of it.

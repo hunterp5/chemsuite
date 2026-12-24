@@ -20,6 +20,8 @@ from __future__ import annotations
 import pytest
 
 from chemsuite.apps.extractor.recognize.graph import agree, smiles_from
+from chemsuite.apps.extractor.recognize.read import Reading
+from chemsuite.apps.extractor.recognize.redraw import sketch_of
 
 ROW = [(0.0, 0.0), (0.5, 0.5), (1.0, 0.0)]
 
@@ -42,3 +44,13 @@ def test_agreement_leaves_out_stereo_and_numbers() -> None:
     assert agree("C[C@H](O)[1*]", "CC(O)*")
     assert not agree("CCO", "CCN")
     assert not agree("", "") and not agree("CCO", "not one")
+
+
+def test_a_tangle_of_atoms_is_no_molecule() -> None:
+    """Lettering in PMC12833870 is read as one. RDKit gives up on it, and crashes on a larger."""
+    count = 80
+    labels = ["C"] * count
+    places = [(i / count, (i * i % 7) / 7) for i in range(count)]
+    bonds = [(a, b, 1) for a in range(count) for b in range(a)]
+    assert smiles_from(labels, places, bonds) == ""
+    assert sketch_of(Reading(tuple(labels), tuple(places), tuple(bonds), "", 0.1), 1.0).is_empty()

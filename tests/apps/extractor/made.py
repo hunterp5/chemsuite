@@ -26,7 +26,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from chemsuite.apps.extractor.recognize.detect import Region
+from chemsuite.apps.extractor.recognize.found import Findings, Structure
 from chemsuite.apps.extractor.recognize.read import Reading
+from chemsuite.apps.extractor.tables.table import Cell, Row, Table
 from chemsuite.chem.sketch import cdx
 
 #: pixels in a point, at 300 dpi
@@ -164,3 +166,18 @@ def stand_in(monkeypatch) -> None:
     monkeypatch.setattr(extract, "Reader", Reads)
     monkeypatch.setattr(extract, "Marks", MarksNone)
     monkeypatch.setattr(extract, "Letters", LettersNone)
+
+
+def joinable() -> Findings:
+    """An ethyl with an X on it over a table of four compounds: a whole one, two that are the
+    same though one is said to be (S), and one with words for its X."""
+    scaffold = Reading(("C", "C", "[X]"), ETHANOL.places, ETHANOL.bonds, "*CC", 0.9)
+    rows = (("1", "Cl", "", 1.0), ("2", "F", "(S)", 1.0), ("3", "F", "", 0.5),
+            ("4", "see text", "", 1.0))  # fmt: skip
+    table = Table(0, "Table 1. Made here", ("Compound", "X", "Isomer", "IC50 (nM)"),
+                  tuple(Row(name, (Cell(name, (0, 0, 9, 9)), Cell(text, (20, 20, 29, 29), sure),
+                                   Cell(isomer), Cell("5", (20, 40, 29, 49))))
+                        for name, text, isomer, sure in rows), ((0, 0),))  # fmt: skip
+    ones = (Structure(0, (10, 10, 70, 100), png(), scaffold),
+            Structure(0, (90, 10, 150, 100), png(), ETHANOL))  # fmt: skip
+    return Findings(ones, frozenset({0, 1, 2}), (table,), frozenset({0, 1, 2}))

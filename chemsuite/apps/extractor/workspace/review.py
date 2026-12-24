@@ -25,6 +25,7 @@ from functools import lru_cache
 
 from rdkit import Chem, rdBase
 
+from chemsuite.apps.extractor.compounds.join import RowKey
 from chemsuite.apps.extractor.compounds.links import CellKey
 from chemsuite.apps.extractor.pages.source import Source
 from chemsuite.apps.extractor.recognize.found import Box, Findings, Structure
@@ -80,6 +81,14 @@ def key_of(one: Structure) -> Key:
 
 
 @dataclass(frozen=True)
+class Settled:
+    """A review of a joined compound, which holds while it is this structure."""
+
+    state: State
+    smiles: str
+
+
+@dataclass(frozen=True)
 class Contents:
     """All that a document holds, at one moment."""
 
@@ -88,6 +97,8 @@ class Contents:
     reviews: Mapping[Key, Review] = field(default_factory=dict)
     #: what the tables' cells were corrected to
     texts: Mapping[CellKey, str] = field(default_factory=dict)
+    #: the joined compounds that were reviewed
+    settled: Mapping[RowKey, Settled] = field(default_factory=dict)
 
 
 def drawing_of(one: Structure, review: Review) -> Sketch:

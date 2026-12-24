@@ -57,7 +57,7 @@ class ReviewCanvas(SketchCanvas):
         self.redo_asked.emit()
 
 
-class _Picture(QLabel):
+class PictureLabel(QLabel):
     """A picture on a white card, as large as there is room for."""
 
     def __init__(self) -> None:
@@ -99,9 +99,9 @@ class DetailPane(QWidget):
         self._one: Structure | None = None
         self._given: Sketch | None = None  # the review's drawing that is on the canvas
         self._filed = ""
-        self.picture = _Picture()
+        self.picture = PictureLabel()
         self.picture.setToolTip("As it is in the document")
-        self.filed_picture = _Picture()
+        self.filed_picture = PictureLabel()
         self.filed_picture.setToolTip("As the patent’s own ChemDraw file has it")
         self.data = DataPane()
         self.use_filed = QPushButton("Use Patent’s")

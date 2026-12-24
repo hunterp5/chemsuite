@@ -31,6 +31,8 @@ Items older than December were carried over and not all rechecked.
   the shape is the same and the shading is not.
 - **extractor:** open an article, find its structures, stop halfway and go on, review them with the
   keys and the mouse, correct one in the sketcher, undo, save, reopen; the same with a patent's zip.
+  Then the data: click a value, correct one, give a structure another compound's number.
+  Then Joined: accept a scaffold and its compounds, correct a group, go from a part to its drawing.
 - **Table tools:** the four Similarity dialogs; Generate's objective grid without Permeability; Prepare
   Reagents from a file into R-Groups on a Core; a similarity file screen with 3D on, canceled midway
   (known gap: its second stage does not stop on cancel).
@@ -42,7 +44,7 @@ Items older than December were carried over and not all rechecked.
 ## The two machines
 
 - **After pulling extractor's M2:** run `pip install -e .[dev]` again (onnxruntime, pypdfium2).
-- **extractor's M2 to M4** have not been tried on Windows or Linux.
+- **extractor's M2 to M5** have not been tried on Windows or Linux.
 - **After pulling the suite's folders (S6):** run `pip install -e .[dev]` again, and delete leftover
   `chemsuite/{simulate,protein}` and `tests/{simulate,protein}` folders. They hold only `__pycache__`
   but still import as empty packages.
@@ -61,7 +63,6 @@ Items older than December were carried over and not all rechecked.
   lowering it lowers the peak and costs time steeply.
 - **Owed on the PC:** the pharmacophore screen's **gates 2 and 3 on all ten DUD-E targets**, at the
   committed settings — `pharm_bench.py screen --actives 100 --decoys 1000 --conformers 50 --omit 1
-  Then the data: click a value, correct one, give a structure another compound's number.
   --features 4 --jobs 8`, one `--target` each. It was started on the Mac and stopped: ETKDG at 50
   conformers runs on one core and measured **~66 min a target, about 11 h for the ten**, which is
   the PC's job. The ten archives are downloaded on the Mac only (`samples/` is local and

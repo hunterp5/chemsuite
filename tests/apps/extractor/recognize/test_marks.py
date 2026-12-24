@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.extractor.recognize.marks import opened, without_specks
+from chemsuite.apps.extractor.recognize.marks import opened, without_doubles, without_specks
 from chemsuite.apps.extractor.recognize.read import Reading
 
 
@@ -61,3 +61,13 @@ def test_a_comma_read_as_an_atom_is_dropped_and_a_salt_is_not() -> None:
     assert without_specks(read, 1.0).smiles == "CCO.Cl"
     alone = Reading(("S",), ((0, 0),), (), "S", 1.0)
     assert without_specks(alone, 1.0) is alone
+
+
+def test_a_group_written_twice_at_one_place_is_one() -> None:
+    # the X in the ring of PMC13181495's Table 2: each writing of it had one of its two bonds
+    places = ((0, 0), (0.5, 0.2), (1, 0), (0.5, 0.2))
+    read = Reading(("C", "[X]", "O", "[X]"), places, ((0, 1, 1), (3, 2, 1)), "*C.*O", 0.7)
+    after = without_doubles(read, 1.0)
+    assert after.labels == ("C", "[X]", "O") and after.smiles == "C*O"
+    carbons = Reading(("C", "C", "O", "C"), places, ((0, 1, 1), (3, 2, 1)), "CC.CO", 0.7)
+    assert without_doubles(carbons, 1.0) is carbons

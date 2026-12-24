@@ -32,6 +32,7 @@ from .graph import SINGLE, smiles_from
 from .models import Networks
 from .pictures import inked
 from .read import MARGIN, Reading
+from .symbols import RGROUPS, printed
 
 #: the length of a usual bond in the pictures the network learned from
 BOND = 24.0
@@ -144,6 +145,24 @@ def without_specks(reading: Reading, shape: float) -> Reading:
     loose = {i for i, label in enumerate(reading.labels)
              if i not in joined and label not in ("Cl", "Br", "I", "F")}  # fmt: skip
     return _without(reading, set(), loose, shape) if joined else reading
+
+
+def without_doubles(reading: Reading, shape: float) -> Reading:
+    """The reading with an R-group that was written twice at one place as the one it is. Other
+    atoms on one place are a misreading that this does not put right."""
+    first: dict[tuple, int] = {}
+    twins = {}
+    for i, one in enumerate(zip(reading.labels, reading.places, strict=True)):
+        if printed(one[0]) in RGROUPS and (at := first.setdefault(one, i)) != i:
+            twins[i] = at
+    if not twins:
+        return reading
+    joined: dict[frozenset[int], tuple[int, int, int]] = {}
+    for a, b, kind in reading.bonds:
+        a, b = twins.get(a, a), twins.get(b, b)
+        if a != b:
+            joined.setdefault(frozenset((a, b)), (a, b, kind))
+    return _without(replace(reading, bonds=tuple(joined.values())), set(), set(twins), shape)
 
 
 def _tips(atom: int, labels: tuple[str, ...], beside: dict) -> set[int] | None:

@@ -106,6 +106,11 @@ of one compound's properties is left out; values read with low confidence are ma
 
 ## M5. R-groups
 
+**Built 2026-12-23**: `docs/extractor/m5-review.md`. What was added to the plan: text substituents have
+a reader of their own (the abbreviations' table is one part of it); a table may have several scaffolds;
+the joined compounds have a review of their own, which their scaffold and parts limit but do not give;
+and rows that come out as the same structure are flagged.
+
 Join a scaffold with its table's R, X and fragment columns into full molecules, using the checked
 attachment points; text substituents (Me, CF3, Ph) through `chem/sketch/abbrev.py`. A joined compound
 is accepted only when its scaffold and fragments are. Anything ambiguous stays unjoined, with the

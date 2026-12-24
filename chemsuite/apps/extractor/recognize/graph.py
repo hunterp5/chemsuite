@@ -25,6 +25,7 @@ molecule (the NMe of a ring) gives up a hydrogen for each bond beyond the first.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 
 from rdkit import Chem, rdBase
 
@@ -49,6 +50,8 @@ _WAYS = {WEDGE: Chem.BondDir.BEGINWEDGE, HASH: Chem.BondDir.BEGINDASH}
 _NOT_CHEMISTRY = (ValueError, RuntimeError, TypeError, KeyError)
 
 
+#: C60 has 31
+MOST_RINGS = 60
 #: on an atom of the molecule made: which one of the drawing it is
 SOURCE = "_drawnAtom"
 
@@ -57,7 +60,13 @@ def smiles_from(labels: list[str], places: list, bonds: list[Bond], shape: float
     """The SMILES of a drawing; "" when it is no molecule. *places* are 0 to 1 across the picture
     and down it, *shape* is its width over its height. Abbreviations are written out."""
     mol = molecule_from(labels, places, bonds, shape)
-    return "" if mol is None else Chem.MolToSmiles(mol)
+    if mol is None:
+        return ""
+    try:
+        return Chem.MolToSmiles(mol)
+    except _NOT_CHEMISTRY as error:  # a tangle of more rings than SMILES has numbers for
+        log.info("no SMILES: %s", str(error).strip().splitlines()[:1])
+        return ""
 
 
 def molecule_from(
@@ -65,6 +74,8 @@ def molecule_from(
 ) -> Chem.Mol | None:
     """The same as a molecule, not sanitized where RDKit objects; its atoms that stand in the
     drawing have its index as ``SOURCE``."""
+    if is_tangle(labels, bonds):
+        return None
     with rdBase.BlockLogs():
         try:
             mol = _drawn(labels, bonds)
@@ -73,6 +84,12 @@ def molecule_from(
         except _NOT_CHEMISTRY as error:
             log.info("not a molecule: %s", str(error).strip().splitlines()[:1])
             return None
+
+
+def is_tangle(labels: Sequence[str], bonds: Sequence[Bond]) -> bool:
+    """Whether it has more rings than any molecule that is drawn: lettering or a picture, read as
+    atoms that are all joined. RDKit cannot write such a one, and can crash on it."""
+    return len(bonds) - len(labels) >= MOST_RINGS
 
 
 def agree(one: str, other: str) -> bool:

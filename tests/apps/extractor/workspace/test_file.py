@@ -18,10 +18,11 @@ from __future__ import annotations
 
 import pytest
 
+from chemsuite.apps.extractor.compounds.join import RowKey
 from chemsuite.apps.extractor.pages import source
 from chemsuite.apps.extractor.recognize.found import Findings, Structure
 from chemsuite.apps.extractor.workspace import file as extraction
-from chemsuite.apps.extractor.workspace.review import Contents, Review, State, key_of
+from chemsuite.apps.extractor.workspace.review import Contents, Review, Settled, State, key_of
 from chemsuite.chem.sketch.model import Atom, Bond, Sketch
 from chemsuite.core import container
 from tests.apps.extractor.made import ETHANOL
@@ -55,6 +56,14 @@ def test_a_review_reopens_exactly(article, tmp_path) -> None:
     path = tmp_path / "a.csxt"
     extraction.save(path, Contents(source.read(article), Findings(ones), reviews))
     assert extraction.read(path).reviews == reviews
+
+
+def test_reviewed_joined_compounds_reopen(article, tmp_path) -> None:
+    settled = {RowKey(3, 0, 1): Settled(State.ACCEPTED, "CCO"),
+               RowKey(3, 0, 2): Settled(State.REJECTED, "")}  # fmt: skip
+    path = tmp_path / "a.csxt"
+    extraction.save(path, Contents(source.read(article), settled=settled))
+    assert extraction.read(path).settled == settled
 
 
 def test_other_files_are_refused(article, tmp_path) -> None:

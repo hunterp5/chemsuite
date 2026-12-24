@@ -25,6 +25,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from chemsuite import __version__
+from chemsuite.apps.extractor.compounds.join import RowKey
 from chemsuite.apps.extractor.pages.source import KINDS, Source
 from chemsuite.apps.extractor.recognize.found import Findings, Structure
 from chemsuite.apps.extractor.recognize.read import Reading
@@ -34,10 +35,10 @@ from chemsuite.core.assets import Asset
 from chemsuite.core.jobs import CancelToken
 
 from . import drawing
-from .review import UNTOUCHED, Contents, Review, State, key_of
+from .review import UNTOUCHED, Contents, Review, Settled, State, key_of
 
 FORMAT = "chemsuite-extraction"
-VERSION = 3  # the newest format this version reads
+VERSION = 4  # the newest format this version reads
 SUFFIX = ".csxt"
 WHAT = "chemsuite extraction"
 #: the asset that is the article or patent; its meta says which kind of file it is
@@ -47,6 +48,7 @@ SEARCHED = "searched"
 TOLD = "told"
 TABLES = "tables"
 TEXTS = "texts"
+SETTLED = "settled"
 #: one structure a row, in order: its picture, and the rest of it as JSON
 STRUCTURES = """
 CREATE TABLE structures (position INTEGER PRIMARY KEY, facts TEXT NOT NULL, picture BLOB NOT NULL);
@@ -68,6 +70,9 @@ def save(path: str | Path, contents: Contents, cancel: CancelToken | None = None
         TOLD: json.dumps(sorted(findings.told)).encode(),
         TABLES: json.dumps([asdict(table) for table in findings.tables]).encode(),
         TEXTS: json.dumps([[*key, text] for key, text in contents.texts.items()]).encode(),
+        SETTLED: json.dumps(
+            [[*key, one.state.value, one.smiles] for key, one in contents.settled.items()]
+        ).encode(),
     }
     assets = []
     if source is not None:
@@ -175,8 +180,12 @@ def read(path: str | Path) -> Contents:
             (int(place), int(number), int(row), int(column)): str(text)
             for place, number, row, column, text in json.loads(meta.get(TEXTS, b"[]"))
         }
+        settled = {
+            RowKey(int(place), int(number), int(row)): Settled(State(state), str(smiles))
+            for place, number, row, state, smiles in json.loads(meta.get(SETTLED, b"[]"))
+        }
         found = Findings(tuple(structures), searched, tables, told)
-        return Contents(source, found, reviews, texts)
+        return Contents(source, found, reviews, texts, settled)
 
     return container.read_container(path, load, error=ExtractionFileError, what=WHAT)
 

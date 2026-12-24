@@ -42,7 +42,7 @@ from .detect import Detector
 from .filed import molecules
 from .found import Findings, Structure, packed
 from .letters import INK, Letters, rules
-from .marks import Marks, opened, without_specks
+from .marks import Marks, opened, without_doubles, without_specks
 from .models import Networks
 from .names import beneath, headed, in_scheme
 from .pictures import inked
@@ -126,7 +126,7 @@ class _Work:
             reading = reader.read(picture, self.cancel)
             spots = marks.find(picture, reading)
             shape = picture.shape[1] / picture.shape[0]
-            reading = opened(reading, spots, shape)
+            reading = opened(without_doubles(reading, shape), spots, shape)
             if one.filed:  # it was cut out as one molecule
                 reading = without_specks(reading, shape)
             self.structures[i] = replace(one, reading=reading, marks=len(spots))

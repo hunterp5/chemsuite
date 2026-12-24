@@ -148,30 +148,34 @@ class StructureModel(QAbstractListModel):
 
     def _smiles_at(self, row: int, one: Structure, review: Review) -> str:
         if row not in self._smiles:
-            _make_room(self._smiles)
+            make_room(self._smiles)
             self._smiles[row] = smiles_of(drawing_of(one, review))
         return self._smiles[row]
 
     def _card(self, row: int) -> QPixmap:
         if row not in self._cards:
-            _make_room(self._cards)
+            make_room(self._cards)
             self._cards[row] = card(self.structure(row).picture, 2 * PICTURE)
-        state = self.review(row).state
-        if state is State.UNREVIEWED:
-            return self._cards[row]
-        marked = QPixmap(self._cards[row])
-        painter = QPainter(marked)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if state is State.REJECTED:
-            painter.fillRect(marked.rect(), QColor(255, 255, 255, 170))
-        _badge(painter, state, marked.width())
-        painter.end()
-        return marked
+        return badged(self._cards[row], self.review(row).state)
 
 
-def _make_room(kept: dict) -> None:
+def make_room(kept: dict) -> None:
     if len(kept) >= KEPT:
         kept.clear()
+
+
+def badged(plain: QPixmap, state: State) -> QPixmap:
+    """The card *plain* with what a person made of it."""
+    if state is State.UNREVIEWED:
+        return plain
+    marked = QPixmap(plain)
+    painter = QPainter(marked)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if state is State.REJECTED:
+        painter.fillRect(marked.rect(), QColor(255, 255, 255, 170))
+    _badge(painter, state, marked.width())
+    painter.end()
+    return marked
 
 
 def _badge(painter: QPainter, state: State, wide: int) -> None:
@@ -236,10 +240,20 @@ class _Shown(QSortFilterProxyModel):
         return (WORST_FIRST[flags[0]] if flags else len(WORST_FIRST)), row
 
 
-class _View(QListView):
-    """The list; A, R and E act on what is selected in it."""
+class CardView(QListView):
+    """A list of cards; A, R and E act on what is selected in it."""
 
     pressed_key = Signal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setSelectionMode(QListView.SelectionMode.ExtendedSelection)
+        self.setIconSize(PICTURE)
+        self.setSpacing(2)
+        self.setUniformItemSizes(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        self.setFrameShape(QListView.Shape.NoFrame)
 
     def keyPressEvent(self, event) -> None:
         letter = event.text().upper()
@@ -265,15 +279,8 @@ class StructureList(QWidget):
         self.order = QComboBox()
         self.order.addItems([IN_ORDER, WORST])
         self.order.setToolTip("Worst First puts the structures most in need of a look on top")
-        self.view = _View()
+        self.view = CardView()
         self.view.setModel(self.shown)
-        self.view.setSelectionMode(QListView.SelectionMode.ExtendedSelection)
-        self.view.setIconSize(PICTURE)
-        self.view.setSpacing(2)
-        self.view.setUniformItemSizes(True)
-        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.view.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
-        self.view.setFrameShape(QListView.Shape.NoFrame)
         self.view.pressed_key.connect(self.letter)
         self.view.clicked.connect(lambda _index: self.clicked.emit(self.row))
         self.view.selectionModel().currentChanged.connect(lambda *_: self._tell())

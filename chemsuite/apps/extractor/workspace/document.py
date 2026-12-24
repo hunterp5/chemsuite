@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from chemsuite.apps.extractor.compounds.join import Joined, RowKey
 from chemsuite.apps.extractor.compounds.links import CellKey
 from chemsuite.apps.extractor.pages.source import Source
 from chemsuite.apps.extractor.recognize.found import Findings, Structure
@@ -30,7 +31,7 @@ from chemsuite.chem.sketch.model import Sketch
 from chemsuite.core.held_file import HeldFile
 from chemsuite.core.history import Command, History, Op
 
-from .review import UNTOUCHED, Contents, Key, Review, State, key_of
+from .review import UNTOUCHED, Contents, Key, Review, Settled, State, key_of
 
 #: steps of undo: reviewing is one short step after another
 STEPS = 2000
@@ -72,12 +73,30 @@ class SetText(Op):
         return 200
 
 
+@dataclass(frozen=True)
+class SetSettled(Op):
+    key: RowKey
+    before: Settled | None
+    after: Settled | None
+
+    def apply(self, target: Document) -> None:
+        target._put_settled(self.key, self.after)
+
+    def inverse(self) -> SetSettled:
+        return SetSettled(self.key, self.after, self.before)
+
+    @property
+    def nbytes(self) -> int:
+        return 300
+
+
 class Document:
     def __init__(self) -> None:
         self.source: Source | None = None
         self.findings = Findings()
         self.reviews: dict[Key, Review] = {}
         self.texts: dict[CellKey, str] = {}
+        self.settled: dict[RowKey, Settled] = {}
         self.history = History(limit=STEPS)
         self._found_more = False  # since it was saved
         self.file = HeldFile()
@@ -98,7 +117,8 @@ class Document:
 
     @property
     def contents(self) -> Contents:
-        return Contents(self.source, self.findings, self.reviews, self.texts)
+        return Contents(self.source, self.findings, self.reviews, self.texts,
+                        self.settled)  # fmt: skip
 
     def watch(self, changed: Callable[[], None]) -> None:
         """Call *changed* when another article takes its place, it is saved, more is found in it,
@@ -111,6 +131,7 @@ class Document:
         self.source, self.findings = contents.source, contents.findings
         self.reviews = dict(contents.reviews)
         self.texts = dict(contents.texts)
+        self.settled = dict(contents.settled)
         self.history.clear()
         self.file.settle(path)
         self._found_more = False
@@ -156,13 +177,26 @@ class Document:
             self.history.push(command)
             self._run(command)
 
-    def undo(self) -> Key | None:
-        """Undo the last step; which structure it was about."""
+    def settle(self, compounds: Iterable[Joined], state: State) -> None:
+        """Review joined compounds."""
+        ops: list[Op] = []
+        for one in compounds:
+            before = self.settled.get(one.key)
+            after = None if state is State.UNREVIEWED else Settled(state, one.smiles)
+            if after != before:
+                ops.append(SetSettled(one.key, before, after))
+        if ops:
+            command = Command(_LABELS[state], ops)
+            self.history.push(command)
+            self._run(command)
+
+    def undo(self) -> Key | RowKey | None:
+        """Undo the last step; which structure or joined compound it was about."""
         if not self.history.can_undo:
             return None
         return self._run(self.history.take_undo().inverted())
 
-    def redo(self) -> Key | None:
+    def redo(self) -> Key | RowKey | None:
         return self._run(self.history.take_redo()) if self.history.can_redo else None
 
     def _do(self, label: str, wanted: list[tuple[Structure, Review]]) -> None:
@@ -173,14 +207,15 @@ class Document:
             self.history.push(command)
             self._run(command)
 
-    def _run(self, command: Command) -> Key | None:
+    def _run(self, command: Command) -> Key | RowKey | None:
         self.reviews = dict(self.reviews)  # who holds the last ones keeps them as they were
         self.texts = dict(self.texts)
+        self.settled = dict(self.settled)
         for op in command.ops:
             op.apply(self)
         self._changed()
         first = command.ops[0]
-        return first.key if isinstance(first, SetReview) else None
+        return first.key if isinstance(first, SetReview | SetSettled) else None
 
     def _put(self, key: Key, review: Review) -> None:
         if review == UNTOUCHED:
@@ -193,6 +228,12 @@ class Document:
             self.texts.pop(key, None)
         else:
             self.texts[key] = text
+
+    def _put_settled(self, key: RowKey, settled: Settled | None) -> None:
+        if settled is None:
+            self.settled.pop(key, None)
+        else:
+            self.settled[key] = settled
 
     def _changed(self) -> None:
         for changed in self._watchers:
