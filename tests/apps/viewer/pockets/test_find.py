@@ -163,6 +163,15 @@ def test_a_pockets_arrays_cannot_be_edited(lysozyme) -> None:
         pocket.sphere_xyz[0, 0] = 0.0
 
 
+def test_the_second_pass_is_on_by_default() -> None:
+    """Measured on the 48 of `docs/pockets/p0-review.md`, it is worth 14.6 points of Top-n:
+    nothing may turn it off without measuring the set again."""
+    options = Options()
+    assert options.rejoin > 0.0
+    assert options.rejoin_touches > 1
+    assert options.state()["rejoin"] == options.rejoin
+
+
 def test_the_options_come_back_with_the_result(lysozyme) -> None:
     options = Options(fewest_spheres=50)
     assert find_pockets(lysozyme, options).options is options

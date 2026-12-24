@@ -101,3 +101,58 @@ def test_stop_cancels_the_clustering() -> None:
     except Stopped:
         return
     raise AssertionError("stop did not cancel the clustering")
+
+
+# -- the second pass -------------------------------------------------------------------------
+def row(start: float, count: int, z: float) -> np.ndarray:
+    """*count* sphere centers along x from *start*, 1 Å apart, at height *z*."""
+    xyz = line(start, count)
+    xyz[:, 2] = z
+    return xyz
+
+
+def test_two_clusters_facing_each_other_are_joined() -> None:
+    """Two rows 2.4 Å apart face each other along their whole length: one pocket."""
+    both = np.concatenate([row(0.0, 20, 0.0), row(0.0, 20, 2.4)])
+    clusters = cluster.by_distance(both, 1.73)
+    assert len(clusters) == 2
+    joined = cluster.merge_touching(both, clusters, rejoin=2.5, touches=12)
+    assert [len(part) for part in joined] == [40]
+
+
+def test_clusters_that_only_abut_are_left_apart() -> None:
+    """The same two rows, one slid along until they overlap in two places only."""
+    both = np.concatenate([row(0.0, 20, 0.0), row(19.0, 20, 2.4)])
+    clusters = cluster.by_distance(both, 1.73)
+    assert len(clusters) == 2
+    assert len(cluster.merge_touching(both, clusters, rejoin=2.5, touches=12)) == 2
+    assert len(cluster.merge_touching(both, clusters, rejoin=2.5, touches=1)) == 1
+
+
+def test_the_second_pass_is_off_at_no_distance() -> None:
+    both = np.concatenate([row(0.0, 20, 0.0), row(0.0, 20, 2.4)])
+    clusters = cluster.by_distance(both, 1.73)
+    assert len(cluster.merge_touching(both, clusters, rejoin=0.0, touches=1)) == 2
+
+
+def test_two_clusters_above_under_are_left_apart() -> None:
+    """*under* joins a piece a waist cut off, never two clusters that both stand on their own."""
+    both = np.concatenate([row(0.0, 20, 0.0), row(0.0, 20, 2.4)])
+    clusters = cluster.by_distance(both, 1.73)
+    assert len(cluster.merge_touching(both, clusters, 2.5, 12, under=20)) == 2
+    assert len(cluster.merge_touching(both, clusters, 2.5, 12, under=21)) == 1
+
+
+def test_a_joined_pocket_holds_its_spheres_in_increasing_order() -> None:
+    both = np.concatenate([row(0.0, 20, 0.0), row(0.0, 20, 2.4)])
+    joined = cluster.merge_touching(both, cluster.by_distance(both, 1.73), 2.5, 12)
+    assert joined[0].tolist() == list(range(40))
+
+
+def test_the_second_pass_runs_before_the_floor() -> None:
+    """Two pieces of 20 spheres are nothing on their own and one pocket together."""
+    both = np.concatenate([row(0.0, 20, 0.0), row(0.0, 20, 2.4)])
+    spheres = spheres_of(both)
+    assert cluster.pockets_of(spheres, join=1.73, fewest=35) == []
+    found = cluster.pockets_of(spheres, join=1.73, fewest=35, rejoin=2.5, touches=12, under=50)
+    assert [len(part) for part in found] == [40]

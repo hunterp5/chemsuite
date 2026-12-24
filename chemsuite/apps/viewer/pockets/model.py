@@ -39,6 +39,14 @@ SMALLEST, LARGEST = 3.0, 6.0
 #: :attr:`Options.fewest_spheres` and nothing is found, and by 2.5 Å neighboring sites have run
 #: together.
 JOIN = 1.73
+#: Å: how close spheres of two clusters must come for the second pass to join them, how many
+#: such pairs it takes, and how few spheres the smaller of the two must hold
+#: (:func:`.cluster.merge_touching`). Measured on the 48 structures of
+#: `docs/pockets/p0-review.md`: the pass is worth 14.6 points of Top-n and 12.5 of Top-1 there,
+#: and anywhere in 2.5-2.75 Å with 10-15 touching pairs and *under* between 40 and 120 it is
+#: worth about as much, while one touching pair at 4.5 Å welds the whole surface into one
+#: pocket. 0 Å turns the pass off.
+REJOIN, TOUCHES, UNDER = 2.5, 12, 50
 
 
 def frozen(array: np.ndarray) -> np.ndarray:
@@ -53,7 +61,11 @@ class Options:
 
     *smallest* and *largest* bound an alpha sphere's radius in Å; *join* is how close two
     spheres must be to land in the same pocket; *fewest_spheres* drops a cluster too small to
-    hold a ligand. With *keep_hetero*, what is not protein (ligands, waters, ions) is searched
+    hold a ligand. *rejoin*, *rejoin_touches* and *rejoin_under* are the second pass, which
+    joins two clusters whose spheres come within *rejoin* Å of each other in at least
+    *rejoin_touches* places, and only where one of them holds fewer than *rejoin_under*
+    spheres: it puts back together a cavity a narrow waist cut up. With *keep_hetero*, what is
+    not protein (ligands, waters, ions) is searched
     around rather than taken away first — for a cofactor that is part of the site. *samples*
     and *seed* are the volume's Monte Carlo (:func:`.descriptors.volume`), fixed so that two
     runs agree.
@@ -63,6 +75,9 @@ class Options:
     largest: float = LARGEST
     join: float = JOIN
     fewest_spheres: int = 35
+    rejoin: float = REJOIN
+    rejoin_touches: int = TOUCHES
+    rejoin_under: int = UNDER
     keep_hetero: bool = False
     samples: int = 20_000
     seed: int = 20_261_223
@@ -76,6 +91,12 @@ class Options:
             raise ValueError("the joining distance must be above 0 Å")
         if self.fewest_spheres < 1:
             raise ValueError("a pocket needs at least one alpha sphere")
+        if self.rejoin < 0.0:
+            raise ValueError("the rejoining distance cannot be below 0 Å")
+        if self.rejoin_touches < 1:
+            raise ValueError("the second pass needs at least one touching pair of spheres")
+        if self.rejoin_under < 0:
+            raise ValueError("the second pass's sphere count cannot be below 0")
         if self.samples < 1:
             raise ValueError("the volume needs at least one sample")
 
@@ -86,6 +107,9 @@ class Options:
             "largest": self.largest,
             "join": self.join,
             "fewest_spheres": self.fewest_spheres,
+            "rejoin": self.rejoin,
+            "rejoin_touches": self.rejoin_touches,
+            "rejoin_under": self.rejoin_under,
             "keep_hetero": self.keep_hetero,
             "samples": self.samples,
             "seed": self.seed,

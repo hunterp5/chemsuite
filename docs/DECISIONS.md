@@ -175,3 +175,36 @@ credit kept in `meta`; benchmark maps live in `samples/density/`. gemmi, already
 dependency, is the reader, behind chemsuite's own header pre-check, which refuses a map whose
 float32 size on the larger of its stored and cell grids passes 1 GiB before gemmi allocates.
 No comparator (mrcfile, scikit-image) becomes a dependency. The V1 gates are frozen.
+
+### Pocket detection
+
+Pocket detection (P0, `docs/POCKET_PLAN.md`, `docs/pockets/p0-review.md`, decided and first
+measured 2026-12-23, the second clustering pass measured 2026-12-24): the geometry is **alpha
+spheres written from the paper** (Le Guilloux,
+Schmidtke & Tuffery, *BMC Bioinformatics* **10**:168, 2009) over scipy's Qhull Delaunay
+tessellation, in `chemsuite/apps/viewer/pockets`. **fpocket is the comparator alone**: built
+from source outside the repository (MIT, `github.com/Discngine/fpocket`; on Apple silicon
+`make ARCH=MACOSXARM64`, since its makefile links the Linux molfile library), never bundled,
+never imported, and **none of its source is read** — only its `INSTALL.txt`, its makefile and
+the coordinates in the `pocket*_vert.pqr` files a run writes. Where chemsuite's rule differs
+from fpocket's, the difference is written in the plan and the benchmark judges it.
+
+The benchmark set is the **48 bound structures of the PocketPicker set** (Weisel, Proschak &
+Schneider, *Chem. Cent. J.* **1**:7, 2007, Table 1, open access), kept as a list of PDB ids and
+ligand codes in `samples/pockets/set.txt` and fetched on request: no structure is committed or
+shipped. The measure is that paper's own criterion, a pocket center within 4 Å of a ligand atom,
+as fpocket's paper defines it. **fpocket 4.2.5 does not reproduce its paper's 83% rank-1 on that
+set** (45.8% measured here, 64.6% with its pockets re-ranked by size), so the comparator is the
+build in hand and the published number is not a gate.
+
+**The clustering is two passes**: single linkage at 1.73 Å, then clusters that *face* each other —
+twelve pairs of spheres within 2.5 Å, the smaller cluster under 50 spheres — joined before the
+floor drops anything. It is worth 14.6 points of Top-n on the set and is what carries P0-a and
+P0-b. A pass that goes by shared lining atoms instead, or by a reach without a count, welds the
+protein's whole surface into one pocket; both are measured, and **any further clustering idea is
+judged on the 48, never on a pair of clusters**.
+
+The druggability score's constants are typed from Schmidtke & Barril (*J. Med. Chem.* **53**,
+5858, 2010) and the residue hydrophobicity scale from Monera et al. (*J. Pept. Sci.* **1**, 319,
+1995); both papers are copyrighted, live in git-ignored `samples/pockets/papers/`, and are never
+committed. P0 ships no score at all — the ranking is the alpha sphere count.

@@ -72,7 +72,15 @@ def find_pockets(
     spheres = alpha.alpha_spheres(
         xyz, structure.element[atoms], options.smallest, options.largest, stop
     )
-    parts = cluster.pockets_of(spheres, options.join, options.fewest_spheres, stop)
+    parts = cluster.pockets_of(
+        spheres,
+        options.join,
+        options.fewest_spheres,
+        stop,
+        rejoin=options.rejoin,
+        touches=options.rejoin_touches,
+        under=options.rejoin_under,
+    )
     found = []
     for part in parts:
         if stop is not None:

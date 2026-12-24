@@ -82,6 +82,23 @@ Items older than December were carried over and not all rechecked.
   driven against the real binary over a single rigid-receptor ligand, so `--flex` through gnina and
   a library run have never happened. Nothing in the app can choose gnina yet (that is G4), so the
   run has to be started from `scripts/review/gnina_bench.py` or a REPL until then.
+- **Owed on the PC:** **P0-d for the pocket finder** (`docs/pockets/p0-review.md`): the 48
+  structures searched twice over give identical centers, volumes and lining atoms on the Mac, but
+  the gate is machine to machine and the Monte Carlo volume is seeded while the tessellation is
+  Qhull's. Run `pocket_bench.py fetch` then `run --engine ours --hetero strip` and compare
+  `samples/pockets/out/ours-strip.json` with the Mac's, center by center. It is the last thing P0
+  owes: with the second clustering pass (2026-12-24) P0-a, P0-b and P0-c are met on the Mac.
+- **Found and not fixed, the pocket finder:** five of the 48 sites are missed and the second pass
+  does not reach them — 1ROB, 1OKM, 1PDZ, 2H4N, 3MTH. Each has 40–85 alpha spheres within 4 Å of its
+  ligand, in 6–9 clusters of 1–34 spheres, none reaching the floor of 35, because the sites are open
+  and shallow rather than waisted; a pass loose enough to join them welds the surface elsewhere.
+  Measured and written up in `docs/pockets/p0-review.md`, and not to be investigated again without
+  a new clustering idea judged on the 48.
+- **On the Mac:** fpocket 4.2.5, the pocket comparator, is built at
+  `~/Projects/tools/fpocket/bin/fpocket` — outside the repository, from
+  `github.com/Discngine/fpocket` at `16ff6d5`. The shipped makefile links the Linux x86-64 molfile
+  library and the link fails on Apple silicon; `make ARCH=MACOSXARM64` is the whole fix. The PC
+  needs its own build (WSL, plain `make`) before `run --engine fpocket` can be run there.
 - **On the PC:** gnina is in WSL at `/usr/local/bin/gnina` and needs
   `/home/hp/miniconda3/envs/gnina-cuda/lib` on `LD_LIBRARY_PATH`. OpenMM is
   `C:/Users/hunte/miniforge3/envs/cs-sim-m0/python.exe` (`CHEMSUITE_OPENMM_PYTHON`). REINVENT is the WSL

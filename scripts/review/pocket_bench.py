@@ -19,7 +19,8 @@
 Everything lives under ``samples/pockets/`` (local data, never committed or shipped):
 
 - ``set.txt`` the benchmark set, one entry a line: ``PDBID LIGAND`` (the ligand's three- or
-  five-character component code), ``#`` comments ignored. **The script ships no set of its
+  five-character component code, or several joined with ``+`` for a peptide-like inhibitor
+  written as its residues), ``#`` comments ignored. **The script ships no set of its
   own**: name the structures you mean to measure on, from a published list, so that what was
   measured is written down rather than guessed at. The classic lists are PocketPicker's 48
   holo structures and the LIGSITE-CS set; COACH420 and HOLO4K are larger and their terms want
@@ -65,6 +66,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -72,12 +75,11 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from chemsuite.apps.viewer.ligands import molecules  # noqa: E402
 from chemsuite.apps.viewer.pockets import Options, find_pockets  # noqa: E402
 from chemsuite.apps.viewer.pockets.find import RECEPTOR_KINDS  # noqa: E402
 from chemsuite.apps.viewer.structure import fetch as fetching  # noqa: E402
 from chemsuite.apps.viewer.structure import io  # noqa: E402
-from chemsuite.apps.viewer.structure.model import Structure  # noqa: E402
+from chemsuite.apps.viewer.structure.model import AMINO, NUCLEIC, WATER, Structure  # noqa: E402
 
 ROOT = REPO / "samples" / "pockets"
 CIF = ROOT / "cif"
@@ -90,10 +92,23 @@ DCA = 4.0
 RELAXED = 2
 #: residue counts the speed gate is read at
 SMALL, LARGE = 300, 3000
+#: the kinds whose residues belong to a polymer chain's own sequence
+POLYMER_KINDS = (AMINO, NUCLEIC)
 
 
-def read_set() -> list[tuple[str, str]]:
-    """The benchmark set: (PDB id, ligand code) a line."""
+@dataclass(frozen=True)
+class Entry:
+    """A line of the set file."""
+
+    code: str
+    #: a component code, or ``/`` and a chain label
+    ligand: str
+    #: how many copies of the ligand the entry holds; 0 to count them
+    copies: int = 0
+
+
+def read_set() -> list[Entry]:
+    """The benchmark set, a line an entry."""
     if not SET.exists():
         raise SystemExit(
             f"no benchmark set at {SET}.\n"
@@ -107,9 +122,10 @@ def read_set() -> list[tuple[str, str]]:
         if not text:
             continue
         parts = text.split()
-        if len(parts) != 2:
-            raise SystemExit(f"{SET}: “{line}” is not a PDB id and a ligand code")
-        entries.append((parts[0].upper(), parts[1].upper()))
+        if len(parts) not in (2, 3):
+            raise SystemExit(f"{SET}: “{line}” is not a PDB id, a ligand and a count")
+        copies = int(parts[2]) if len(parts) == 3 else 0
+        entries.append(Entry(parts[0].upper(), parts[1].upper(), copies))
     if not entries:
         raise SystemExit(f"{SET} names no structure")
     return entries
@@ -122,19 +138,66 @@ def load(code: str) -> Structure:
     return io.read(path)
 
 
-def site_xyz(s: Structure, ligand: str) -> tuple[np.ndarray, int]:
-    """Every atom of the named ligand, in every copy of it the entry holds."""
-    wanted = [int(r) for r in molecules.ligand_residues(s) if str(s.res_name[r]).upper() == ligand]
-    if not wanted:
-        names = sorted({str(s.res_name[r]) for r in molecules.ligand_residues(s)})
+def ligand_residues(s: Structure, ligand: str) -> list[int]:
+    """The residues the set file's ligand names, in every copy of it the entry holds.
+
+    A component code (``BTN``) names every residue of that name that is not part of a polymer
+    chain's own sequence — the ligand of the entry, a glycan (1GCA's GAL) or an additive
+    (2PK4's ACA) alike, since what the PDB calls a component of which kind has moved since the
+    set was published. ``/I`` names a chain instead, for an inhibitor the file writes as a
+    peptide of its own (1APU, 1PSO): there the residues carry standard names the protein uses
+    too, so nothing but the chain tells them apart.
+    """
+    if ligand.startswith("/"):
+        wanted = str(ligand[1:])
+        chains = [c for c in range(s.n_chains) if s.chain_label(c).upper() == wanted]
+        if not chains:
+            labels = sorted(s.chain_label(c) for c in range(s.n_chains))
+            raise SystemExit(f"no chain {wanted}: this entry has {labels}")
+        found = [
+            r
+            for c in chains
+            for r in range(s.residues_of(c).start, s.residues_of(c).stop)
+            if int(s.res_kind[r]) != WATER
+        ]
+    else:
+        found = [
+            int(r)
+            for r in range(s.n_residues)
+            if str(s.res_name[r]).upper() == ligand and int(s.res_kind[r]) not in POLYMER_KINDS
+        ]
+    if not found:
+        names = sorted(
+            {
+                str(s.res_name[r])
+                for r in range(s.n_residues)
+                if int(s.res_kind[r]) not in (*POLYMER_KINDS, WATER)
+            }
+        )
         raise SystemExit(f"no ligand {ligand}: this entry has {names or 'none'}")
-    return np.concatenate([s.xyz(0)[s.atoms_of(r)] for r in wanted]), len(wanted)
+    return found
+
+
+def site_xyz(s: Structure, entry: Entry) -> tuple[np.ndarray, int]:
+    """Every atom of the named ligand, and how many copies of it the entry holds.
+
+    A ligand named by a chain is one copy, and a component code is as many copies as there are
+    residues of it — unless the set file's third field says otherwise, which is how a ligand
+    built of several residues of one component (1HEW's three NAG, 1BYB's two maltoses of two
+    GLC each) is counted as the one or two ligands it is rather than as its residues.
+    """
+    residues = ligand_residues(s, entry.ligand)
+    xyz = np.concatenate([s.xyz(0)[s.atoms_of(r)] for r in residues])
+    if entry.copies:
+        return xyz, entry.copies
+    return xyz, 1 if entry.ligand.startswith("/") else len(residues)
 
 
 # -- fetch -----------------------------------------------------------------------------------
 def step_fetch(args) -> None:
     CIF.mkdir(parents=True, exist_ok=True)
-    for code, _ligand in read_set():
+    for entry in read_set():
+        code = entry.code
         path = CIF / f"{code}.cif.gz"
         if path.exists():
             print(f"{code}: already here")
@@ -147,16 +210,41 @@ def step_fetch(args) -> None:
 
 
 # -- run -------------------------------------------------------------------------------------
-def ours(s: Structure, options: Options) -> tuple[list[list[float]], float]:
-    """Our pocket centers, best first, and how long the search took."""
+def apo(s: Structure, entry: Entry, keep_hetero: bool = False) -> Structure:
+    """*s* as the apo form both engines are handed, its ligand gone.
+
+    The entry's own ligand always goes, by component or by chain — a chain of standard residues
+    (1APU, 1PSO) is what nothing else would strip. **Stripped** (the default) leaves the polymer
+    alone, as ``find_pockets`` would strip it itself: waters, ions, additives, glycans and every
+    other ligand go, so a holo entry is searched as the apo form it would be docked into.
+    **Kept** leaves everything but the waters, so that a cofactor that walls the site — 1PHD's
+    heme, a catalytic zinc — still walls it. Which of the two is measured changes the answer
+    (``docs/pockets/p0-review.md``), so both are run and both are reported.
+    """
+    gone = np.zeros(s.n_residues, dtype=bool)
+    gone[ligand_residues(s, entry.ligand)] = True
+    if keep_hetero:
+        kept_kind = s.res_kind[s.residue_of] != WATER
+    else:
+        kept_kind = np.isin(s.atom_kind, RECEPTOR_KINDS)
+    return s.subset(kept_kind & ~gone[s.residue_of])
+
+
+def ours(s: Structure, options: Options) -> tuple[list[list[float]], list[int], float]:
+    """Our pocket centers, best first, each one's alpha spheres, and how long it took."""
     started = time.perf_counter()
     found = find_pockets(s, options)
     took = time.perf_counter() - started
-    return [p.center.tolist() for p in found], took
+    return (
+        [p.center.tolist() for p in found],
+        [len(p.sphere_radius) for p in found],
+        took,
+    )
 
 
-def fpocket_centers(s: Structure, binary: str) -> tuple[list[list[float]], float]:
-    """fpocket's pocket centers, in its own ranking, and how long it took.
+def fpocket_centers(s: Structure, binary: str) -> tuple[list[list[float]], list[int], float]:
+    """fpocket's pocket centers in its own ranking, each one's alpha spheres, and how long it
+    took.
 
     The centers are the means of each pocket's alpha sphere centers, read from the
     ``pocket<N>_vert.pqr`` files its run writes; ``N`` is its own rank, counting from one.
@@ -176,7 +264,7 @@ def fpocket_centers(s: Structure, binary: str) -> tuple[list[list[float]], float
         pockets = work / "receptor_out" / "pockets"
         if not pockets.is_dir():
             raise SystemExit(f"fpocket wrote no pockets folder in {work}")
-        centers: list[tuple[int, list[float]]] = []
+        centers: list[tuple[int, list[float], int]] = []
         for vert in pockets.glob("pocket*_vert.pqr"):
             rank = int("".join(c for c in vert.stem.split("_")[0] if c.isdigit()))
             points = [
@@ -185,9 +273,18 @@ def fpocket_centers(s: Structure, binary: str) -> tuple[list[list[float]], float
                 if line.startswith(("ATOM", "HETATM"))
             ]
             if points:
-                centers.append((rank, np.asarray(points).mean(axis=0).tolist()))
+                centers.append((rank, np.asarray(points).mean(axis=0).tolist(), len(points)))
         centers.sort()
-        return [center for _rank, center in centers], took
+        return (
+            [center for _rank, center, _n in centers],
+            [n for _rank, _center, n in centers],
+            took,
+        )
+
+
+def kept(keep_hetero: bool) -> str:
+    """What the two conditions' files and columns are called."""
+    return "keep" if keep_hetero else "strip"
 
 
 def step_run(args) -> None:
@@ -195,102 +292,217 @@ def step_run(args) -> None:
     binary = args.fpocket or shutil.which("fpocket")
     if args.engine == "fpocket" and not binary:
         raise SystemExit("fpocket is not on the path: give --fpocket <path to the binary>")
-    path = OUT / f"{args.engine}.json"
+    keep_hetero = args.hetero == "keep"
+    path = OUT / f"{args.engine}-{kept(keep_hetero)}.json"
     done = json.loads(path.read_text()) if path.exists() and not args.again else {}
-    options = Options(join=args.join, fewest_spheres=args.fewest)
-    for code, ligand in read_set():
+    options = Options(
+        join=args.join,
+        fewest_spheres=args.fewest,
+        rejoin=args.rejoin,
+        rejoin_touches=args.touches,
+        rejoin_under=args.under,
+        keep_hetero=keep_hetero,
+    )
+    for entry in read_set():
+        code = entry.code
         if code in done:
             print(f"{code}: already run")
             continue
-        s = load(code)
-        # ours strips the hetero atoms itself; fpocket is handed the receptor already
-        # stripped, so that both engines look at the same atoms
-        receptor = s.subset(np.isin(s.atom_kind, RECEPTOR_KINDS))
+        receptor = apo(load(code), entry, keep_hetero)
         if args.engine == "ours":
-            centers, took = ours(s, options)
+            centers, spheres, took = ours(receptor, options)
         else:
-            centers, took = fpocket_centers(receptor, binary)
+            centers, spheres, took = fpocket_centers(receptor, binary)
         done[code] = {
             "centers": centers,
+            "spheres": spheres,
             "seconds": took,
             "residues": int(receptor.n_residues),
-            "ligand": ligand,
+            "ligand": entry.ligand,
         }
         path.write_text(json.dumps(done, indent=1))
         print(f"{code}: {len(centers)} pockets in {took:.2f} s")
 
 
 # -- score -----------------------------------------------------------------------------------
-def rank_of_site(centers: list[list[float]], xyz: np.ndarray) -> int:
-    """Where the ligand's site comes in the ranking, from one; 0 if nothing is within DCA."""
+def rank_of_site(centers: list[list[float]], xyz: np.ndarray) -> tuple[int, float]:
+    """Where the ligand's site comes in the ranking, from one, and the DCA of the pocket that
+    came nearest it. The rank is 0 when nothing is within :data:`DCA`."""
     if not centers:
-        return 0
+        return 0, float("inf")
     apart = np.linalg.norm(np.asarray(centers)[:, None, :] - xyz[None, :, :], axis=2).min(axis=1)
     best = int(np.argmin(apart))
-    return best + 1 if apart[best] <= DCA else 0
+    return (best + 1 if apart[best] <= DCA else 0), float(apart[best])
 
 
-def _rates(ranks: list[tuple[int, int]]) -> tuple[float, float, float]:
-    """Top-n, Top-(n+2) and rank-1 success, as percentages, from (rank, ligands) pairs."""
+def biggest_first(found: dict) -> list[list[float]]:
+    """The run's pocket centers re-ranked by their number of alpha spheres, which is the rule
+    ``find_pockets`` ranks by: it tells a difference in the clustering from a difference in the
+    ranking, fpocket 4 ranking by its own trained score instead."""
+    order = sorted(zip(found["spheres"], found["centers"], strict=True), key=lambda p: -p[0])
+    return [center for _spheres, center in order]
+
+
+def _rates(ranks: list[tuple[int, int]]) -> dict[str, float]:
+    """Success rates as percentages, from (rank, ligands) pairs.
+
+    *Top-n* and *Top-(n+2)* count the entry's ligands, which is this script's measure; *Top-1*
+    and *Top-3* ignore them, which is what the pocket-detection papers report, so that the
+    numbers here can be read beside theirs.
+    """
     if not ranks:
-        return 0.0, 0.0, 0.0
-    top = [1 for rank, n in ranks if 0 < rank <= n]
-    relaxed = [1 for rank, n in ranks if 0 < rank <= n + RELAXED]
-    first = [1 for rank, _n in ranks if rank == 1]
-    return (
-        100.0 * len(top) / len(ranks),
-        100.0 * len(relaxed) / len(ranks),
-        100.0 * len(first) / len(ranks),
-    )
+        return {"Top-n": 0.0, "Top-n+2": 0.0, "Top-1": 0.0, "Top-3": 0.0}
+
+    def share(hit: Callable[[int, int], bool]) -> float:
+        return 100.0 * sum(1 for rank, n in ranks if hit(rank, n)) / len(ranks)
+
+    return {
+        "Top-n": share(lambda rank, n: 0 < rank <= n),
+        "Top-n+2": share(lambda rank, n: 0 < rank <= n + RELAXED),
+        "Top-1": share(lambda rank, _n: rank == 1),
+        "Top-3": share(lambda rank, _n: 0 < rank <= 3),
+    }
 
 
 def step_score(args) -> None:
-    results = {}
-    for engine in ("ours", "fpocket"):
-        path = OUT / f"{engine}.json"
-        if path.exists():
-            results[engine] = json.loads(path.read_text())
-    if not results:
+    runs: dict[str, dict] = {}
+    for keep_hetero in (False, True):
+        for engine in ("ours", "fpocket"):
+            path = OUT / f"{engine}-{kept(keep_hetero)}.json"
+            if path.exists():
+                runs[f"{engine} {kept(keep_hetero)}"] = json.loads(path.read_text())
+    if not runs:
         raise SystemExit(f"nothing in {OUT}: run `run` first")
     entries = read_set()
-    print(f"\n{len(entries)} structures, DCA <= {DCA} A\n")
-    header = f"{'entry':6s} {'lig':5s} {'res':>5s}"
-    for engine in results:
-        header += f" | {engine + ' rank':>12s} {'s':>6s}"
+    print(f"\n{len(entries)} structures, DCA <= {DCA} A; a missed site's own DCA in brackets\n")
+    header = f"{'entry':6s} {'ligand':8s} {'n':>3s}"
+    for label in runs:
+        header += f" | {label:>14s} {'res':>5s} {'s':>5s}"
     print(header)
     print("-" * len(header))
-    ranks: dict[str, list[tuple[int, int]]] = {engine: [] for engine in results}
-    seconds: dict[str, list[tuple[int, float]]] = {engine: [] for engine in results}
-    for code, ligand in entries:
-        if any(code not in results[engine] for engine in results):
+    ranks: dict[str, list[tuple[int, int]]] = {label: [] for label in runs}
+    by_spheres: dict[str, list[tuple[int, int]]] = {label: [] for label in runs}
+    seconds: dict[str, list[tuple[int, float]]] = {label: [] for label in runs}
+    for entry in entries:
+        code = entry.code
+        if any(code not in found for found in runs.values()):
             continue
-        s = load(code)
-        xyz, copies = site_xyz(s, ligand)
-        row = f"{code:6s} {ligand:5s} {s.n_residues:5d}"
-        for engine, found in results.items():
+        xyz, copies = site_xyz(load(code), entry)
+        row = f"{code:6s} {entry.ligand:8s} {copies:3d}"
+        for label, found in runs.items():
             got = found[code]
-            rank = rank_of_site(got["centers"], xyz)
-            ranks[engine].append((rank, copies))
-            seconds[engine].append((int(got["residues"]), float(got["seconds"])))
-            row += f" | {(str(rank) if rank else 'missed'):>12s} {got['seconds']:6.2f}"
+            rank, apart = rank_of_site(got["centers"], xyz)
+            ranks[label].append((rank, copies))
+            by_spheres[label].append((rank_of_site(biggest_first(got), xyz)[0], copies))
+            seconds[label].append((int(got["residues"]), float(got["seconds"])))
+            said = str(rank) if rank else f"missed [{apart:.1f}]"
+            row += f" | {said:>14s} {got['residues']:5d} {got['seconds']:5.2f}"
         print(row)
-    print("\nSuccess rates (%)")
-    print(f"{'engine':10s} {'Top-n':>8s} {'Top-n+2':>8s} {'rank 1':>8s}")
-    for engine in results:
-        top, relaxed, first = _rates(ranks[engine])
-        print(f"{engine:10s} {top:8.1f} {relaxed:8.1f} {first:8.1f}")
-    if len(results) == 2:
-        a, b = (_rates(ranks[engine]) for engine in ("ours", "fpocket"))
-        print(f"\nP0-a  Top-n ours - fpocket: {a[0] - b[0]:+.1f} points (gate: within 5)")
-        print(f"P0-b  rank 1 ours - fpocket: {a[2] - b[2]:+.1f} points (gate: within 5)")
+    measures = list(_rates([]))
+    print("\nSuccess rates (%), each engine in its own ranking and re-ranked by sphere count")
+    print(f"{'run':26s}" + "".join(f"{m:>9s}" for m in measures))
+    rates = {label: _rates(ranks[label]) for label in runs}
+    for label, rate in rates.items():
+        print(f"{label:26s}" + "".join(f"{rate[m]:9.1f}" for m in measures))
+        spheres = _rates(by_spheres[label])
+        print(f"{label + ', by spheres':26s}" + "".join(f"{spheres[m]:9.1f}" for m in measures))
+    for keep_hetero in (False, True):
+        pair = [f"{engine} {kept(keep_hetero)}" for engine in ("ours", "fpocket")]
+        if any(label not in rates for label in pair):
+            continue
+        mine, theirs = (rates[label] for label in pair)
+        print("\nWith the hetero atoms kept" if keep_hetero else "\nWith the hetero atoms stripped")
+        for gate, measure in (("P0-a", "Top-n"), ("P0-b", "Top-1")):
+            apart = mine[measure] - theirs[measure]
+            print(
+                f"{gate}  {measure} ours - fpocket: {apart:+.1f} points "
+                f"(gate: ours no more than 5 points below)"
+            )
     print("\nP0-c  speed")
-    for engine in results:
-        pairs = seconds[engine]
+    for label in runs:
+        pairs = seconds[label]
         small = [t for n, t in pairs if n <= SMALL]
         large = [t for n, t in pairs if n >= LARGE]
         worst_small = f"{max(small):.2f} s" if small else "none in the set"
         worst_large = f"{max(large):.2f} s" if large else "none in the set"
-        print(f"{engine:10s} worst <= {SMALL} residues: {worst_small};  >= {LARGE}: {worst_large}")
+        print(f"{label:16s} worst <= {SMALL} residues: {worst_small};  >= {LARGE}: {worst_large}")
+
+
+# -- sweep -----------------------------------------------------------------------------------
+#: the share of a protein's residues a single pocket may line before it has swallowed the
+#: protein rather than found a cavity in it (`docs/POCKET_PLAN.md`, the second pass)
+SWALLOWED = 0.25
+
+
+def _combinations(args) -> list[Options]:
+    """Every option set the sweep's lists ask for, in the order they were given."""
+    return [
+        Options(
+            join=join,
+            fewest_spheres=fewest,
+            rejoin=rejoin,
+            rejoin_touches=touches,
+            rejoin_under=under,
+            keep_hetero=args.hetero == "keep",
+        )
+        for join in args.join
+        for fewest in args.fewest
+        for rejoin in args.rejoin
+        for touches in args.touches
+        for under in args.under
+    ]
+
+
+def step_sweep(args) -> None:
+    """Our engine over the whole set, once per option set, scored in memory.
+
+    This is how a clustering change is judged: the rates of :func:`step_score`, and beside them
+    how many pockets an entry came back with and how much of a protein the greediest pocket
+    lined — the second pass that was removed welded the surface together, and that last column
+    is what says so in a line (`docs/POCKET_PLAN.md`).
+    """
+    entries = read_set()
+    print(f"\n{len(entries)} structures, hetero {args.hetero}, DCA <= {DCA} A\n")
+    loaded = []
+    for entry in entries:
+        structure = load(entry.code)
+        xyz, copies = site_xyz(structure, entry)
+        loaded.append((entry, apo(structure, entry, args.hetero == "keep"), xyz, copies))
+    measures = list(_rates([]))
+    head = f"{'join':>5s} {'fewest':>6s} {'rejoin':>6s} {'touch':>5s} {'under':>5s}"
+    head += "".join(f"{m:>9s}" for m in measures)
+    head += f" {'pockets':>8s} {'swallowed':>10s} {'worst':>6s} {'s':>6s}"
+    print(head)
+    print("-" * len(head))
+    for options in _combinations(args):
+        ranks: list[tuple[int, int]] = []
+        counts: list[int] = []
+        greediest = 0.0
+        swallowed = 0
+        started = time.perf_counter()
+        for _entry, receptor, xyz, copies in loaded:
+            found = find_pockets(receptor, options)
+            ranks.append((rank_of_site([p.center.tolist() for p in found], xyz)[0], copies))
+            counts.append(len(found))
+            share = max(
+                (p.measures["lining_residues"] / max(receptor.n_residues, 1) for p in found),
+                default=0.0,
+            )
+            greediest = max(greediest, share)
+            swallowed += share > SWALLOWED
+        took = time.perf_counter() - started
+        rate = _rates(ranks)
+        row = (
+            f"{options.join:5.2f} {options.fewest_spheres:6d} {options.rejoin:6.2f} "
+            f"{options.rejoin_touches:5d} {options.rejoin_under:5d}"
+        )
+        row += "".join(f"{rate[m]:9.1f}" for m in measures)
+        row += f" {np.median(counts):8.1f} {swallowed:10d} {greediest:6.2f} {took:6.1f}"
+        print(row)
+    print(
+        f"\npockets: the median an entry; swallowed: entries with a pocket lining over "
+        f"{SWALLOWED:.0%} of the protein; worst: the greediest such share anywhere in the set"
+    )
 
 
 def main() -> None:
@@ -299,13 +511,31 @@ def main() -> None:
     steps.add_parser("fetch")
     p_run = steps.add_parser("run")
     p_run.add_argument("--engine", required=True, choices=["ours", "fpocket"])
+    p_run.add_argument(
+        "--hetero",
+        default="strip",
+        choices=["strip", "keep"],
+        help="strip: the polymer alone; keep: the cofactors, ions and glycans too",
+    )
     p_run.add_argument("--fpocket", default="", help="path to the fpocket binary")
     p_run.add_argument("--join", type=float, default=Options().join)
     p_run.add_argument("--fewest", type=int, default=Options().fewest_spheres)
+    p_run.add_argument("--rejoin", type=float, default=Options().rejoin)
+    p_run.add_argument("--touches", type=int, default=Options().rejoin_touches)
+    p_run.add_argument("--under", type=int, default=Options().rejoin_under)
     p_run.add_argument("--again", action="store_true", help="redo what is already done")
     steps.add_parser("score")
+    p_sweep = steps.add_parser("sweep")
+    p_sweep.add_argument("--hetero", default="strip", choices=["strip", "keep"])
+    p_sweep.add_argument("--join", type=float, nargs="+", default=[Options().join])
+    p_sweep.add_argument("--fewest", type=int, nargs="+", default=[Options().fewest_spheres])
+    p_sweep.add_argument("--rejoin", type=float, nargs="+", default=[Options().rejoin])
+    p_sweep.add_argument("--touches", type=int, nargs="+", default=[Options().rejoin_touches])
+    p_sweep.add_argument("--under", type=int, nargs="+", default=[Options().rejoin_under])
     args = parser.parse_args()
-    {"fetch": step_fetch, "run": step_run, "score": step_score}[args.step](args)
+    {"fetch": step_fetch, "run": step_run, "score": step_score, "sweep": step_sweep}[args.step](
+        args
+    )
 
 
 if __name__ == "__main__":

@@ -30,22 +30,30 @@ item, no panel, no dialog, no user guide change.
 |---|---|
 | `model.py` | `Options`, `Pocket`, `Pockets`; a pocket names its lining atoms by **uid** |
 | `alpha.py` | the tessellation, the circumspheres, the radius bounds, apolar spheres |
-| `cluster.py` | spheres → pockets: single linkage at `join` Å |
+| `cluster.py` | spheres → pockets: single linkage at `join` Å, then the second pass |
 | `descriptors.py` | sphere count, radii, apolar share, hydrophobic density, Monte Carlo volume |
 | `find.py` | `find_pockets(structure, options, model, stop)`, the whole search |
 
 Decisions inside it, all of them ours rather than the paper's, and all for the benchmark to judge:
 
-- **There is no second clustering pass, and the one there was had to go.** fpocket's second and
-  third passes cluster by multiple linkage. Ours joined two clusters that shared at least half of
-  the smaller one's lining atoms, meaning to put one cavity back together when a narrow waist split
-  it. Measured on 3HTB, 1ATP and 6OIM (2026-12-23) it **welded the whole protein surface into one
-  pocket** — 143 of 387 lining residues on 3HTB, 307 of 462 on 1ATP, 146 of 170 on 6OIM — because a
-  surface covered continuously by 3–6 Å spheres has neighbors sharing most of their lining
-  everywhere, not only across a waist. Without it the same three give 19, 38 and 21 lining residues
-  and the ligand's own site at rank 1–3. `test_find.py::test_no_pocket_swallows_the_protein` holds
-  the line at a quarter of the protein's residues, and fails on all three structures with the pass
-  restored. **Anything that replaces it must be judged on a protein, not on a pair of clusters.**
+- **The second pass joins clusters that face each other** (`merge_touching`, measured 2026-12-24 on
+  the 48): two clusters are joined when at least **12** pairs of their spheres lie within **2.5 Å**
+  of each other and the smaller of the two holds fewer than **50** spheres, and it runs *before* the
+  floor, since reassembling a cut cavity is worth nothing if the pieces have been dropped first.
+  Worth **14.6 points of Top-n and 12.5 of Top-1** on the set, which is what carried P0-a and P0-b;
+  it is read as a region, 2.5–2.75 Å with 10–15 pairs and *under* 40–120 all being worth about as
+  much, and not as a point. What it recovered is the *ranking* of sites that were found all along,
+  not the five that are missed.
+- **The first second pass went by shared lining atoms and had to go.** It joined two clusters that
+  shared half of the smaller one's lining, and measured on 3HTB, 1ATP and 6OIM (2026-12-23) it
+  **welded the whole protein surface into one pocket** — 143 of 387 lining residues on 3HTB, 307 of
+  462 on 1ATP, 146 of 170 on 6OIM — because a surface covered continuously by 3–6 Å spheres has
+  neighbors sharing most of their lining everywhere, not only across a waist.
+  `test_find.py::test_no_pocket_swallows_the_protein` holds the line at a quarter of the protein's
+  residues and fails on all three structures with that pass restored; `sweep`'s **swallowed** column
+  says the same thing over the 48, and one touching pair at 4.5 Å still welds every one of them.
+  **Anything that replaces or joins the present pass is judged on the 48, never on a pair of
+  clusters.**
 - **`join` is 1.73 Å**, measured in the same sweep: below 1.5 Å the clusters fall under
   `fewest_spheres` and nothing is found at all, and by 2.5 Å neighboring sites have run together
   (3HTB's site falls from rank 2 to rank 5).
@@ -58,39 +66,87 @@ Decisions inside it, all of them ours rather than the paper's, and all for the b
   structure is searched as the apo form it would be docked into. `keep_hetero` turns that off for a
   cofactor that is part of the site. Hydrogens never take part.
 
-58 tests in `tests/apps/viewer/pockets/`, all passing in 3 s: the circumsphere against two textbook
+65 tests in `tests/apps/viewer/pockets/`, all passing in 4 s: the circumsphere against two textbook
 cases, a flat tetrahedron dropped rather than solved near-singularly, the no-fifth-atom property
-checked directly, single linkage along a channel, the volume of a ball, and `stop` cancelling.
+checked directly, single linkage along a channel, the volume of a ball, and `stop` cancelling. The
+second pass has six of its own: two rows of spheres facing each other over their whole length are
+joined, the same two rows slid apart until they overlap in two places only are not, *under* holds
+two clusters that both stand on their own apart, the pass runs before the floor, and the default
+options carry it (`test_find.py::test_the_second_pass_is_on_by_default`).
 `test_find.py` runs the whole search on three real fixtures — 3HTB (JZ4), 1ATP (ATP) and 6OIM
 (sotorasib) — and asserts the ligand's own site is found with the ligand stripped, that no pocket
 swallows the protein, that hydrogens make no difference, and that two runs agree exactly.
 
-**Where it stands on the three test fixtures**, the ligand stripped, searched in 0.3–0.7 s each:
+**Where it stands on the three test fixtures**, the ligand stripped, searched in 0.1–0.5 s each:
 
 | | residues | pockets | site's rank | DCA |
 |---|---|---|---|---|
-| 3HTB T4 lysozyme / JZ4 | 387 | 5 | 2 | 0.9 Å |
-| 1ATP protein kinase A / ATP | 462 | 13 | 1 | 1.3 Å |
-| 6OIM KRAS G12C / sotorasib | 170 | 7 | 1 | 0.8 Å |
+| 3HTB T4 lysozyme / JZ4 | 387 | 6 | 2 | 0.9 Å |
+| 1ATP protein kinase A / ATP | 462 | 14 | 1 | 1.3 Å |
+| 6OIM KRAS G12C / sotorasib | 170 | 7 | 6 | 1.0 Å |
 
 Three fixtures are not a benchmark — they are the three this engine was debugged on, so they say
-only that it is not broken.
+only that it is not broken. With one pass they gave 5, 13 and 7 pockets and ranks 2, 1 and 1: the
+second pass costs 6OIM's switch II pocket five places here while gaining 12.5 points of Top-1 over
+the 48, and the set is what the gates are read on. The site is still found at 1.0 Å.
+
+### Measured 2026-12-23: `docs/pockets/p0-review.md`
+
+The benchmark set, the fpocket build and the review are done, and they are what the rest of P0 now
+answers to.
+
+- **The set** is the **48 bound structures of the PocketPicker set** (Weisel, Proschak & Schneider,
+  *Chem. Cent. J.* **1**:7, 2007, Table 1), in `samples/pockets/set.txt` with the paper's own pocket
+  ligands. Twelve entries needed work: seven remediated component codes, four ligands the reader now
+  calls glycans or additives, and two inhibitors written as peptide chains of standard residues
+  (1APU, 1PSO) that only a chain name tells from the protein. The script names a ligand by component
+  code or by chain, and both engines are handed the identical atoms.
+- **fpocket 4.2.5** is built from source outside the repository (`make ARCH=MACOSXARM64`, since the
+  shipped makefile links the Linux molfile library), and run as a comparator alone.
+- **The engines are compared twice over**, the cofactors stripped and kept, because stripping them
+  changes the answer (1PHD's heme moves fpocket's rank from 2 to 22), and **under each engine's own
+  ranking and under one shared ranking rule**, because fpocket 4 ranks by its trained score and we
+  rank by the sphere count.
+
+| | Gate | Measured | |
+|---|---|---|---|
+| **P0-a** | Top-n within 5 points of fpocket's | with the second pass **+22.9** as fpocket ships and **+4.1** against its clustering under our ranking rule (one pass: +8.3, −10.5) | **met** |
+| **P0-b** | rank 1 as often as fpocket's, within 5 points | **+20.8** as it ships, **+2.1** under one ranking rule (one pass: +8.3, −10.4) | **met** |
+| **P0-c** | 300 residues under 2 s, 3,000 under 20 s | 0.23 s worst under 300; 8,029 residues in 10.7 s against fpocket's 76.8 s | **met** |
+| **P0-d** | the same pockets in the same order, run to run and machine to machine | all 48 twice over, identical; the PC is still owed | **half** |
+
+**What the first measurement decided (2026-12-23).** Our clustering was behind fpocket's by about
+10 points once the ranking rule was held fixed, and in one way: **a cavity that narrows is cut into
+pieces too small to keep**. All five of the misses were that — the site's cluster falls under
+`fewest_spheres` and never reaches the ranking, so the search returned a median of 6 pockets where
+fpocket returns 11, and the site is somewhere in the list for 43 of 48 structures against fpocket's
+47. Sweeping
+`fewest_spheres` over 10–45 on the whole set does not help: 35, the value the engine was written
+with, is already the best of them, because a lower floor surfaces the missed sites underneath dozens
+of others. Neither does the published comparison rescue it — **fpocket 4.2.5 does not reproduce its
+paper's 83% rank-1 on this set** (45.8% here, 64.6% re-ranked by size), so the paper's number is not
+a line anything can be held to, and the comparator is the build in hand.
+
+**What the second measurement decided (2026-12-24).** The second pass closed that gap: Top-n 58.3 →
+**72.9** and Top-1 54.2 → **66.7** stripped, 58.3 → 70.8 and 54.2 → 62.5 kept, which puts our
+clustering level with or ahead of fpocket's under one ranking rule and carries P0-a and P0-b. It did
+it by **reassembling the cavity around sites that were already found**, so that they outrank their
+neighbors — not by recovering a missed one. **The five misses are unchanged**, and their cause is
+now measured at the ligand rather than guessed at: 40–85 alpha spheres sit within 4 Å of the ligand
+at each of them, in 6–9 clusters of 1–34 spheres, none reaching the floor either alone or after the
+pass, because those sites are open and shallow rather than waisted. A looser pass reaches them and
+welds the surface elsewhere, which the **swallowed** column of `sweep` reports in a line.
 
 ### Owed, in order
 
-1. **The benchmark set itself.** `scripts/review/pocket_bench.py` is written and runs end to end
-   (`fetch`, `run --engine ours|fpocket`, `score`), but it **ships no set of its own**: it reads
-   `samples/pockets/set.txt`, a line per structure, `PDBID LIGAND`. What is there now is a
-   three-structure smoke set of the fixtures the engine was debugged on, marked as such in the file,
-   and no number from it belongs in a review. Populate it from a published list — PocketPicker's 48
-   or the LIGSITE-CS set — then `fetch`.
-2. **An fpocket build** on the machine in hand, for `run --engine fpocket`. Both engines are handed
-   the same stripped receptor.
-3. **`docs/pockets/p0-review.md`** — the numbers, in `docs/dock/g0-review.md`'s style, against the
-   gates below.
-4. `docs/DECISIONS.md` and `docs/ROADMAP_VIEWER.md` updated to point here.
+1. **P0-d on the PC**: the same set, the same two commands, the centers compared to the Mac's.
+2. `docs/DECISIONS.md` and `docs/ROADMAP_VIEWER.md` point here (done 2026-12-23).
 
-### The gates (agreed in plan, not yet measured)
+Answered: a second clustering pass judged on the 48 (2026-12-24), `merge_touching` above. **The
+five open and shallow sites it does not reach are the standing record** for whatever clustering
+idea comes next; they do not hold P1 back.
+
+### The gates
 
 | | Gate |
 |---|---|
@@ -98,6 +154,9 @@ only that it is not broken.
 | **P0-b** | rank 1 is the ligand's pocket at least as often as fpocket's, within 5 points |
 | **P0-c** | a 300-residue protein under 2 s, a 3,000-residue one under 20 s, single-threaded |
 | **P0-d** | the same input gives the same pockets in the same order, run to run and machine to machine |
+
+Read **against one ranking rule as well as against fpocket as it ships**: that distinction is what
+the first measurement turned up, and `docs/pockets/p0-review.md` reports both.
 
 ## The druggability score: what the papers give, and the two gaps left
 
