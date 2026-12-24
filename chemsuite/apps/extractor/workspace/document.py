@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from chemsuite.apps.extractor.compounds.links import CellKey
 from chemsuite.apps.extractor.pages.source import Source
 from chemsuite.apps.extractor.recognize.found import Findings, Structure
 from chemsuite.chem.sketch.model import Sketch
@@ -54,11 +55,29 @@ class SetReview(Op):
         return 200 + sum(400 * len(d.atoms) for d in drawings if d is not None)
 
 
+@dataclass(frozen=True)
+class SetText(Op):
+    key: CellKey
+    before: str | None  # None: as it was read
+    after: str | None
+
+    def apply(self, target: Document) -> None:
+        target._put_text(self.key, self.after)
+
+    def inverse(self) -> SetText:
+        return SetText(self.key, self.after, self.before)
+
+    @property
+    def nbytes(self) -> int:
+        return 200
+
+
 class Document:
     def __init__(self) -> None:
         self.source: Source | None = None
         self.findings = Findings()
         self.reviews: dict[Key, Review] = {}
+        self.texts: dict[CellKey, str] = {}
         self.history = History(limit=STEPS)
         self._found_more = False  # since it was saved
         self.file = HeldFile()
@@ -79,7 +98,7 @@ class Document:
 
     @property
     def contents(self) -> Contents:
-        return Contents(self.source, self.findings, self.reviews)
+        return Contents(self.source, self.findings, self.reviews, self.texts)
 
     def watch(self, changed: Callable[[], None]) -> None:
         """Call *changed* when another article takes its place, it is saved, more is found in it,
@@ -91,6 +110,7 @@ class Document:
         self.generation += 1
         self.source, self.findings = contents.source, contents.findings
         self.reviews = dict(contents.reviews)
+        self.texts = dict(contents.texts)
         self.history.clear()
         self.file.settle(path)
         self._found_more = False
@@ -121,7 +141,20 @@ class Document:
 
     def redraw(self, one: Structure, drawing: Sketch, label: str) -> None:
         """Change what *one* is. It has to be reviewed again: what was accepted is another."""
-        self._do(label, [(one, Review(State.UNREVIEWED, drawing))])
+        changed = replace(self.review_of(one), state=State.UNREVIEWED, drawing=drawing)
+        self._do(label, [(one, changed)])
+
+    def relabel(self, one: Structure, label: str | None) -> None:
+        """Say which compound *one* is; None puts back what the document has."""
+        self._do("Change Compound", [(one, replace(self.review_of(one), label=label))])
+
+    def correct(self, key: CellKey, text: str | None) -> None:
+        """Change what a table's cell says; None puts back what was read."""
+        before = self.texts.get(key)
+        if text != before:
+            command = Command("Correct Value", [SetText(key, before, text)])
+            self.history.push(command)
+            self._run(command)
 
     def undo(self) -> Key | None:
         """Undo the last step; which structure it was about."""
@@ -142,6 +175,7 @@ class Document:
 
     def _run(self, command: Command) -> Key | None:
         self.reviews = dict(self.reviews)  # who holds the last ones keeps them as they were
+        self.texts = dict(self.texts)
         for op in command.ops:
             op.apply(self)
         self._changed()
@@ -153,6 +187,12 @@ class Document:
             self.reviews.pop(key, None)
         else:
             self.reviews[key] = review
+
+    def _put_text(self, key: CellKey, text: str | None) -> None:
+        if text is None:
+            self.texts.pop(key, None)
+        else:
+            self.texts[key] = text
 
     def _changed(self) -> None:
         for changed in self._watchers:

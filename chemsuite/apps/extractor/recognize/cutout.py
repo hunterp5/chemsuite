@@ -40,6 +40,10 @@ ROOM = 1.1
 RULE = 0.25
 #: breaks in it (pixels) that do not end it
 BREAK = 10
+#: ink this close (pixels) to a molecule is of it; what is farther is its counterion if it is this
+#: large beside it, or else text
+APART = 8
+ITS_OWN = 0.4
 #: drawings whose tops are this close (pixels) stand in one row
 ROW = 50
 
@@ -79,6 +83,18 @@ def cut_out(page: np.ndarray, regions: list[Region]) -> list[Cutout]:
         picture[~inside] = 255
         made.setdefault((box, inside.tobytes()), Cutout(box, picture))
     return _in_reading_order(list(made.values()))
+
+
+def molecule(ink: np.ndarray) -> np.ndarray:
+    """What of a drawing's *ink* is the molecule, and a little around it: not a number that stands
+    by itself."""
+    near = ndimage.maximum_filter(ink, size=2 * APART + 1, mode="constant", cval=0)
+    parts, count = ndimage.label(near, structure=np.ones((3, 3)))
+    if not count:
+        return near
+    sizes = np.bincount(parts.ravel())
+    sizes[0] = 0
+    return (sizes > ITS_OWN * sizes.max())[parts]
 
 
 def _lines(near: np.ndarray, length: int, axis: int) -> np.ndarray:

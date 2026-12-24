@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QFileDialog
 
+from chemsuite.apps.extractor.compounds.links import Links
 from chemsuite.apps.extractor.pages.source import SourceError
 from chemsuite.apps.extractor.recognize import models
 from chemsuite.apps.extractor.recognize.found import Findings
@@ -83,6 +84,9 @@ def summary(found: Findings) -> str:
     parts = []
     if found.unread:
         parts.append(f"{found.unread} not read yet")
+    links = Links(found)
+    if named := sum(bool(links.name(i)) for i in range(len(found.structures))):
+        parts.append(f"{named} with a compound number")
     if marked := sum(one.marks > 0 for one in found.structures):
         parts.append(f"{marked} with attachment points")
     checked = [one for one in found.structures if one.filed and one.reading is not None]

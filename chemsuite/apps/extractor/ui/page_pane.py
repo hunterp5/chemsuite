@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.extractor.pages.source import PDF
+from chemsuite.apps.extractor.pages.words import Box
 from chemsuite.apps.extractor.workspace.review import UNTOUCHED, Contents, State, key_of
 
 from .colors import state_color
@@ -89,6 +90,27 @@ class _Box(QGraphicsItem):
         painter.setPen(pen)
         tint = QColor(color)
         tint.setAlpha(40 if self.current else 0)
+        painter.setBrush(tint)
+        painter.drawRect(self.area)
+
+
+class _Mark(QGraphicsItem):
+    """Where a value is printed."""
+
+    def __init__(self, area: QRectF, color: QColor) -> None:
+        super().__init__()
+        self.area, self.color = area, color
+        self.setZValue(2)
+
+    def boundingRect(self) -> QRectF:
+        return self.area.adjusted(-20, -20, 20, 20)
+
+    def paint(self, painter: QPainter, _option, _widget=None) -> None:
+        pen = QPen(self.color, 3)
+        pen.setCosmetic(True)
+        tint = QColor(self.color)
+        tint.setAlpha(60)
+        painter.setPen(pen)
         painter.setBrush(tint)
         painter.drawRect(self.area)
 
@@ -160,6 +182,7 @@ class PagePane(QWidget):
         self._contents = Contents()
         self._kept: OrderedDict[int, QPixmap] = OrderedDict()
         self._row = -1
+        self._marked: tuple[int, Box] | None = None  # a value: its page and where it is there
         self.place = 0
         self.places = 0
         self.view = _View()
@@ -200,6 +223,7 @@ class PagePane(QWidget):
         self.view.fitted = True
         self.place = self.places = 0
         self._row = -1
+        self._marked = None
         self.kind.setText(
             "Page" if contents.source is None or contents.source.kind == PDF else "Drawing"
         )
@@ -209,11 +233,20 @@ class PagePane(QWidget):
         """Show the structure at *row* where it stands."""
         if row == self._row:
             return
-        self._row = row
+        self._row, self._marked = row, None
         if row < 0:
             self._put_boxes()
             return
         self._show_place(self._contents.findings.structures[row].place)
+
+    def come_back(self, row: int) -> None:
+        """Show the structure again after a value or another page was looked at."""
+        self._row = -1
+        self.go_to(row)
+
+    def point_at(self, place: int, box: Box) -> None:
+        self._marked = (place, box)
+        self._show_place(place)
 
     def turn_to(self, place: int) -> None:
         if 0 <= place < self.places and place != self.place:
@@ -255,7 +288,7 @@ class PagePane(QWidget):
     def _put_boxes(self) -> None:
         scene = self.view.scene()
         for item in scene.items():
-            if isinstance(item, _Box):
+            if isinstance(item, _Box | _Mark):
                 scene.removeItem(item)
         if not scene.items():
             return  # its page is still being drawn
@@ -270,7 +303,14 @@ class PagePane(QWidget):
             if row == self._row:
                 box.current = True
                 box.setZValue(1)
-                self.view.ensureVisible(box, 30, 30)
+                if self._marked is None:
+                    self.view.ensureVisible(box, 30, 30)
+        if self._marked is not None and self._marked[0] == self.place:
+            top, left, low, right = self._marked[1]
+            mark = _Mark(QRectF(left, top, right - left, low - top).adjusted(-10, -10, 10, 10),
+                         self.palette().color(QPalette.ColorRole.Highlight))  # fmt: skip
+            scene.addItem(mark)
+            self.view.ensureVisible(mark, 60, 60)
 
     def _bar(self) -> None:
         with QSignalBlocker(self.number):

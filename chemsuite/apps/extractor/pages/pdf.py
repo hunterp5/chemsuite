@@ -25,14 +25,18 @@ import threading
 
 import numpy as np
 import pypdfium2
+import pypdfium2.raw as raw
 
 from .source import SourceError
+from .words import Letter, Run, runs_of
 
 #: what the recognizers were measured at
 DPI = 300
 MAX_PAGES = 2000
 #: a page is drawn smaller rather than larger than this (a normal one is 8.4 million)
 MAX_PIXELS = 40_000_000
+#: of a page's text; a dense one has ten thousand
+MAX_LETTERS = 200_000
 _lock = threading.Lock()
 
 
@@ -53,12 +57,38 @@ class Pdf:
         with _lock:
             try:
                 drawn = self._document[page]
-                wide, high = drawn.get_size()
-                scale = min(DPI / 72, (MAX_PIXELS / max(wide * high, 1.0)) ** 0.5)
-                picture = drawn.render(scale=scale).to_numpy()[..., :3]
+                picture = drawn.render(scale=self._scale(drawn)).to_numpy()[..., :3]
             except pypdfium2.PdfiumError as error:
                 raise SourceError(f"page {page + 1} cannot be drawn") from error
             return picture[..., ::-1].copy()  # PDFium's is BGR, in memory it will reuse
+
+    def text(self, page: int) -> list[Run]:
+        """What is printed on *page* as text, in the pixels of its picture."""
+        with _lock:
+            try:
+                drawn = self._document[page]
+                _, high = drawn.get_size()
+                scale = self._scale(drawn)
+                text = drawn.get_textpage()
+                left, low, _, _ = drawn.get_cropbox()
+                letters = []
+                for i in range(min(text.count_chars(), MAX_LETTERS)):
+                    code = raw.FPDFText_GetUnicode(text.raw, i)
+                    if code <= 32 or 0xD800 <= code < 0xE000 or code == 0xFFFE:
+                        continue
+                    x0, y0, x1, y1 = text.get_charbox(i, loose=True)
+                    top = high - (y1 - low)
+                    letters.append(Letter(chr(code), top * scale, (x0 - left) * scale,
+                                          (high - (y0 - low)) * scale,
+                                          (x1 - left) * scale))  # fmt: skip
+            except pypdfium2.PdfiumError as error:
+                raise SourceError(f"page {page + 1} has text that cannot be read") from error
+        return runs_of(letters)
+
+    @staticmethod
+    def _scale(drawn: pypdfium2.PdfPage) -> float:
+        wide, high = drawn.get_size()
+        return min(DPI / 72, (MAX_PIXELS / max(wide * high, 1.0)) ** 0.5)
 
     def close(self) -> None:
         with _lock:

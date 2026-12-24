@@ -88,8 +88,9 @@ def drawn(*chains: list[tuple[float, float]], size: tuple[int, int] = (900, 500)
     return picture
 
 
-def patent(*drawings: tuple[Image.Image, bytes]) -> bytes:
-    """A patent's zip with these pictures and ChemDraw files (b"" for none) in its claims."""
+def patent(*drawings: tuple[Image.Image, bytes], heading: str = "") -> bytes:
+    """A patent's zip with these pictures and ChemDraw files (b"" for none) in its claims, under
+    *heading*."""
     held, places, files = io.BytesIO(), "", ""
     with zipfile.ZipFile(held, "w") as archive:
         for i, (picture, chemistry) in enumerate(drawings):
@@ -101,7 +102,8 @@ def patent(*drawings: tuple[Image.Image, bytes]) -> bytes:
             if chemistry:
                 archive.writestr(f"US1/{name}/{name}.CDX", chemistry)
                 files += f'<us-chemistry idref="C{i}" cdx-file="{name}.CDX"/>'
-        text = f"<us-patent-grant>{files}<claims>{places}</claims></us-patent-grant>"
+        over = f"<heading>{heading}</heading>" if heading else ""
+        text = f"<us-patent-grant>{files}<claims>{over}{places}</claims></us-patent-grant>"
         archive.writestr("US1/US1-20261208.XML", text)
     return held.getvalue()
 
@@ -146,6 +148,14 @@ class MarksNone:
         return []
 
 
+class LettersNone:
+    def __init__(self, _networks: object) -> None:
+        pass
+
+    def find(self, _picture: np.ndarray, _cancel: object = None) -> list:
+        return []
+
+
 def stand_in(monkeypatch) -> None:
     """Put these in place of the networks."""
     from chemsuite.apps.extractor.recognize import extract
@@ -153,3 +163,4 @@ def stand_in(monkeypatch) -> None:
     monkeypatch.setattr(extract, "Detector", Detects)
     monkeypatch.setattr(extract, "Reader", Reads)
     monkeypatch.setattr(extract, "Marks", MarksNone)
+    monkeypatch.setattr(extract, "Letters", LettersNone)

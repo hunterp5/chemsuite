@@ -58,7 +58,10 @@ class Patent:
         texts = [n for n in self._files if n.startswith("US") and n.endswith(".XML")]
         if not texts:
             raise SourceError("the zip is not a patent's from the USPTO")
-        self.drawings = self._drawings(self.read(min(texts)))
+        self.text = self._parsed(self.read(min(texts)))
+        #: the index in ``drawings`` of each drawing's element, by its id in the text
+        self.placed: dict[str, int] = {}
+        self.drawings = self._drawings(self.text)
 
     def read(self, name: str) -> bytes:
         found = self._files.get(name.upper())
@@ -83,13 +86,16 @@ class Patent:
                 raise
             raise SourceError(f"{drawing.picture_file} cannot be read") from error
 
-    def _drawings(self, text: bytes) -> list[Drawing]:
+    @staticmethod
+    def _parsed(text: bytes) -> ElementTree.Element:
         if b"<!ENTITY" in text:  # none are needed, and they can be made to fill the memory
             raise SourceError("its text defines entities, which are not read")
         try:
-            root = ElementTree.fromstring(text)
+            return ElementTree.fromstring(text)
         except ElementTree.ParseError as error:
             raise SourceError("its text is damaged") from error
+
+    def _drawings(self, root: ElementTree.Element) -> list[Drawing]:
         files = {
             found.get("idref"): found.get("cdx-file", "") for found in root.iter("us-chemistry")
         }
@@ -104,5 +110,6 @@ class Patent:
                     if chemdraw.upper() not in self._files:
                         chemdraw = ""
                     stem = PurePosixPath(name).stem
+                    self.placed.setdefault(place.get("id", ""), len(drawings))
                     drawings.append(Drawing(stem, section, name, chemdraw))
         return drawings

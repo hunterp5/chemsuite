@@ -98,7 +98,9 @@ Python" writes one for use outside chemsuite and nothing reads it back.
   run as ONNX graphs in `onnxruntime` (MIT); torch and TensorFlow stay out of the app. Their code is
   MIT and is ported in part; MolScribe's weights are MIT, DECIMER's CC BY 4.0. The marks network is
   ours. Licenses and changes: `recognize/data/`.
-- **The weights are downloaded, not shipped** (664 MB): release `extractor-weights-1`, each file
+- **PaddleOCR's PP-OCRv6 small networks read text that is only a picture** (Apache-2.0), run directly:
+  the `rapidocr` package would bring OpenCV. Measured in `docs/extractor/m4-review.md`.
+- **The weights are downloaded, not shipped** (695 MB): release `extractor-weights-1`, each file
   pinned by SHA-256. A changed file gets a new release and folder name, never the same one.
 - **pypdfium2** (Apache-2.0 or BSD-3, PDFium BSD-3) draws pages; PyMuPDF is AGPL. **Pillow** reads
   the patents' TIFFs. No OpenCV: what is needed of it is a few lines of numpy and SciPy.

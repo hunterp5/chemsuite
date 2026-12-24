@@ -30,6 +30,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QListView, QVBoxLayout, QWidget
 
+from chemsuite.apps.extractor.compounds.links import Links
 from chemsuite.apps.extractor.pages.source import PDF
 from chemsuite.apps.extractor.recognize.found import Structure
 from chemsuite.apps.extractor.workspace.review import (
@@ -58,6 +59,7 @@ ALL, UNREVIEWED, FLAGGED, ACCEPTED, REJECTED = (
     "Accepted",
     "Rejected",
 )
+UNNAMED = "No Compound"
 _STATES = {UNREVIEWED: State.UNREVIEWED, ACCEPTED: State.ACCEPTED, REJECTED: State.REJECTED}
 IN_ORDER, WORST = "Document Order", "Worst First"
 
@@ -66,6 +68,7 @@ class StructureModel(QAbstractListModel):
     def __init__(self) -> None:
         super().__init__()
         self.contents = Contents()
+        self.links = Links(self.contents.findings)
         self._flags: dict[int, tuple[Flag, ...]] = {}
         self._cards: dict[int, QPixmap] = {}
         self._smiles: dict[int, str] = {}
@@ -75,6 +78,7 @@ class StructureModel(QAbstractListModel):
         if contents.findings is not before.findings:
             self.beginResetModel()
             self.contents = contents
+            self.links = Links(contents.findings)
             for kept in (self._flags, self._cards, self._smiles):
                 kept.clear()
             self.endResetModel()
@@ -95,6 +99,11 @@ class StructureModel(QAbstractListModel):
 
     def review(self, row: int) -> Review:
         return self.contents.reviews.get(key_of(self.structure(row)), UNTOUCHED)
+
+    def label(self, row: int) -> str:
+        """Which compound it is: as a person said, or else as the document seems to."""
+        said = self.review(row).label
+        return self.links.name(row) if said is None else said
 
     def raised(self, row: int) -> tuple[Flag, ...]:
         if row not in self._flags:
@@ -125,7 +134,8 @@ class StructureModel(QAbstractListModel):
         one, review = self.structure(row), self.review(row)
         source = self.contents.source
         page = "Page" if source is None or source.kind == PDF else "Drawing"
-        lines = [f"{page} {one.place + 1}"]
+        called = self.label(row) or self.links.part(row)
+        lines = [f"{called} · {page} {one.place + 1}" if called else f"{page} {one.place + 1}"]
         if review.state is not State.UNREVIEWED:
             lines[0] += f" · {review.state.value.capitalize()}"
         elif flags := self.raised(row):
@@ -209,6 +219,9 @@ class _Shown(QSortFilterProxyModel):
         if self.only == ALL:
             return True
         state = self.found.review(row).state
+        if self.only == UNNAMED:
+            named = self.found.label(row) or self.found.links.part(row)
+            return state is not State.REJECTED and not named
         if self.only == FLAGGED:
             return state is State.UNREVIEWED and bool(self.found.raised(row))
         return state is _STATES[self.only]
@@ -240,13 +253,14 @@ class StructureList(QWidget):
     #: another structure is the current one (its row in the document, -1 for none)
     current_changed = Signal(int)
     letter = Signal(str)
+    clicked = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
         self.found = StructureModel()
         self.shown = _Shown(self.found)
         self.only = QComboBox()
-        self.only.addItems([ALL, UNREVIEWED, FLAGGED, ACCEPTED, REJECTED])
+        self.only.addItems([ALL, UNREVIEWED, FLAGGED, UNNAMED, ACCEPTED, REJECTED])
         self.only.setToolTip("Which structures to list")
         self.order = QComboBox()
         self.order.addItems([IN_ORDER, WORST])
@@ -261,6 +275,7 @@ class StructureList(QWidget):
         self.view.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         self.view.setFrameShape(QListView.Shape.NoFrame)
         self.view.pressed_key.connect(self.letter)
+        self.view.clicked.connect(lambda _index: self.clicked.emit(self.row))
         self.view.selectionModel().currentChanged.connect(lambda *_: self._tell())
         self.only.currentTextChanged.connect(self._show_only)
         self.order.currentTextChanged.connect(self._put_in_order)

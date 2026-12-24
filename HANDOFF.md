@@ -42,7 +42,11 @@ Items older than December were carried over and not all rechecked.
 ## The two machines
 
 - **After pulling extractor's M2:** run `pip install -e .[dev]` again (onnxruntime, pypdfium2).
-- **extractor's M2 and M3** have not been tried on Windows or Linux.
+- **Do not merge `dev` into `main` before extractor's two text networks are published:** `text.onnx`
+  and `text_lines.onnx` are in `models.FILES` but not yet in release `extractor-weights-1`, so Find
+  Structures would ask to download files that are not there. Meanwhile, Install Models from Folder
+  takes them from `samples/ocsr/onnx`. Delete this line once they are up.
+- **extractor's M2 to M4** have not been tried on Windows or Linux.
 - **After pulling the suite's folders (S6):** run `pip install -e .[dev]` again, and delete leftover
   `chemsuite/{simulate,protein}` and `tests/{simulate,protein}` folders. They hold only `__pycache__`
   but still import as empty packages.
@@ -61,6 +65,7 @@ Items older than December were carried over and not all rechecked.
   lowering it lowers the peak and costs time steeply.
 - **Owed on the PC:** the pharmacophore screen's **gates 2 and 3 on all ten DUD-E targets**, at the
   committed settings — `pharm_bench.py screen --actives 100 --decoys 1000 --conformers 50 --omit 1
+  Then the data: click a value, correct one, give a structure another compound's number.
   --features 4 --jobs 8`, one `--target` each. It was started on the Mac and stopped: ETKDG at 50
   conformers runs on one core and measured **~66 min a target, about 11 h for the ten**, which is
   the PC's job. The ten archives are downloaded on the Mac only (`samples/` is local and

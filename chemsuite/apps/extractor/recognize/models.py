@@ -16,7 +16,7 @@
 
 """The networks' files: where they are, fetching them, and opening them.
 
-They are too large to ship (664 MB), so they come from a release of chemsuite's on GitHub or from
+They are too large to ship (695 MB), so they come from a release of chemsuite's on GitHub or from
 a folder, once. Every file is checked against its SHA-256 before it is kept. They are ONNX
 graphs, which hold no code of their own; how each was made is in ``scripts/review/ocsr_onnx.py``
 and ``ocsr_marks.py``, and whose work they are in ``data/NOTICE-models.txt``.
@@ -68,6 +68,10 @@ FILES = (
               "c33633610c8d8ca6657cb6c775236f6ce228d27a2f1be3900ff17e23305fab49"),
     ModelFile("marks.onnx", 871_937,
               "85bd83d60f9919fb4790a51c97e35fc842d7728c366a9bdd57db7378157311a3"),
+    ModelFile("text_lines.onnx", 9_929_594,
+              "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"),
+    ModelFile("text.onnx", 21_234_383,
+              "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"),
 )  # fmt: skip
 
 

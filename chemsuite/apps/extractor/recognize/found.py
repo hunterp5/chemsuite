@@ -25,9 +25,10 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image
 
-from .read import Reading
+from chemsuite.apps.extractor.pages.words import Box
+from chemsuite.apps.extractor.tables.table import Table
 
-Box = tuple[int, int, int, int]  # top, left, bottom, right in pixels
+from .read import Reading
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,8 @@ class Structure:
     marks: int = 0
     #: what the patent's own ChemDraw file says it is; "" when nothing does
     filed: str = ""
+    #: the number or name printed by it, or ""
+    name: str = ""
 
     def pixels(self) -> np.ndarray:
         with Image.open(io.BytesIO(self.picture), formats=["PNG"]) as held:
@@ -55,6 +58,9 @@ class Findings:
 
     structures: tuple[Structure, ...] = ()
     searched: frozenset[int] = frozenset()
+    tables: tuple[Table, ...] = ()
+    #: the places whose text was read for names and tables
+    told: frozenset[int] = frozenset()
 
     @property
     def unread(self) -> int:

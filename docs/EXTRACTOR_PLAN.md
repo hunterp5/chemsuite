@@ -93,6 +93,10 @@ one as source crop beside the editable structure (the shared sketcher).
 
 ## M4. Compound numbers and data
 
+**Built 2026-12-23**: `docs/extractor/m4-review.md`. What was changed: `tables` is under `recognize`,
+whose job fills it; molecules in a patent's schemes are named by what is printed under them; a table
+of one compound's properties is left out; values read with low confidence are marked.
+
 - `tables`: use the PDF's text where there is some, OCR where the table is artwork; rows and columns
   come from alignment and rules. USPTO XML tables are read directly.
 - `compounds`: link a structure to its label by row, or by the nearest label under the drawing; in

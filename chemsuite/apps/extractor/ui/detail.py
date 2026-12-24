@@ -38,6 +38,7 @@ from chemsuite.ui.shell.warning_label import WarningLabel
 from chemsuite.ui.sketcher import SketchCanvas
 from chemsuite.ui.sketcher.toolbar import SketchToolBar
 
+from .data_pane import DataPane
 from .structure_list import card
 
 PICTURE = QSize(300, 190)
@@ -102,6 +103,7 @@ class DetailPane(QWidget):
         self.picture.setToolTip("As it is in the document")
         self.filed_picture = _Picture()
         self.filed_picture.setToolTip("As the patent’s own ChemDraw file has it")
+        self.data = DataPane()
         self.use_filed = QPushButton("Use Patent’s")
         self.use_filed.setToolTip("Take the structure in the patent’s own ChemDraw file instead")
         self.use_filed.clicked.connect(self._take_filed)
@@ -129,6 +131,7 @@ class DetailPane(QWidget):
         pictures.setSpacing(8)
         pictures.addWidget(self.picture, 1)
         pictures.addWidget(self.filed_picture, 1)
+        pictures.addWidget(self.data, 1)
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
         buttons.addWidget(self.accept_button)

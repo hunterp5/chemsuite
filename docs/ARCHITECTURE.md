@@ -57,8 +57,9 @@ is beside it, and there only because two of them use it.
   - With Qt: `ui`, its windows and panes, and above it `commands`, one folder per feature, with the
     `ViewerContext` they work through and the viewer's end of the bridge.
 - `chemsuite/apps/extractor`: extractor. `main.py` starts it. Lowest first (`EXTRACTOR_LAYERS`):
-  `pages` (an article's pages, a patent's drawings), `recognize` (finding and reading structures,
-  with networks it downloads) and `workspace` (the document and its `.csxt` file), without Qt; `ui`,
+  `pages` (an article's pages, a patent's drawings), `tables` (their tables), `recognize` (finding and
+  reading structures and text, with networks it downloads), `compounds` (which compound each is, and
+  its values) and `workspace` (the document and its `.csxt` file), without Qt; `ui`,
   its window; `commands`. It has no part in the bridge.
 - `tests` mirrors the code. The folders of GUI tests share the Qt setup in `tests/gui.py`
   through a `conftest.py` each.

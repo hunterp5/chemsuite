@@ -25,6 +25,7 @@ from functools import lru_cache
 
 from rdkit import Chem, rdBase
 
+from chemsuite.apps.extractor.compounds.links import CellKey
 from chemsuite.apps.extractor.pages.source import Source
 from chemsuite.apps.extractor.recognize.found import Box, Findings, Structure
 from chemsuite.apps.extractor.recognize.graph import agree
@@ -65,6 +66,8 @@ class Review:
     state: State = State.UNREVIEWED
     #: what it was changed to, never edited in place; None: it is as it was read
     drawing: Sketch | None = None
+    #: the compound it was said to be, "" for none; None: as the document has it
+    label: str | None = None
 
 
 UNTOUCHED = Review()
@@ -83,6 +86,8 @@ class Contents:
     source: Source | None = None
     findings: Findings = Findings()
     reviews: Mapping[Key, Review] = field(default_factory=dict)
+    #: what the tables' cells were corrected to
+    texts: Mapping[CellKey, str] = field(default_factory=dict)
 
 
 def drawing_of(one: Structure, review: Review) -> Sketch:

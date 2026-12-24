@@ -5981,8 +5981,9 @@ You can change any of these in Edit ▸ Settings ▸ Hotkeys.
 
 Extractor is a program of its own for journal articles and US patents, started with the command
 `chemsuite-extractor` (`chemsuite-extractor article.pdf` opens that file). It is being built: so
-far it finds and reads the structures in a document, and you check and correct them; their compound
-numbers and data, and exporting, come next.
+far it finds and reads the structures in a document, with their compound numbers and the data in its
+tables, and you check and correct them; putting scaffolds and R-groups together, and exporting,
+come next.
 
 - **File ▸ Open…** (Ctrl+O), or the button in the empty window, opens an article's PDF, a patent's
   zip as the USPTO publishes it, or an extraction saved before (`.csxt`). You can also drop a file on
@@ -5996,13 +5997,14 @@ numbers and data, and exporting, come next.
   original and as you left it. A file is open
   in one window at a time. Closing, or opening something else, asks about unsaved work.
 - **Extract ▸ Find Structures** (Ctrl+Return), or the button under the document's name, searches
-  every page of an article for drawings of molecules, then reads each one; in a patent it takes the
-  drawings in its text. An article of ten pages takes one to two minutes; a patent
+  every page of an article for drawings of molecules, reads the tables and the numbers by the
+  drawings, then reads each drawing; in a patent it takes the
+  drawings in its text. An article of ten pages takes two to three minutes; a patent
   with hundreds of drawings can take half an hour or more. **A drawing can be misread**, so each
   structure is there for you to check (see below). An open end marked by
   a wavy or dashed line becomes an attachment point (`*`). Stop the job in the Log and what it has
   is kept; Find Structures then goes on from there, and what you have reviewed stays reviewed.
-- The first time, Find Structures asks to download the recognition models (664 MB), which are kept
+- The first time, Find Structures asks to download the recognition models (695 MB), which are kept
   in chemsuite's cache folder. **Extract ▸ Install Models from Folder…** takes them from a folder
   instead, for a computer without the network. Nothing in your document is sent anywhere.
 - **File ▸ New** (Ctrl+N) empties the window.
@@ -6035,7 +6037,28 @@ one. Ctrl+scroll zooms the page and double-click fits its width again.
   - **Low confidence**: about half of these are wrong. Without this mark, about one in eleven still is.
   - **Perhaps not a structure**: a logo, a curve or a picture of a protein. Look, then reject it.
 - **The boxes over the list** choose which to show (**All**, **Unreviewed**, **Flagged**, **Accepted**,
-  **Rejected**) and in which order (**Document Order**, or **Worst First**).
+  **Rejected**, or **No Compound**: those without a number, rejected ones aside) and in which order (**Document Order**, or **Worst First**).
+
+### Compound numbers and data
+
+Beside the picture of the current structure are its **Compound** and what the document's tables say of
+that compound, one line for each column of each table.
+
+- **The number is a suggestion.** It comes from the row of the table the structure stands in, or else
+  from what is printed under the drawing; in a patent, also from the heading over it, such as
+  "Preparation of Compound 32". Numbers that a patent's scheme gives only within itself are left out.
+  A drawing under an R, or with an attachment point, is listed as a part instead ("R³ of 14").
+- **To link a structure to another compound**, type its number in **Compound** and press Enter; the
+  values follow. Emptied, it is no compound. Capitals, spaces and hyphens make no difference.
+- **Click a value** to see where it is printed in an article. A patent's tables have no place on a
+  drawing, so nothing is shown for them; hold the mouse over a value for its table's title.
+- **Double-click a value** to correct it. Values keep their `>`, `<`, `±` and units as they are
+  printed. **⚠** marks one read from a picture with low confidence; compare it with the page.
+- Click the structure in the list to go back to it on the page. Undo takes back links and corrections
+  too, and both are saved.
+- Tables of compounds are read when a column is headed Compound, Example, Entry or the like, or when
+  the compounds stand along the top. A table that lists one compound's properties is not read, nor is
+  one of cell lines or conditions. A letter O alone in a cell can be read as 0.
 
 ### Settings and Log
 

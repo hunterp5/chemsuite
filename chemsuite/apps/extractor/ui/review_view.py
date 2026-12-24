@@ -23,6 +23,7 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QSplitter
 
+from chemsuite.apps.extractor.compounds.links import Value
 from chemsuite.apps.extractor.workspace.document import Document
 from chemsuite.apps.extractor.workspace.review import UNTOUCHED, Key, State
 
@@ -51,6 +52,10 @@ class ReviewView(QSplitter):
         self.detail.rejected.connect(self.reject)
         self.detail.cleared.connect(self.clear_review)
         self.detail.redrawn.connect(self._redrawn)
+        self.list.clicked.connect(self.page.come_back)
+        self.detail.data.relabeled.connect(self._relabeled)
+        self.detail.data.corrected.connect(document.correct)
+        self.detail.data.picked.connect(self._show_value)
         self.detail.canvas.undo_asked.connect(self.undo)
         self.detail.canvas.redo_asked.connect(self.redo)
 
@@ -58,6 +63,7 @@ class ReviewView(QSplitter):
         contents = self.document.contents
         self.page.show(contents)
         self.list.show(contents)
+        self.detail.data.set_known(self.list.found.links.labels)
 
     # -- what the menu and the keys do -----------------------------------------------------------
 
@@ -117,13 +123,25 @@ class ReviewView(QSplitter):
         if self.list.row >= 0:
             self.document.redraw(self.list.found.structure(self.list.row), drawing, label)
 
+    def _relabeled(self, label: str | None) -> None:
+        if self.list.row >= 0:
+            self.document.relabel(self.list.found.structure(self.list.row), label)
+
+    def _show_value(self, value: Value) -> None:
+        if value.box is not None:
+            self.page.point_at(value.place, value.box)
+
     def _show_row(self, row: int) -> None:
         found = self.list.found
         self.page.go_to(row)
         if row < 0:
             self.detail.show_structure(None, UNTOUCHED)
+            self.detail.data.show_compound("", "", [], {})
         else:
             self.detail.show_structure(found.structure(row), found.review(row))
+            label = found.label(row)
+            self.detail.data.show_compound(label, found.links.name(row), found.links.values(label),
+                                           self.document.texts)  # fmt: skip
 
     def _letter(self, letter: str) -> None:
         {"A": self.accept, "R": self.reject, "E": self.edit}[letter]()

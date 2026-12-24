@@ -25,6 +25,7 @@ from PySide6.QtCore import Qt
 
 from chemsuite.apps.extractor.pages import source as sources
 from chemsuite.apps.extractor.recognize.found import Findings, Structure
+from chemsuite.apps.extractor.tables.table import Cell, Row, Table
 from chemsuite.apps.extractor.ui.structure_list import ACCEPTED, FLAGGED, UNREVIEWED, WORST
 from chemsuite.apps.extractor.workspace import file as extraction
 from chemsuite.apps.extractor.workspace.review import Contents, State, smiles_of
@@ -165,6 +166,63 @@ def test_a_box_on_the_page_picks_its_structure(review, qtbot) -> None:
     review.page.forward.click()
     qtbot.waitUntil(lambda: boxes(review) == [2, 3], timeout=10_000)
     assert review.list.row == 1 and review.page.count.text() == "of 3"
+
+
+def with_data(view) -> None:
+    """The first structure is compound 5, with values in a table on the third page."""
+    table = Table(2, "Table 1", ("Compound", "IC50", "LogD"),
+                  (Row("5", (Cell("5"), Cell("12", (20, 30, 50, 90), 0.5),
+                             Cell("2.1", (20, 200, 50, 260)))),
+                   Row("6", (Cell("6"), Cell("40", (80, 30, 110, 90)), Cell("3")))))  # fmt: skip
+    contents = view.document.contents
+    ones = contents.findings.structures
+    found = replace(contents.findings, structures=(replace(ones[0], name="5"), *ones[1:]),
+                    tables=(table,))  # fmt: skip
+    view.document.open(replace(contents, findings=found), None)
+
+
+def values(view) -> list[tuple[str, str]]:
+    table = view.detail.data.table
+    return [(table.item(r, 0).text(), table.item(r, 1).text()) for r in range(table.rowCount())]
+
+
+def test_a_compounds_values_and_where_they_are_printed(review, qtbot) -> None:
+    from chemsuite.apps.extractor.ui.page_pane import _Mark
+
+    with_data(review)
+    pane = review.detail.data
+    assert pane.label.text() == "5" and values(review) == [("⚠ IC50", "12"), ("LogD", "2.1")]
+    pane.table.setCurrentCell(1, 1)
+    scene = review.page.view.scene()
+    qtbot.waitUntil(lambda: any(isinstance(i, _Mark) for i in scene.items()), timeout=10_000)
+    assert review.page.place == 2 and review.list.row == 0
+    review.list.clicked.emit(0)
+    assert review.page.place == 0
+
+
+def test_relinking_and_correcting_are_undone_and_saved(host, review, qtbot, tmp_path) -> None:
+    from chemsuite.apps.extractor.commands import files
+    from chemsuite.apps.extractor.ui.structure_list import UNNAMED
+
+    with_data(review)
+    pane = review.detail.data
+    pane.table.item(0, 1).setText("<12")
+    assert values(review)[0] == ("IC50", "<12")  # looked at, so no longer doubtful
+    pane.label.setText("6")
+    pane.label.editingFinished.emit()
+    assert values(review) == [("IC50", "40"), ("LogD", "3")]
+    assert review.list.found.data(review.list.found.index(0)).startswith("6 · Page 1")
+    review.list.only.setCurrentText(UNNAMED)
+    assert review.list.shown.rowCount() == 3
+    assert files.write(host, tmp_path / "a.csxt")
+    kept = extraction.read(tmp_path / "a.csxt")
+    assert kept.findings == host.document.findings
+    assert kept.texts == {(2, 0, 0, 1): "<12"}
+    assert next(iter(kept.reviews.values())).label == "6"
+    review.undo()
+    assert review.list.row == 0 and pane.label.text() == "5"
+    review.undo()
+    assert values(review)[0] == ("⚠ IC50", "12") and not host.document.texts
 
 
 def test_a_review_saves_and_reopens(host, review, qtbot, tmp_path) -> None:

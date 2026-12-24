@@ -7,13 +7,18 @@ and the measurements behind it `docs/extractor/`.
 
 ## Structure
 
-- Lowest first: `pages` (the files read), `recognize` (the structures in them), `workspace` (the
-  document and its file), `ui`, `commands`. Only `ui`, `commands` and `main` use Qt. The order is
-  `EXTRACTOR_LAYERS` in `tests/test_import_boundaries.py`; `tables` and `compounds` go between
-  `recognize` and `workspace` when they are built.
+- Lowest first: `pages` (the files read), `tables` (rows and columns out of text, rules and boxes),
+  `recognize` (the structures and the text in pictures, and the whole job), `compounds` (which
+  compound a structure is, and its values), `workspace` (the document and its file), `ui`,
+  `commands`. Only `ui`, `commands` and `main` use Qt. The order is `EXTRACTOR_LAYERS` in
+  `tests/test_import_boundaries.py`.
 - `recognize/extract.py` is the whole job. An article: `detect` → `cutout` → `read` → `marks`. A
   patent: `filed` splits each drawing by its ChemDraw file, then `read` → `marks`. The detector is
-  let go before the reader is opened: together they need 2.6 GB.
+  let go before the reader is opened: together they need 2.6 GB. Between the two, the text of each
+  place is read (`letters` where it is only ink) for its tables and the names by its drawings.
+- **A compound's name is a suggestion** (`compounds/links.py`, made anew from the findings);
+  `Review.label` is what a person said. A wrong name puts another compound's data on a structure, so
+  where it is not clear, leave it out. A value belongs to a cell (`CellKey`), corrections included.
 - The networks (`recognize/models.py`) are not in the repository. Tests use the stand-ins in
   `tests/apps/extractor/made.py`; `scripts/review/extractor_check.py` measures the real ones
   against the originals, from `samples/ocsr`. Run it after a change in `recognize`.

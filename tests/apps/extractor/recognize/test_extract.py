@@ -20,6 +20,7 @@ from __future__ import annotations
 import pytest
 
 from chemsuite.apps.extractor.pages.source import PDF, USPTO, Source, SourceError
+from chemsuite.apps.extractor.pages.words import Run
 from chemsuite.apps.extractor.recognize import extract as job
 from chemsuite.apps.extractor.recognize.extract import extract
 from chemsuite.core.jobs import Canceled, CancelToken
@@ -42,6 +43,28 @@ def test_every_page_is_searched_and_every_drawing_read() -> None:
     assert found.structures[0].reading.smiles == "CCO"
     assert found.structures[0].pixels().min() < 100
     assert told == sorted(told) and told[-1] < 1
+
+
+def test_a_name_under_a_drawing_is_found_once(monkeypatch) -> None:
+    looked = []
+    first = extract(SOURCE, None).structures[0]
+    left, low = first.box[1], first.box[2]
+
+    class Names(made.LettersNone):
+        def find(self, _picture, _cancel=None):
+            looked.append(1)
+            return [Run("12a", (low + 20, left, low + 50, left + 48))]
+
+    monkeypatch.setattr(job, "Letters", Names)
+    monkeypatch.setattr(job, "LITTLE", -1)
+    found = extract(SOURCE, None)
+    assert found.structures[0].name == "12a" and found.told == {0, 1, 2} and len(looked) == 3
+    assert extract(SOURCE, None, found) == found and len(looked) == 3
+
+
+def test_a_patents_molecules_are_named_by_its_headings() -> None:
+    data = made.patent((made.drawn(made.zigzag(20, 20, 5)), b""), heading="Example 4")
+    assert [one.name for one in extract(Source("a.zip", USPTO, data), None).structures] == ["4"]
 
 
 def test_canceled_it_keeps_what_it_has_and_goes_on_from_there(monkeypatch) -> None:
