@@ -199,5 +199,6 @@ class Document:
             changed()
 
     def close(self) -> None:
+        self.generation += 1  # a page still being drawn has no window to go to
         self._watchers.clear()
         self.file.settle(None)

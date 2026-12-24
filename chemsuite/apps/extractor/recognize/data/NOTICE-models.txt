@@ -19,6 +19,6 @@ marks.onnx
 text_lines.onnx, text.onnx
     PaddleOCR's PP-OCRv6 small detection and recognition networks, as converted to ONNX by RapidOCR
     (PP-OCRv6_det_small.onnx, PP-OCRv6_rec_small.onnx). Copyright (c) PaddlePaddle Authors, Baidu.
-    Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+    Apache License 2.0 (LICENSE-PaddleOCR.txt).
     https://github.com/PaddlePaddle/PaddleOCR, https://github.com/RapidAI/RapidOCR
     Changed: renamed only.

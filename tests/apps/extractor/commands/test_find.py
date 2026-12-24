@@ -132,3 +132,16 @@ def test_a_model_it_cannot_use_is_said(host, qtbot, article, ready, monkeypatch)
     qtbot.waitUntil(lambda: bool(said), timeout=10_000)
     assert said == ["step.onnx cannot be opened"]
     assert host.program.jobs.failure_box is None
+
+
+def test_a_page_drawn_after_the_document_is_closed_goes_nowhere(host, qtbot, article) -> None:
+    from chemsuite.apps.extractor.commands import draw
+
+    opened(host, qtbot, article)
+    given = []
+    draw.draw(host, 0, lambda picture, places: given.append(places))
+    job = host.drawing
+    host.document.close()
+    qtbot.waitUntil(lambda: job not in host.program.runner.active_jobs, timeout=10_000)
+    qtbot.wait(50)
+    assert not given

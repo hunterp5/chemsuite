@@ -42,10 +42,6 @@ Items older than December were carried over and not all rechecked.
 ## The two machines
 
 - **After pulling extractor's M2:** run `pip install -e .[dev]` again (onnxruntime, pypdfium2).
-- **Do not merge `dev` into `main` before extractor's two text networks are published:** `text.onnx`
-  and `text_lines.onnx` are in `models.FILES` but not yet in release `extractor-weights-1`, so Find
-  Structures would ask to download files that are not there. Meanwhile, Install Models from Folder
-  takes them from `samples/ocsr/onnx`. Delete this line once they are up.
 - **extractor's M2 to M4** have not been tried on Windows or Linux.
 - **After pulling the suite's folders (S6):** run `pip install -e .[dev]` again, and delete leftover
   `chemsuite/{simulate,protein}` and `tests/{simulate,protein}` folders. They hold only `__pycache__`
