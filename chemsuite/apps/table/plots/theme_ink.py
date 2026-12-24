@@ -23,13 +23,19 @@ from typing import Any
 import pyqtgraph as pg
 from PySide6.QtWidgets import QWidget
 
-from chemsuite.apps.table.plotdata.ink import Ink, follow, paper
+from chemsuite.apps.table.plotdata.ink import RGB, Ink, draw_on, follow, paper
 
 
 def follow_theme(widget: QWidget) -> Ink:
     """The colors for *widget*'s theme, now the ones to draw with."""
     base = widget.palette().base().color()
     return follow((base.red(), base.green(), base.blue()))
+
+
+def plot_ink(widget: QWidget, background: RGB | None) -> Ink:
+    """The colors for a plot on *background* (None: *widget*'s theme), now the ones to draw
+    with."""
+    return follow_theme(widget) if background is None else draw_on(background)
 
 
 def paint_axes(plot_widget: pg.PlotWidget, axes: Iterable[Any], ink: Ink) -> None:

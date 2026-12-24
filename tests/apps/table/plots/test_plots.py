@@ -477,6 +477,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "color_range": [None, None],
         "size_range": [None, None],
         "point_sizes": [4, 18],
+        "background": None,
         "legend": True,
         "structure": None,
         "summary": "mean",

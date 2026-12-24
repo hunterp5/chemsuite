@@ -82,7 +82,8 @@ from .log_axis import PlotAxis
 from .obspred import ObsPredRenderer
 from .renderers import RENDERERS
 from .spec import DOSE, HEATMAP, OBSPRED, Hover, PlotSpec
-from .theme_ink import follow_theme, paint_axes, saved_on_paper
+from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
+from .theme_ink import paint_axes, plot_ink, saved_on_paper
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
 
 #: what the first mode button does and looks like, in 2D and in 3D
@@ -337,7 +338,7 @@ class PlotPanel(ToolPanel):
             control.setToolTip(self.summary.text())
         if isinstance(self.renderer, DoseRenderer):
             self.renderer.current = self._current() if self._current else None
-        self._active().show_selection(self.selection.oids)
+        self._show_selected(self.selection.oids)
         self.update_pinned()
         axes = self._fit_key(spec)
         if axes != self._last_axes:
@@ -548,9 +549,9 @@ class PlotPanel(ToolPanel):
         )
 
     def _apply_palette(self) -> None:
-        """The plot area's colors: the theme's, or a saved figure's."""
+        """The plot area's colors: the chosen background's, the theme's, or a saved figure's."""
         axes = [self.plot.getAxis(side) for side in ("left", "bottom")]
-        paint_axes(self.plot_widget, axes, follow_theme(self))
+        paint_axes(self.plot_widget, axes, plot_ink(self, self.controls.background.value()))
 
     # -- following the table and the selection --------------------------------------------------
     def _on_table_event(self, event: object) -> None:
@@ -563,7 +564,7 @@ class PlotPanel(ToolPanel):
     def _on_selection(self, oids: frozenset[int], origin: str) -> None:
         active = self._active()
         if origin != self._origin and active is not None:
-            active.show_selection(oids)
+            self._show_selected(oids)
         self.update_pinned()
 
     def _on_current(self, oid: int | None) -> None:
@@ -571,7 +572,13 @@ class PlotPanel(ToolPanel):
         if isinstance(self.renderer, DoseRenderer) and not self.is_3d():
             self.renderer.current = oid
             if not len(self.selection):
-                self.renderer.show_selection(self.selection.oids)
+                self._show_selected(self.selection.oids)
+
+    def _show_selected(self, oids: frozenset[int]) -> None:
+        """Mark *oids* in this plot's own ink: another, on another background, may have been
+        drawn since."""
+        plot_ink(self, self.controls.background.value())
+        self._active().show_selection(oids)
 
     # -- selecting ------------------------------------------------------------------------------
     def _select(self, oids: np.ndarray, modifiers) -> None:
@@ -584,7 +591,7 @@ class PlotPanel(ToolPanel):
             self.selection.set(current ^ hit, self._origin)
         else:
             self.selection.set(oids.tolist(), self._origin)
-        self._active().show_selection(self.selection.oids)
+        self._show_selected(self.selection.oids)
         self.update_pinned()
 
     def _on_click(self, x: float, y: float, modifiers) -> None:
@@ -723,7 +730,11 @@ class PlotPanel(ToolPanel):
             self.export(Path(path))
 
     def export(self, path: Path) -> None:
-        """Save the plot with the cards shown on it, on white in every theme."""
+        """Save the plot with the cards shown on it: on its own background, or on white in every
+        theme when it has none."""
+        if self.controls.background.value() is not None:
+            self._save(path)
+            return
         saved_on_paper(self, self.rebuild, lambda: self._save(path))
 
     def _save(self, path: Path) -> None:

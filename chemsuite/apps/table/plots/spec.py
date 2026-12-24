@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from chemsuite.apps.table.plotdata.ink import RGB
 from chemsuite.apps.table.plotdata.style import DEFAULT_MAP
 
 Range = tuple[float | None, float | None]
@@ -69,6 +70,7 @@ class PlotSpec:
     color_range: Range = (None, None)  # number colors span this (None: the data's own end)
     size_range: Range = (None, None)  # sizes span these values (None: the data's own end)
     point_sizes: tuple[float, float] = (4.0, 18.0)  # smallest and largest marker, in pixels
+    background: RGB | None = None  # behind the plot (None: the theme's; white when saved)
     legend: bool = True  # 2D: what the colors and sizes mean, in the plot's corner
     structure: str | None = None  # constellation: the structure column
     summary: str = "mean"  # constellation: a key of SUMMARIES, over each core's compounds

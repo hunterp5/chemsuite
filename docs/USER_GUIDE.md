@@ -1349,7 +1349,8 @@ descriptors, conformers, clustering, maps and searches.
 
 Open a plot from the **Plot** menu. It opens to the right of the table. Plots follow the theme:
 dark axes on white, or light axes on the theme's dark background. An exported figure is always
-drawn on white with dark axes, whatever the theme.
+drawn on white with dark axes, whatever the theme, unless you choose a **Background** in the
+[plot's settings](#plot-settings).
 
 | Plot | Shows |
 |---|---|
@@ -1462,6 +1463,12 @@ the choice is saved with the plot.
 and, on a 3D plot, **Z title** name the axes; left empty (**Auto**), an axis is named after its
 column. They are not offered on a Radar plot, a Chemical Space Network, TMAP or GTM, which
 draw no axes, nor on the MedChem plots, whose axes are fixed. Titles are saved with the plot and with an exported picture.
+
+**Background.** The color behind the plot, for every kind, 2D and 3D: **Theme** (the default),
+**White**, **Light Gray**, **Dark Gray**, **Black**, or **Choose Color…** for any other, which is
+then listed as **Custom**. The axes, titles and legend turn dark or light to read on it. A chosen
+background is saved with the plot and is the background of an exported picture; with **Theme**, an
+export is on white.
 
 Hover over **Fit** (or **Curve**) to see what was drawn: how many points there are, how
 many rows were left out for missing values, and the fit's equation and R² (or μ and σ for a

@@ -48,6 +48,7 @@ from chemsuite.apps.table.statistics.agreement import default_columns
 from chemsuite.apps.table.statistics.columns import CURVE_MODELS
 from chemsuite.ui.widgets.flow_layout import compact
 
+from .background import BackgroundPicker
 from .columns_picker import ColumnsPicker
 from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
@@ -123,6 +124,7 @@ STATE_KEYS = (
     "color_range",
     "size_range",
     "point_sizes",
+    "background",
     "legend",
     "structure",
     "summary",
@@ -313,6 +315,7 @@ class PlotControls(QObject):
             label = QLabel(title + ":")
             self.labels[widget] = label
             form.addRow(label, widget)
+        form.addRow("Background:", self.background)
         form.addRow("", self.fit_row)
         form.addRow("", self.errors)
         form.addRow("", self.drop)
@@ -357,7 +360,7 @@ class PlotControls(QObject):
         ):
             box.toggled.connect(self.changed)
         self._connect_fit()
-        for edit in (self.color_range, self.size_range):
+        for edit in (self.color_range, self.size_range, self.background):
             edit.changed.connect(self.changed)
 
     def _make_titles(self) -> None:
@@ -421,6 +424,7 @@ class PlotControls(QObject):
         self.small.setValue(POINT_SIZES[0])
         self.large.setValue(POINT_SIZES[1])
         self.point_sizes = _row(self.small, QLabel("to"), self.large)
+        self.background = BackgroundPicker()
         self.legend = QCheckBox("Legend")
         self.legend.setChecked(True)
         self.legend.setToolTip("Show what the colors and point sizes mean, in the plot's corner")
@@ -514,6 +518,7 @@ class PlotControls(QObject):
             self.size_range,
             self.small,
             self.large,
+            self.background,
             self.legend,
             self.structure,
             self.core_summary,
@@ -583,6 +588,7 @@ class PlotControls(QObject):
             color_range=self.color_range.value(),
             size_range=self.size_range.value(),
             point_sizes=self._point_sizes(),
+            background=self.background.value(),
             legend=self.legend.isChecked(),
             structure=name(self.structure),
             summary=self.core_summary.currentData(),
@@ -652,6 +658,7 @@ class PlotControls(QObject):
             "color_range": list(spec.color_range),
             "size_range": list(spec.size_range),
             "point_sizes": [self.small.value(), self.large.value()],
+            "background": list(spec.background) if spec.background else None,
             "legend": spec.legend,
             "structure": spec.structure,
             "summary": spec.summary,
@@ -713,6 +720,7 @@ class PlotControls(QObject):
                 "color_range": self.color_range.set_value,
                 "size_range": self.size_range.set_value,
                 "point_sizes": self._set_point_sizes,
+                "background": self.background.set_value,
                 "threshold": self.graph.set_threshold,
                 "gtm_value": self._set_gtm_value,
             }

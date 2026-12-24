@@ -15,8 +15,9 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The colors of a plot's paper and ink: dark on white, or light on the theme's dark ground.
 
-Each plot calls :func:`follow` with its theme's ground before it draws, and what draws asks
-:func:`ink`. A figure being saved is drawn inside :func:`paper`, white whatever the theme.
+Each plot calls :func:`follow` with its theme's ground, or :func:`draw_on` with a ground of its
+own, before it draws, and what draws asks :func:`ink`. A figure that follows the theme is saved
+inside :func:`paper`, white whatever the theme; one with its own ground is saved on that.
 """
 
 from __future__ import annotations
@@ -73,6 +74,16 @@ SLATE = Ink(
     outline=(255, 255, 255, 90),
 )
 
+#: the grounds a plot's settings offer by name, besides the theme's
+GROUNDS: dict[str, RGB] = {
+    "White": (255, 255, 255),
+    "Light Gray": (240, 240, 240),
+    "Dark Gray": (50, 50, 50),
+    "Black": (0, 0, 0),
+}
+#: the least contrast with a chosen ground (WCAG's for large text and graphics)
+SEEN = 3.0
+
 _now = PAPER
 _saving = False
 
@@ -100,6 +111,37 @@ def follow(ground: RGB) -> Ink:
         dark = (max(ground) + min(ground)) / 2 < 128
         _now = replace(SLATE, ground=ground) if dark else PAPER
     return _now
+
+
+def draw_on(ground: RGB) -> Ink:
+    """Draw on *ground*, a color chosen for the plot, in the ink that reads better on it."""
+    global _now
+    base = max((PAPER, SLATE), key=lambda one: _contrast(one.text, ground))
+
+    def seen(rgb: RGB) -> RGB:
+        return rgb if _contrast(rgb, ground) >= SEEN else base.text
+
+    _now = replace(
+        base,
+        ground=ground,
+        strong=seen(base.strong),
+        faint=seen(base.faint),
+        label=seen(base.label),
+        card=(*ground, base.card[3]),
+    )
+    return _now
+
+
+def _contrast(a: RGB, b: RGB) -> float:
+    """The WCAG contrast ratio of two colors: 1 (the same) to 21 (black on white)."""
+    low, high = sorted((_luminance(a), _luminance(b)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def _luminance(rgb: RGB) -> float:
+    parts = [c / 255 for c in rgb]
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
 @contextmanager
