@@ -484,7 +484,7 @@ def test_the_panels_menu_opens_and_closes_the_viewers_panes(opened, qtbot) -> No
         panels = next(a for a in menu_of(panel, "View").actions() if a.text() == "Panels").menu()
         return next(a for a in panels.actions() if a.text() == title)
 
-    for title in ("Preparation Report", "Inspect", "Poses", "Trajectory Analysis"):
+    for title in ("Preparation Report", "Inspect", "Poses", "Pockets", "Trajectory Analysis"):
         assert not pane(title).isEnabled(), title  # nothing to show yet
     assert not pane("Restraints").isChecked()
     pane("Restraints").trigger()

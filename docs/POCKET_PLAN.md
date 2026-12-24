@@ -213,11 +213,37 @@ than by guessing: with the coefficients and the Monera scale fixed, the polarity
 normalization are the only free parameters, and a disagreement with fpocket on a structure says
 which choice is wrong. Neither needs reading fpocket's source.
 
-## After P0
+## P1 — the pockets in the app (built 2026-12-24)
 
-- **P1** — the pockets kept on the document (`workspace/pockets.py`), listed under their protein and
-  in a Pockets pane, ranked, with focus: stored and never searched again on load, as
-  `workspace/regions.py` does it.
+The engine reaches the user: **Structure ▸ Find Pockets…** searches one protein in a job and the
+**Pockets pane** lists what it found, ranked under its protein. Nothing is drawn — the surface and
+**Dock here** are P2 — and nothing is scored: the ranking is still the sphere count.
+
+| File | What it holds |
+|---|---|
+| `workspace/pockets.py` | `KeptPocket`, `PocketRecord`, `FoundPockets`, `record_of`, `lining_atoms`, `stale` |
+| `commands/pockets/pockets.py` | the job, what is kept, the pane |
+| `commands/pockets/pockets_dialog.py` | `FindPocketsDialog` |
+| `ui/pockets.py` | `PocketsPanel` |
+
+- **One record per protein, its newest search**, saved under `pockets` of the workspace's state
+  (`workspace.py`, `VERSION` unchanged: an older document simply has no such key) and **stored,
+  never searched again on load**, as `workspace/regions.py` does it: the clustering is measured and
+  may change between versions. Sphere centers and radii are saved to three decimals, as a surface's
+  points are; the lining is uids, so an edit elsewhere leaves a pocket on the same atoms.
+- **A record goes stale** when the structure has lost an atom that lined one of its pockets
+  (`stale`): the pane marks it ⚠ and refuses to look into it. A protein edited *while* the search
+  ran has its result dropped, as an Annotate search does.
+- **Looking into a pocket is `focus.on_atoms`** on its lining: the camera that was already there
+  for a focused ligand frames it, slabs it and fades the rest (`ui/pocket.py`). No new drawing.
+- **The dialog asks what belongs to the structure in hand** — Keep Cofactors, and Fewest Alpha
+  Spheres under More Options. `join` and the second pass are **not offered**: they are the gates'
+  measured values, frozen in `docs/pockets/p0-review.md`. What is searched is what the proteins
+  list leaves in (`included_of`), hydrogens aside.
+- A duplicated protein takes its original's pockets (`FoundPockets.follow`, the same uids).
+
+## After P1
+
 - **P2** — the pocket's surface drawn and colored by property, as MolManager's Pocket Surface did,
   through `look/surface.py` at `POCKET_QUALITY`; **Dock here**, building a `dock.box.Box` from the
   pocket's spheres.

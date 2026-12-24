@@ -2735,8 +2735,8 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
 - **Display:** everything drawn. **Show**, **Hide**, **Color** and **Label** (on the
   selection), **Hydrogens** (on every protein), **Surfaces** and **Density ▸** (below)
   and **Measure ▸**.
-- **Structure:** **Prepare…**, **Inspect…**, **Minimize…**, **Superpose Proteins…** and
-  **Annotate** (below).
+- **Structure:** **Prepare…**, **Inspect…**, **Minimize…**, **Superpose Proteins…**,
+  **Annotate**, **Find Pockets…** and **Pockets** (below).
 - **Ligand:** **Focus ▸** a ligand in its pocket,
   **Interactions ▸** (**Show Interactions**, and which types are drawn), **Torsions** (below),
   **Pharmacophores** (below), **Ligands to Table** and
@@ -2755,7 +2755,8 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
     several can be ticked in one visit; click elsewhere or press Esc to close it. On macOS the
     system closes the menu after each.
   - **Panels ▸** ticks what is open: the **Structures List**, **Preparation Report**,
-    **Inspect**, **Poses**, **Editor**, **Surfaces**, **Pharmacophores**, **Restraints**, **Systems**,
+    **Inspect**, **Poses**, **Editor**, **Surfaces**, **Pockets**, **Pharmacophores**,
+    **Restraints**, **Systems**,
     **Simulations** and **Trajectory Analysis**. Choosing one opens it, or closes it when it is open, so a closed
     report or list of poses can be brought back. Preparation Report, Inspect and Poses open on
     the focused ligand's protein if it has one to show, else on a selected or visible protein
@@ -4439,6 +4440,59 @@ Smoothened, ERα, chymotrypsin, papain or pepsin). It opens to its regions:
 - **Saved with the session.** The colors and the regions are saved with the session. A session
   from before regions colored the ribbon alone opens with its regions' colors moved from the
   carbons to the ribbon.
+
+### Pockets
+
+**Structure ▸ Find Pockets…** finds where a ligand could bind in one protein from its geometry
+alone, with no ligand and no knowledge of the site. It is the step before docking: without it you
+must already know where the site is, and an apo or modeled structure cannot be docked into at all.
+
+**The method** is alpha spheres, fpocket's geometry written from the paper (Le Guilloux,
+Schmidtke & Tuffery, *BMC Bioinformatics* **10**:168, 2009). A sphere that touches four atoms and
+holds no fifth is small inside the packed protein and large out in solvent; the ones between 3 and
+6 Å line a cavity, and a cluster of them is a pocket.
+
+**What it searches** is the receptor. Ligands, waters and ions are taken away first, so a bound
+structure is searched as the apo form it would be docked into — otherwise a ligand fills its own
+site and the pocket is not there to find. Hydrogens never take part, so a prepared protein and a
+raw one give the same pockets. Parts you have left out of calculations in the **Structures** list
+are left out of the search too.
+
+**The dialog.**
+- **Protein** is the one searched: the focused protein to begin with, else the first shown.
+- **Keep Cofactors** searches around the ligands, waters and ions instead of taking them away —
+  for a cofactor that is part of the site, such as a heme or a bound metal. It changes the
+  answer, and measurably so: a cofactor left in place fills the room its own pocket would have.
+- **Fewest Alpha Spheres** (More Options) is how small a cluster still counts as a pocket. 35 is
+  the measured default and the best of a sweep over 10 to 45 on the benchmark set; lowering it
+  surfaces shallow sites underneath dozens of others rather than finding more real ones. The
+  clustering's own settings are not offered: they are measured and fixed.
+
+**The Pockets pane** (**Structure ▸ Pockets**, or **View ▸ Panels ▸ Pockets**) lists what each searched protein holds,
+best first, with its volume (Å³, by Monte Carlo over its alpha spheres), how many alpha spheres
+line it, the share of those whose contact atoms are all apolar, and how many residues line it.
+- **Click a pocket** to look into it: its lining residues are focused, so the camera frames the
+  pocket, keeps a slab of depth around it and fades the rest, as focusing a ligand does.
+- **Find…** opens the dialog again; **Forget** drops the chosen protein's search.
+- **Searching again** replaces that protein's last search. A result is dropped if its protein was
+  edited while the search ran.
+- **Kept with the session** and never worked out again on opening, so a document shows the pockets
+  it was saved with. A protein edited since its search shows ⚠ and cannot be looked into until it
+  is searched again: the atoms its pockets were found on are no longer the atoms that are there.
+
+**How the pockets are ranked, and what that does not say.** The ranking is the number of alpha
+spheres, the volume breaking a tie: the more of a wall a cluster covers, the more room there is
+for a ligand. It is geometry, and it says nothing about whether a drug would bind — there is no
+druggability score yet.
+
+**What it was measured on.** The 48 bound structures of the PocketPicker set (Weisel, Proschak &
+Schneider, *Chem. Cent. J.* **1**:7, 2007), against fpocket 4.2.5 built as a comparator. With the
+cofactors stripped, the ligand's own site is somewhere in the list for 72.9% of them and first for
+66.7%, which is level with or ahead of fpocket's clustering ranked by the same rule. **Five sites
+are missed** (1ROB, 1OKM, 1PDZ, 2H4N, 3MTH): they are open and shallow rather than waisted, their
+alpha spheres fall into pieces too small to keep, and a pass loose enough to join them welds the
+protein's surface into one pocket elsewhere. A site you know is there and do not see is worth
+looking for with **Fewest Alpha Spheres** lowered.
 
 ### Residue groups
 

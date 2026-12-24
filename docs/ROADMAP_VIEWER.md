@@ -38,13 +38,16 @@ whether that ligand's search should have more threads is unmeasured.
   Vina 1.2.x cannot do at all and gnina 1.3 can (`--covalent_*`).
 - **Pocket detection and druggability** ([POCKET_PLAN.md](POCKET_PLAN.md),
   [pockets/p0-review.md](pockets/p0-review.md)): the Qt-free engine is built and measured
-  (P0, 2026-12-23, the second clustering pass 2026-12-24) and **nothing of it is in the app**. On
+  (P0, 2026-12-23, the second clustering pass 2026-12-24) and it is **in the app** since P1
+  (2026-12-24): Structure ▸ Find Pockets… searches one protein, the Pockets pane lists what it
+  found ranked under its protein, clicking one looks into it, and what is found is kept with the
+  document and never searched again on opening. On
   the 48 bound structures of the PocketPicker set it finds the ligand's own site somewhere in its
   list for 43 of them and ranks it first for 32 — level with or ahead of fpocket's clustering once
   both are ranked by the same rule, where one clustering pass was 10 points behind it. **All four
   gates are met on the Mac**, P0-d is owed on the PC, and five open, shallow sites are missed for a
-  reason measured at the ligand; the pockets reach the document and a pane at P1, the surface and
-  Dock here at P2, and the druggability score at P3.
+  reason measured at the ligand; the surface and **Dock here** are P2, the druggability score P3,
+  and pockets across a receptor ensemble P4.
 - **Receptor ensembles and consensus scoring**: ligand ensembles already dock (one conformer each by
   default, capped); several receptor conformations and a consensus across scoring functions are not
   built.

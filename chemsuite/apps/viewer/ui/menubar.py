@@ -105,6 +105,8 @@ PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Liga
 ALIGN = "align"  # chains aligned and kept with the document (Sequence ▸ Align Sequences…)
 SUPERPOSE = "superpose"  # proteins moved onto a reference (Structure ▸ Superpose Proteins…)
 REGIONS = "regions"  # family landmarks found, listed and colored (Structure ▸ Annotate)
+FIND_POCKETS = "find_pockets"  # where a ligand could bind (Structure ▸ Find Pockets…)
+POCKETS = "pockets"  # the pockets found, ranked under their proteins (the Pockets pane)
 EDITOR = "editor"  # the pane that edits atoms, groups and bonds (Edit ▸ Editor)
 SURFACES = "surfaces"  # the proteins' surfaces, made and listed (Display ▸ Surfaces)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
@@ -395,6 +397,15 @@ def _structure(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> No
     regions.setToolTip("Find protein kinase domains in the chains, color their landmarks "
                        "(P-loop, gatekeeper, hinge, DFG…) and list them under the proteins, "
                        "each to color and select")  # fmt: skip
+    menu.addSeparator()
+    find = _command(menu, "Find Pockets…", commands, FIND_POCKETS)
+    find.setEnabled(FIND_POCKETS in commands and bool(panel.session.displays))
+    find.setToolTip("Find where a ligand could bind from the protein's geometry alone, ranked "
+                    "and listed in the Pockets pane")  # fmt: skip
+    kept = _command(menu, "Pockets", commands, POCKETS)
+    kept.setEnabled(POCKETS in commands)
+    kept.setToolTip("The pockets found in this document's proteins, ranked under each; click "
+                    "one to look into it")  # fmt: skip
 
 
 def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:

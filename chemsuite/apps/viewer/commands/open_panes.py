@@ -43,6 +43,8 @@ SYSTEMS_ID = "protein-systems"
 RESTRAINTS_ID = "protein-restraints"
 #: the Trajectory Analysis panel (``chemsuite.apps.viewer.ui.md_analysis.TOOL_ID``)
 TRAJECTORY_ID = "protein-trajectory-analysis"
+#: the Pockets pane (``chemsuite.apps.viewer.ui.pockets.TOOL_ID``)
+POCKETS_ID = "protein-pockets"
 
 
 def open_prepare(ctx: ViewerContext):
@@ -185,6 +187,24 @@ def show_surfaces(ctx: ViewerContext):
 
 def restore_surfaces(ctx: ViewerContext, state: dict):
     return show_surfaces(ctx)
+
+
+def open_find_pockets(ctx: ViewerContext):
+    from .pockets.pockets_dialog import open_find_pockets as show
+
+    return show(ctx)
+
+
+def show_pockets(ctx: ViewerContext):
+    from .pockets.pockets import show_pockets as show
+
+    return show(ctx)
+
+
+def restore_pockets(ctx: ViewerContext, state: dict):
+    from .pockets.pockets import restore_pockets as reopen
+
+    return reopen(ctx, state)
 
 
 def show_editor(ctx: ViewerContext, state: dict | None = None):

@@ -35,10 +35,10 @@ besides the structure (:mod:`.prepared`), ``alignments`` the alignments made
 ``md_systems`` the solvated systems built for them (:mod:`.md_systems`) and
 ``md_restraints`` the restraints kept for them (:mod:`.md_restraints`), ``md_measures`` what
 is measured in their runs (:mod:`.md_measures`) and ``family_regions`` the family regions found
-in them (:mod:`.regions`), and ``maps`` the density maps shown over them (:mod:`.maps`; the
-last twelve were added later, so each is
-optional and an older chemsuite simply ignores it). A state from a newer chemsuite is kept as
-it was and saved back unchanged rather than half read.
+in them (:mod:`.regions`), ``pockets`` the pockets found in them (:mod:`.pockets`), and
+``maps`` the density maps shown over them (:mod:`.maps`; the last thirteen were added later, so
+each is optional and an older chemsuite simply ignores it). A state from a newer chemsuite is
+kept as it was and saved back unchanged rather than half read.
 """
 
 from __future__ import annotations
@@ -58,6 +58,7 @@ from .md_restraints import MdRestraints, Restraint
 from .md_runs import MdRuns
 from .md_systems import MdSystems
 from .pharmacophores import Kept, Pharmacophores
+from .pockets import FoundPockets
 from .poses import DockedPoses, runs_from_json
 from .prepared import PreparedRecord
 from .regions import FamilyRegions
@@ -121,6 +122,9 @@ class MacromoleculeWorkspace:
         #: the family regions found in each protein's chains (Structure ▸ Annotate)
         self.family_regions = FamilyRegions()
         self.family_regions.changed.connect(lambda _protein: self._count())
+        #: the pockets found in each protein (Structure ▸ Find Pockets…)
+        self.pockets = FoundPockets()
+        self.pockets.changed.connect(lambda _protein: self._count())
         #: the density maps shown over the proteins (their files stay where they are)
         self.maps = Maps()
         self.maps.changed.connect(lambda _key: self._count())
@@ -175,6 +179,7 @@ class MacromoleculeWorkspace:
         self.md_restraints.load(saved.get("md_restraints"))
         self.md_measures.load(saved.get("md_measures"))
         self.family_regions.load(saved.get("family_regions"))
+        self.pockets.load(saved.get("pockets"))
         self.maps.load(saved.get("maps"))
         self._changes = 0
 
@@ -326,7 +331,8 @@ class MacromoleculeWorkspace:
         """A session file's saved state, its structures added already under ids free here:
         with *replace* it stands in for the session's (focus and view included); otherwise
         it is added beside what is here. Reports, poses, reviews, records, alignments,
-        pharmacophores, MD runs, restraints, measures and family regions come with it."""
+        pharmacophores, MD runs, restraints, measures, family regions and pockets come with
+        it."""
         incoming = MacromoleculeWorkspace(self.store, saved)
         state = incoming._pending
         if replace:  # what the structures had before is not the session's
@@ -341,6 +347,7 @@ class MacromoleculeWorkspace:
             self.md_restraints.clear()
             self.md_measures.clear()
             self.family_regions.clear()
+            self.pockets.clear()
             self.maps.clear()
             self.session().set_state(state)
             if incoming.view:
@@ -369,6 +376,8 @@ class MacromoleculeWorkspace:
             self.md_measures.add(Measure("", m.protein, m.kind, m.name, m.atoms, m.params))
         for protein in {r.protein for r in incoming.family_regions}:
             self.family_regions.put(protein, incoming.family_regions.of(protein))
+        for record in incoming.pockets:
+            self.pockets.put(record)
         for record in incoming.maps:  # under keys free here
             self.maps.add(record.keyed(self.maps.free_key()))
         self._changes += 1
@@ -417,10 +426,11 @@ class MacromoleculeWorkspace:
         restrained = self.md_restraints.to_json(here)
         measured = self.md_measures.to_json(here)
         regions = self.family_regions.to_json(here)
+        found_pockets = self.pockets.to_json(here)
         shown_maps = self.maps.to_json(here)
         if not (session or view or kept or docked or pending or records or aligned
                 or pharmacophores or simulated or systems or restrained
-                or measured or regions or shown_maps):  # fmt: skip
+                or measured or regions or found_pockets or shown_maps):  # fmt: skip
             return None
         saved = {"version": VERSION, "session": session, "view": view}
         if kept:
@@ -441,6 +451,7 @@ class MacromoleculeWorkspace:
             "md_restraints": restrained,
             "md_measures": measured,
             "family_regions": regions,
+            "pockets": found_pockets,
             "maps": shown_maps,
         }
         saved.update({key: value for key, value in rest.items() if value})

@@ -330,6 +330,7 @@ def duplicate_structure(ctx: ViewerContext, id: str) -> str:
     workspace = macromolecule_workspace(ctx)
     meta = {k: v for k, v in asset.meta.items() if k != DERIVED_FROM}
     workspace.session().copy_look(id, new)
+    workspace.pockets.follow(id, new)  # the same geometry: the same pockets, on the same uids
     ctx.edit(f"Duplicate {asset.name}",
              [PutAsset(new, None, replace(asset, id=new, name=new, meta=meta))])  # fmt: skip
     record = workspace.prepared(id)

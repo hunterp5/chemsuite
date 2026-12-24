@@ -61,6 +61,13 @@ def panes(ctx: ViewerContext) -> list[Pane]:
         _pane(ctx, "Surfaces", open_panes.SURFACES_ID, lambda: open_panes.show_surfaces(ctx)),
         _pane(
             ctx,
+            "Pockets",
+            open_panes.POCKETS_ID,
+            lambda: open_panes.show_pockets(ctx),
+            bool(workspace.pockets),
+        ),
+        _pane(
+            ctx,
             "Pharmacophores",
             open_panes.PHARMACOPHORES_ID,
             lambda: open_panes.show_pharmacophores(ctx),
@@ -122,6 +129,7 @@ RESTORE: dict[str, Callable[[ViewerContext, dict], object]] = {
     open_panes.INSPECT_ID: open_panes.restore_inspect,
     open_panes.PHARMACOPHORES_ID: open_panes.restore_pharmacophores,
     open_panes.SURFACES_ID: open_panes.restore_surfaces,
+    open_panes.POCKETS_ID: open_panes.restore_pockets,
     open_panes.EDITOR_ID: open_panes.restore_editor,
     open_panes.POSES_ID: open_panes.restore_poses,
     open_panes.SIMULATIONS_ID: open_panes.restore_simulations,
