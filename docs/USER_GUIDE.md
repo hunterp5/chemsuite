@@ -6329,6 +6329,15 @@ Many tables draw a scaffold once and give each compound by its R, X or fragment 
 puts these together: **Joined**, the tab beside **Structures**, lists a whole structure for each such
 row, with how many there are. The tabs are there only when a document has such a table.
 
+Some articles do this in a figure instead of a table: the scaffold is drawn once at the top, the
+part that varies is drawn under it for each compound with that compound's number beneath it, and
+the data is in an ordinary table of the same page. These are joined too, and take their values from
+that table. Each one says **Put together from the scaffold and the part drawn by its number**, so
+you always know a structure was read this way rather than drawn whole. A page is read like this
+only when one drawing and no other can be the scaffold: where two could be, or where the scaffold
+has more than one open position, nothing is joined, since the wrong scaffold would not fail but
+build a whole wrong molecule.
+
 - The current compound shows its scaffold's picture, what stands at each **Position**, its data, and the
   whole structure. Click a position to see where it is printed.
 - **A joined compound is corrected in what it is made of.** Double-click a text to correct it, or a

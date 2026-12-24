@@ -53,12 +53,40 @@ silent errors 0.
 The other six documents are unchanged to the record, which is what the rule was meant to do — it
 fires where the pairing is certain and nowhere else.
 
-## What is left on this document
+## The benchmark's own fault, fixed after
 
-PMC13488092 is at 74%, not 100%. Twelve of its thirteen remaining records fail on one heading:
-Table 2 prints `MDCK PappA-B (×10⁻⁶cm/s)/Efflux ratio` with no space before the unit while Table 1
-prints one, and `heading()` makes `10 6cm ...` of the first and `10 cm ...` of the second. Extractor
-reads both correctly; the benchmark counts twelve records wrong over a space. That is a fault in the
-measuring instrument, like the footnote letter before it, and is fixed on its own so that this
-milestone's numbers stay honest. The thirteenth is a true stereochemistry error on compound 3,
-which predates this work.
+PMC13488092 came out of the work above at 74%, not 100%, and twelve of its thirteen remaining
+records failed on one heading: Table 2 prints `MDCK PappA-B (×10⁻⁶cm/s)/Efflux ratio` with no space
+before the unit while Table 1 prints one, and `heading()` made `10 6cm ...` of the first and
+`10 cm ...` of the second. Extractor read both correctly; the benchmark counted twelve records wrong
+over a space. It was fixed on its own, after this milestone was committed, so that the numbers above
+are the figure join's and nothing else's.
+
+`heading()` now counts letters and digits apart, so a unit printed against its power reads as one
+printed with a space, and it no longer drops a token for being short — the digit is often the whole
+of the difference between two columns (SIK1, SIK2, SIK3), and dropping it merged all three.
+
+Keeping short tokens cost PMC12169455 three records at first, its `IC50 PDE5 (μM)c` carrying a
+footnote letter as a token of its own that the length rule had been quietly dropping. `_variants`
+now takes a footnote letter off in either way it is printed — stuck to the last word, or standing
+alone after a bracket — and `as_known` leaves a heading alone where taking the letter off would make
+it two of the answers' headings at once.
+
+With that, on the development set:
+
+| | the figure join | and the heading fix |
+|---|---|---|
+| recall | 136/293 (46%) | **149/293 (51%)** |
+| precision | 136/238 (57%) | **149/238 (63%)** |
+| silent errors | 14/238 (6%) | 14/238 (6%) |
+| values found | 358/579 (62%) | 395/592 (67%) |
+
+PMC13488092 ends at **100% recall, 100% precision, 205/205 values and no silent errors**. The
+silent errors are 14 throughout — the same fourteen as before any of this work.
+
+The count of values rose from 579 to 592 because the old normalization had been merging headings
+that are not the same, in PMC13181495 (112 → 124) and PMC13488376 (28 → 29), so the two value
+columns are not measured against the same denominator.
+
+What is left on PMC13488092 is one true error: compound 3's stereochemistry, which predates this
+work and is still silent.

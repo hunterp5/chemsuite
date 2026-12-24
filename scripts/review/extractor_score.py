@@ -213,33 +213,40 @@ def plain(texts: Iterable[str]) -> str:
 
 def heading(text: str) -> str:
     """Its words in any order: a heading of two levels can be put in a line in two ways. The
-    footnote letter a heading is printed with is left on; `as_known` is what takes it off."""
+    footnote letter a heading is printed with is left on; `as_known` is what takes it off.
+
+    Letters and digits are counted apart, so that a unit printed against its power reads the same
+    as one printed with a space: ×10⁻⁶cm/s and ×10⁻⁶ cm/s are the one heading. Nothing is dropped
+    for being short, because the digit is often the whole of the difference between two columns
+    (SIK1, SIK2, SIK3)."""
     text = unicodedata.normalize("NFKC", TABLE.sub("", text)).replace("μ", "u").replace("µ", "u")
-    words = re.findall(r"[^\W_]+|%", text.casefold())
-    return " ".join(sorted(word for word in words if len(word) > 1))
+    return " ".join(sorted(re.findall(r"[^\W\d_]+|\d+|%", text.casefold())))
 
 
 def _variants(head: str) -> set[str]:
-    """The heading, and the same with one word's last letter taken off. A footnote's letter cannot
-    be told from a word's own last letter (inhibition, inhibitionb), so both forms are kept and two
-    headings are the same when any of their forms meet."""
+    """The heading, and the same with its footnote letter taken off, in either way the letter is
+    printed: stuck to the last word (inhibition, inhibitionb) or standing alone after a bracket,
+    ``IC50 PDE5 (uM)c``. Neither can be told from the heading's own letters, so every form is kept
+    and two headings are the same when any of their forms meet."""
     words = head.split()
     found = {head}
     for i, word in enumerate(words):
+        rest = words[:i] + words[i + 1 :]
         if len(word) > 3 and word[-1].isalpha() and word[-2].isalpha():
-            found.add(" ".join(sorted(words[:i] + [word[:-1]] + words[i + 1 :])))
+            found.add(" ".join(sorted([*rest, word[:-1]])))
+        elif len(word) == 1 and word.isalpha():
+            found.add(" ".join(sorted(rest)))
     return found
 
 
 def as_known(head: str, known: dict[str, set[str]]) -> str:
     """*head* under the name the answers give it, where the two differ by a footnote letter only.
     The answers are typed without the letter and the page prints it, so a heading read right would
-    otherwise count as a value that differs."""
+    otherwise count as a value that differs. Where taking a letter off would make *head* two of the
+    answers' headings at once, it is left alone rather than guessed at."""
     mine = _variants(head)
-    for name, theirs in known.items():
-        if mine & theirs:
-            return name
-    return head
+    fits = [name for name, theirs in known.items() if mine & theirs]
+    return fits[0] if len(fits) == 1 else head
 
 
 def answers(document: Document) -> dict[str, Record]:

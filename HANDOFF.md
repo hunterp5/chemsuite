@@ -121,6 +121,11 @@ Neither X2 nor X3 is **measured in the app yet** (`docs/qm/x2-review.md` and
   Then the data: click a value, correct one, give a structure another compound's number.
   Then Joined: accept a scaffold and its compounds, correct a group, go from a part to its drawing.
   Then Export… in each format, the workbook opened in Excel, and Open in Table….
+- **extractor, a figure's scaffold and its fragments** (2026-12-24,
+  [docs/extractor/figures-review.md](docs/extractor/figures-review.md)): open PMC13488092, and in
+  Joined see compounds 20–50 with their note and the values of the page's table; correct the
+  scaffold once and watch every row of it follow; then save and reopen. Only the tests and the
+  benchmark have seen this so far.
 - **Table tools:** the four Similarity dialogs; Generate's objective grid without Permeability; Prepare
   Reagents from a file into R-Groups on a Core; a similarity file screen with 3D on, canceled midway
   (known gap: its second stage does not stop on cancel).
