@@ -69,7 +69,10 @@ Re-measured on the same 80 compounds, **ours went from 0 hits to 2** (CDPKit's 1
 
 > At least 90% of CDPKit's hits are ours, with every difference listed by molecule.
 
-**Not met, by a wide margin.** 100 actives and 1,000 decoys a target, 50 conformers a compound,
+**Not met, by a wide margin.** The numbers below are the first measurement; one of their causes
+was found and fixed afterwards, which moves CDK2 to 110 hits and 29% agreement and THRB to 200 and
+44% ([what the direction check was really doing](#what-the-direction-check-was-really-doing)). The
+gate is still not met. 100 actives and 1,000 decoys a target, 50 conformers a compound,
 CDPKit's interaction pharmacophore trimmed to four features (`--features 4`, :func:`_trimmed`),
 three of the four required, exclusion clashes checked on both sides:
 
@@ -110,7 +113,8 @@ features. Measured cost: 47.0 compounds a second against 45.9, about 2%. Held by
 > ROC-AUC above the shape-only baseline on at least 7 of the 10 targets, and mean EF1% within
 > 20% of CDPKit's.
 
-**Not met.** On the same runs:
+**Not met.** On the same runs, and still not met after the donor fix below, which takes CDK2 to
+ROC-AUC 0.536 and THRB to 0.552:
 
 | target | our ROC-AUC | our EF1% | CDPKit ROC-AUC | CDPKit EF1% |
 |---|---|---|---|---|
@@ -162,13 +166,19 @@ much better subset (22.9% actives) than our direction filter does (13.0%), and n
 reproduces it. Ruled out by measurement: cone width, tolerance width, seed count (20 → 2,000
 rescues 2 of 40), direction convention, exclusion spheres and the required count.
 
-What is left is **how the alignment is chosen**. Ours fits each seed on positions and tests
-directions afterwards, exactly as `match.py`'s own note says ("directions after the alignment,
-never during it"), and keeps the best of at most `GUESSES` seeds; CDPKit's `seekBestAlignments`
-searches the mapping space for the alignment that maximizes its own fit score, with its geometry
-constraints in play throughout. **Closing the gap means replacing capped seed sampling with a
-real search over feature mappings** — which is what G3PS describes and what we approximated. That
-is a substantial change to `match.py` and its own piece of work, not part of H9.
+What was left looked like **how the alignment is chosen**. Ours fits each seed on positions and
+tests directions afterwards, exactly as `match.py`'s own note says ("directions after the
+alignment, never during it"), and keeps the best of at most `GUESSES` seeds; CDPKit's
+`seekBestAlignments` searches the mapping space for the alignment that maximizes its own fit
+score, with its geometry constraints in play throughout. This review concluded that closing the
+gap meant replacing capped seed sampling with a real search over feature mappings.
+
+**That conclusion was wrong, and measuring it is what disproved it (2026-12-23).** The whole
+seed and pairing space was enumerated for each of the 102 CDK2 compounds CDPKit hits and we miss
+(`guesses=10**9`, which these four-feature queries exhaust in milliseconds): **2 of the 102 were
+rescued**, the same two the `GUESSES` 20 → 2,000 run had already found. The search is not what
+separates the engines, and rewriting `match.py` would have bought two compounds. What the
+rejections are instead is in [the donor section below](#what-the-direction-check-was-really-doing).
 
 **A false lead, recorded so it is not chased again.** Our acceptor directions sit 180° from
 CDPKit's in-memory `getOrientation`, on every acceptor measured. That is **not** a bug: CDPKit's
@@ -178,6 +188,65 @@ reader honors and our writer sets (an HBA is written `pointsToLigand="true"` wit
 as `target`, verified by round trip). Donors agree to 2°. Ring normals read 180° apart as often as
 not, which is meaningless because a ring has no front or back and `_angle` takes the absolute
 cosine.
+
+### What the direction check was really doing
+
+Measured 2026-12-23, after the search was ruled out. Breaking the rejections down by feature type
+on the 102 compounds (the alignment taken from a 180° run, so positions are held fixed and only
+the angle is in question) gives donors 109, rings 62, acceptors 56. Relaxing one type at a time
+over the whole 1,100-compound library says which of them is a real constraint and which is a
+defect:
+
+| relaxed to 180° | hits | actives | of the 102 recovered | shared with CDPKit |
+|---|---|---|---|---|
+| nothing | 103 | 14.6% | 2 | 31 |
+| **donors** | 375 | **16.5%** | **71** | **100** |
+| acceptors | 402 | 11.4% | 50 | 79 |
+| rings | 281 | 16.7% | 27 | 56 |
+| all three | 881 | 10.9% | 98 | 127 |
+
+Relaxing the donors is the only one that **raises** the active rate instead of diluting toward the
+library's 9.1%, which is what a constraint rejecting true matches looks like. The cause is
+`perceive._direction`: a donor's direction was `_mean_unit` over all its N–H bonds, one averaged
+vector. For an NH₂ the bisector sits **56–59° off both** of the bonds it stands for, measured on
+aniline (56.2°), a sulfonamide aniline (56.9°, 56.2°), benzamide (58.6°) and an adenine-like
+NH₂ (58.9°) — further than the 50° `ANGLE` allows a donor. **A primary amine or an amide NH₂ could
+not satisfy a directed donor even in its crystal pose**, and those are kinase-series motifs.
+LigandScout and CDPKit put one donor feature on each hydrogen; `perceive.probe` now does too, on
+the matched side only, so a hypothesis chemsuite builds is unchanged and H1's gate 1 still holds.
+`perceive.counts` counts the same way, so gate 6's construction is untouched (measured: no hit of
+the full matcher dropped on either target).
+
+Measured over the same libraries, against the numbers in the gate tables above:
+
+| | CDK2 hits | CDK2 actives | CDK2 shared | THRB hits | THRB actives | THRB shared | THRB ROC-AUC |
+|---|---|---|---|---|---|---|---|
+| before | 100 | 13.0% | 22% | 177 | 13.6% | 42% | 0.547 |
+| **one donor a hydrogen** | 110 | **14.5%** | **29%** | 200 | 13.0% | **44%** | **0.552** |
+
+Both targets gain hits, agreement and ranking (CDK2 ROC-AUC 0.524 → 0.536, BEDROC 0.195; THRB
+EF1% 1.0 → 2.0). **Gates 2 and 3 are still not met**: this is a defect removed, not the whole
+distance to CDPKit, and the remaining rejections are rings 57, donors 96 and acceptors 53.
+
+**Two further changes were tried and reverted, because the two targets disagree.** Both are
+recorded so they are not retried blind:
+
+- **letting a probe's own uncertainty widen the cone.** `perceive.cone` already gives a donor or
+  acceptor with one heavy neighbor `WIDE_ANGLE` (90°) because a hydroxyl, a thiol or an ammonium
+  turns freely, and `match` never read it: the probe's angle was computed and thrown away. Adding
+  the excess over the type's default to what the hypothesis asks is a **large THRB win and a clear
+  CDK2 loss** — THRB ROC-AUC 0.552 → 0.706 and agreement 44% → 88%, CDK2 actives 14.5% → 10.6% and
+  BEDROC 0.195 → 0.144. Probe-uncertain features are 89 of the 206 remaining rejections, so this is
+  the right place to look, but not at this width.
+- **reading the cone from the `.pml`'s own geometry** (a vector's far-sphere radius against its
+  length, a plane's normal tolerance), in place of the flat `ANGLE` defaults. CDK2's query implies
+  60.0/37.3/44.6/26.7° where we use 50/50/50/30. It costs CDK2 (110 → 87 hits, BEDROC 0.195 →
+  0.158) and is roughly neutral on THRB. The premise is also doubtful: CDPKit matches with its own
+  fixed `FeatureGeometryMatchFunctor` defaults rather than the file's tolerances, and the user
+  guide already records that the half-angle is in neither format. Not a fidelity fix after all.
+
+Two targets with opposite signs cannot settle either one; the other eight DUD-E targets are what
+would.
 
 ### Gate 5 (the screen's own), throughput
 
@@ -220,9 +289,13 @@ place.
 ## What is not measured here
 
 - The shape-only baseline of gate 3 (there is nothing yet to compare against: see gate 3).
-- The other eight DUD-E targets (the user's call: fix first, two targets, then the rest).
-- Why the two engines disagree on three fifths to four fifths of their hits, and why CDPKit
-  enriches twice as hard: gates 2 and 3's open question, and the next piece of work on the engine.
+- The other eight DUD-E targets (the user's call: fix first, two targets, then the rest). They are
+  now what the open questions turn on, since CDK2 and THRB answer the last two changes tried with
+  opposite signs.
+- Why the two engines still disagree, and why CDPKit enriches harder: gates 2 and 3's open
+  question. One cause has been found and fixed (the averaged donor direction, above) and the
+  search has been ruled out by measurement; rings are now the largest single group of rejections
+  and nothing is yet known about them.
 - Whether coincident same-type features should also be merged when a pharmacophore is *read*, so
   the viewer's panel shows places rather than features. They are merged in `match` only, so what
   the panel and the file say is unchanged.

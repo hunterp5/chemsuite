@@ -50,9 +50,16 @@ H0–H4 and the table screen (H7, H9–H11) are built; the engine is shared chem
 `chemsuite/chem/pharmacophore`, with what reads a `Structure` left in `apps/viewer/pharmacophore`.
 
 - **H8's gates 2 and 3 are open with a measured gap**, and this is the next piece of engine work:
-  ours agrees with CDPKit on 22–42% of its hits and enriches about half as hard.
-  [pharmacophore/h7-review.md](pharmacophore/h7-review.md) names where to look first. CDPKit is the
-  benchmark's comparator and never the engine.
+  after the donor fix of 2026-12-23 ours agrees with CDPKit on 29% of its CDK2 hits and 44% of its
+  THRB ones, against the 90% gate, and still enriches less hard (13–14% actives to CDPKit's 22%).
+  [pharmacophore/h7-review.md](pharmacophore/h7-review.md) has what is ruled out, which now
+  includes the alignment search — enumerating it whole rescues 2 of 102 misses, so **do not rewrite
+  `match.py`'s seeding**, whatever older notes say. Rings are the largest group of rejections left
+  and nothing is known about them. Two changes are measured, reverted and written up because CDK2
+  and THRB answer them with opposite signs: letting a probe's own uncertainty widen the cone (a
+  large THRB win, a clear CDK2 loss) and reading the cone from the `.pml`'s geometry. **The eight
+  remaining DUD-E targets are what would settle them.** CDPKit is the benchmark's comparator and
+  never the engine.
 - **H5**: matching in the pocket — scoring one ligand, a row's conformers or a docking run's poses
   inside the viewer. Not started.
 - **H6**: ligand-based elucidation, gated. Not started.

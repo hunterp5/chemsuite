@@ -48,7 +48,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from importlib import resources
 
@@ -132,7 +132,8 @@ def perceive(mol: Chem.Mol, conformer: int = -1) -> tuple[Feature, ...]:
 
 def probe(mol: Chem.Mol, conformer: int = -1) -> tuple[Feature, ...]:
     """The features a conformer offers a hypothesis it is matched against: :func:`perceive`, plus
-    a hydrophobe at the center of every aromatic ring that has none.
+    a hydrophobe at the center of every aromatic ring that has none, and **one donor a hydrogen**
+    where a donor carries several that point different ways.
 
     The SMARTS call a ring hydrophobic only when every atom in it is carbon or halogen (RDKit's
     fdef), so a pyrimidine or an imidazopyridine is aromatic and nothing else. Other programs
@@ -142,11 +143,27 @@ def probe(mol: Chem.Mol, conformer: int = -1) -> tuple[Feature, ...]:
     those rings, and without this nothing we perceive could ever meet them — an imported ``.ph4``
     or ``.pml`` would simply find no hits (the user's call, 2026-12-23).
 
-    Only what is matched gains the extra feature. A hypothesis chemsuite builds is unchanged: one
-    hydrophobe a ring system, as H1 measured it.
+    A donor with two or three hydrogens donates along each of them, not along their average.
+    :func:`_direction` has to answer with one vector, and for an NH₂ that is the bisector, which
+    sits about 57° off **both** real N–H bonds — more than the 50° a donor's cone usually allows
+    (:data:`~.model.ANGLE`), so a primary amine or an amide could never meet a directed donor even
+    in its crystal pose. LigandScout and CDPKit put one donor feature on each hydrogen instead, and
+    so does this (measured on DUD-E's CDK2: 100 hits to 110, and 22% of CDPKit's hits shared to
+    29%; ``docs/pharmacophore/h7-review.md``). A hydroxyl, a thiol or an ammonium is left alone:
+    its hydrogens turn freely, so where they were placed says nothing (:func:`_free_rotor`).
+
+    Only what is matched gains the extra features. A hypothesis chemsuite builds is unchanged: one
+    hydrophobe a ring system and one donor an atom, as H1 measured it.
     """
     found = located(mol, conformer)
-    features = [feature for feature, _atoms in found]
+    xyz = np.array(mol.GetConformer(conformer).GetPositions(), float)
+    neighbors = _neighbors(mol)
+    hydrogens = _hydrogens(mol)
+    features = [
+        donation
+        for feature, atoms in found
+        for donation in _donations(feature, atoms, mol, xyz, neighbors, hydrogens)
+    ]
     hydrophobes = [set(atoms) for feature, atoms in found if feature.kind == HYDROPHOBE]
     for feature, atoms in found:
         if feature.kind != RING:
@@ -217,18 +234,38 @@ def counts(mol: Chem.Mol) -> dict[str, int]:
 
     A conformer can place no more features than this, whatever its shape, so these counts bound
     what any conformer could match — which is what lets a library screen drop a molecule before
-    generating a single conformer (:func:`~.match.possible`). It counts what :func:`probe` offers,
-    the hydrophobe on a bare aromatic ring included, or the screen would drop molecules the
-    matcher goes on to hit.
+    generating a single conformer (:func:`~.match.possible`). It counts what :func:`probe` offers
+    — the hydrophobe on a bare aromatic ring and the donor on each of an amine's hydrogens
+    included — or the screen would drop molecules the matcher goes on to hit.
     """
     out: dict[str, int] = {}
     found = groups(mol)
+    neighbors = _neighbors(mol)
     hydrophobes = [set(atoms) for kind, atoms in found if kind == HYDROPHOBE]
     for kind, atoms in found:
-        out[kind] = out.get(kind, 0) + 1
+        out[kind] = out.get(kind, 0) + _donation_count(kind, atoms, mol, neighbors)
         if kind == RING and not any(set(atoms) <= taken for taken in hydrophobes):
             out[HYDROPHOBE] = out.get(HYDROPHOBE, 0) + 1
     return out
+
+
+def _donation_count(
+    kind: str, atoms: tuple[int, ...], mol: Chem.Mol, neighbors: dict[int, list[int]]
+) -> int:
+    """How many features of this group :func:`probe` offers: one, but for a donor with several
+    hydrogens that do not turn freely, which offers one a hydrogen (:func:`_donations`).
+
+    The count comes from the atom's **total** hydrogens, explicit or implicit, because this is
+    what a library is filtered on and such a molecule has rarely had its hydrogens added yet.
+    """
+    atom = atoms[0]
+    if kind != DONOR:
+        return 1
+    found = mol.GetAtomWithIdx(atom)
+    on = int(found.GetTotalNumHs(includeNeighbors=True))
+    element = found.GetAtomicNum()
+    free = len(neighbors.get(atom, ())) == 1 and (element in (8, 16) or (element == 7 and on >= 3))
+    return 1 if on < 2 or free else on
 
 
 def hypothesis(
@@ -467,6 +504,38 @@ def _direction(
     if kind in (DONOR, ACCEPTOR):
         return _bisector(atom, xyz, neighbors)
     return None
+
+
+def _donations(
+    feature: Feature,
+    atoms: tuple[int, ...],
+    mol: Chem.Mol,
+    xyz: np.ndarray,
+    neighbors: dict[int, list[int]],
+    hydrogens: dict[int, list[int]],
+) -> list[Feature]:
+    """*feature* as the donations it really offers: one copy a hydrogen, pointing along that
+    bond, where a donor has several hydrogens that point different ways.
+
+    Everything else is itself. A free rotor's hydrogens say nothing about where its bond would
+    go (:func:`_free_rotor`), so it keeps the one direction :func:`_direction` gave it.
+    """
+    atom = atoms[0]
+    on = hydrogens.get(atom, [])
+    if (
+        feature.kind != DONOR
+        or feature.direction is None
+        or len(on) < 2
+        or _free_rotor(atom, mol, neighbors, hydrogens)
+    ):
+        return [feature]
+    along = [_unit_or_none(xyz[hydrogen] - xyz[atom]) for hydrogen in on]
+    out = [
+        replace(feature, direction=(float(way[0]), float(way[1]), float(way[2])))
+        for way in along
+        if way is not None
+    ]
+    return out or [feature]
 
 
 def _free_rotor(

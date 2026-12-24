@@ -455,6 +455,20 @@ and 0.547). Ours is not returning noise — 13% of our hits are actives against 
 CDPKit's 22% — but it both misses matches and admits compounds CDPKit turns away. **That is the
 next piece of engine work and it is not H9's**; the review names where to look.
 
+**What measuring the gap then found (2026-12-23).** The review's own conclusion — that the gap was
+the capped seed search and that `match.py` needed a real search over feature mappings — is
+**wrong, and was disproved by enumerating that space whole**: it rescues 2 of the 102 CDK2
+compounds CDPKit hits and we miss. The gap is the direction check, and one cause of it was a
+defect: a donor's direction was the average of its N–H bonds, which for an NH₂ sits 56–59° off
+**both** of them, past the 50° a donor's cone allows, so a primary amine or an amide could never
+meet a directed donor even in its crystal pose. `perceive.probe` now offers **one donor a
+hydrogen** (the matched side only, as the hydrophobe fix was; `perceive.counts` counts the same
+way, so gate 6 holds). CDK2 goes to 110 hits, 14.5% actives and 29% agreement, THRB to 200, 13.0%
+and 44% — better on both, and **gates 2 and 3 are still not met**. Two further changes were
+measured and **reverted because CDK2 and THRB disagree in sign**: widening a cone by the probe's
+own uncertainty, and reading the cone from the `.pml`'s geometry. The eight remaining DUD-E
+targets are what would settle them.
+
 Two faults in the benchmark had to be fixed before any of it meant anything, and one of them is
 also a bug in the app: **a query carrying coincident same-type features cannot be matched by ours
 at all** (CDPKit's interaction generator puts several directed donors on one atom), where CDPKit

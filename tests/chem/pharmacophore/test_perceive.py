@@ -190,6 +190,34 @@ def test_a_ring_that_is_already_hydrophobic_gains_nothing() -> None:
     assert all(f.origin != perceive.AROMATIC_RING for f in perceive.probe(benzene))
 
 
+def test_a_probe_donates_along_each_hydrogen_of_an_amine() -> None:
+    """An NH2's bisector sits about 57° off **both** its N-H bonds, further than the 50° a
+    donor's cone allows, so a primary amine could never meet a directed donor. A probe offers
+    one donor a hydrogen instead, each pointing along its own bond."""
+    aniline = embedded("Nc1ccccc1")
+    xyz = aniline.GetConformer().GetPositions()
+    donors = [f for f in perceive.probe(aniline) if f.kind == m.DONOR]
+    assert len(donors) == 2
+    assert len({f.center for f in donors}) == 1  # one place, two ways out of it
+    nitrogen = int(np.argmin(np.linalg.norm(xyz - np.array(donors[0].center), axis=1)))
+    bonds = [
+        (xyz[n.GetIdx()] - xyz[nitrogen]) / np.linalg.norm(xyz[n.GetIdx()] - xyz[nitrogen])
+        for n in aniline.GetAtomWithIdx(nitrogen).GetNeighbors()
+        if n.GetAtomicNum() == 1
+    ]
+    for bond in bonds:  # every N-H has a donor of its own lying along it
+        assert max(np.array(f.direction) @ bond for f in donors) > 0.99
+    averaged = _of(aniline, m.DONOR)[0]  # what a hypothesis still carries
+    assert all(np.degrees(np.arccos(np.array(averaged.direction) @ bond)) > 50 for bond in bonds)
+
+
+def test_a_freely_turning_hydrogen_still_donates_one_way() -> None:
+    """A hydroxyl, a thiol or an ammonium was given its hydrogens by a generator, so where they
+    were placed says nothing and splitting them would invent directions."""
+    for smiles in ("CO", "CS", "CC[NH3+]"):
+        assert len([f for f in perceive.probe(embedded(smiles)) if f.kind == m.DONOR]) == 1
+
+
 def test_what_a_hypothesis_is_built_from_is_not_what_a_probe_offers() -> None:
     """H1's hypotheses are unchanged: the extra hydrophobe is only ever on the matched side."""
     caffeine = embedded("CN1C=NC2=C1C(=O)N(C)C(=O)N2C")

@@ -5304,6 +5304,17 @@ Every conformer is tried and the best-fitting one is kept — a pharmacophore is
 arrangement, so how many conformers a flat row is given decides how much of a chance it has.
 **Alignments tried** (20) is how many ways of placing each conformer the matcher attempts.
 
+A compound being screened is read a little more generously than one a pharmacophore is *built*
+from, so that a query from another program can be met at all. It offers a hydrophobe at the center
+of every aromatic ring that has none, because LigandScout and CDPKit call a pyrimidine or an
+imidazopyridine hydrophobic where chemsuite's own rules ask for carbon and halogen only. And a
+donor with two or three hydrogens offers one direction along **each** of them rather than their
+average, which points between the real bonds and so would miss a donor cone even in the compound's
+crystal pose — an amide or an aniline NH₂ could otherwise never match. A hydroxyl, a thiol or an
+ammonium keeps its single direction, since its hydrogens turn freely and where a generator put them
+says nothing. None of this changes a pharmacophore chemsuite builds, only what is matched against
+one.
+
 **What a row gets:**
 
 | Column | What it says |
