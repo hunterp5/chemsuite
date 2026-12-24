@@ -30,12 +30,12 @@ from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 
 from chemsuite.core.logbook import Logbook
 
-from .jobs import FAILED, QUEUED, RUNNING, TABLE, VIEWER, Job, JobRunner
+from .jobs import EXTRACTOR, FAILED, QUEUED, RUNNING, TABLE, VIEWER, Job, JobRunner
 from .jobs_ui import FAILED_COLOR, JobsPanel
 from .log_ui import LogPanel
 
 JOBS, MESSAGES = 0, 1
-TITLES = {TABLE: "Log", VIEWER: "Protein Viewer Log"}
+TITLES = {TABLE: "Log", VIEWER: "Protein Viewer Log", EXTRACTOR: "Extractor Log"}
 
 
 _windows: dict[int, LogWindow] = {}

@@ -79,6 +79,9 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
 - **macOS, intermittent:** a test process dies with a segmentation fault in shiboken's
   `mainThreadDeletionHandler`, in a main window's event (seen twice on 2026-12-23, one of them in
   `commands/md/test_minimize_ui.py`). PySide deletes there what another thread let go of.
+- **macOS, `pytest -n 4`, seen once (2026-12-23):** the same crash as on Windows in `theme.py`
+  `_set_style` (a segmentation fault in `QApplication::setStyle`), in `test_analysis_ui.py::test_menus`.
+  The file passes on its own.
 - **macOS CI:** `test_sites.py::test_the_shipped_model_reproduces_the_golden_scores` differed by 0.0066
   on arm64. It passes on this Mac (2026-12-23).
 

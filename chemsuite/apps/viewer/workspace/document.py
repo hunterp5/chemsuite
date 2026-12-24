@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from chemsuite.core.assets import Asset, AssetStore, PutAsset
-from chemsuite.core.locks import FileLock, lock_for
+from chemsuite.core.held_file import HeldFile
 
 from .events import Event
 from .file import Session
@@ -63,11 +63,9 @@ class ViewerDocument:
             relabel=relabel,
             count_named=count_named,
         )
-        #: the session file it was opened from or saved to, locked while it is
-        self.path: Path | None = None
-        self._locks: dict[Path, FileLock] = {}
+        self._file = HeldFile()
         if path is not None and self.claim(path):
-            self.path = path
+            self._file.settle(path)
         #: which document this is: work begun on an earlier one is not applied to it
         self.generation = 0
         #: emitted when it is saved, or another takes its place
@@ -91,30 +89,18 @@ class ViewerDocument:
         return not self.store.history.is_clean or self.workspace.revision != self._saved
 
     # -- its file -----------------------------------------------------------------------------
+    @property
+    def path(self) -> Path | None:
+        """The session file it was opened from or saved to, locked while it is."""
+        return self._file.path
+
     def claim(self, path: Path) -> bool:
-        """Take the file *path*, to open it here or to save to it: False when another document
-        has it, in this program or any other. It is let go when another is opened or saved to,
-        or by :meth:`unclaim`."""
-        key = path.resolve()
-        if key not in self._locks:
-            lock = lock_for(path)
-            if not lock.acquire():
-                return False
-            self._locks[key] = lock
-        return True
+        """Take the file *path* (:meth:`HeldFile.claim`): False when another document has it."""
+        return self._file.claim(path)
 
     def unclaim(self) -> None:
         """Let go of what was claimed but neither opened nor saved to."""
-        self._settle(self.path)
-
-    def _settle(self, path: Path | None) -> None:
-        """*path* is the document's file, and the only one it holds."""
-        if path is not None:
-            self.claim(path)
-        self.path = path
-        kept = path.resolve() if path is not None else None
-        for key in [k for k in self._locks if k != kept]:
-            self._locks.pop(key).release()
+        self._file.unclaim()
 
     def open(self, found: Session, path: Path | None) -> None:
         """Put what *found* holds in place of everything here, under *path*."""
@@ -125,7 +111,7 @@ class ViewerDocument:
         self.store.edit("Open", [*gone, *(PutAsset(a.id, None, a) for a in found.assets)])
         self.workspace.take(found.state or {"version": VERSION}, replace=True)
         self.store.history.clear()
-        self._settle(path)
+        self._file.settle(path)
         self._saved = self.workspace.changes
         self.changed.emit()
 
@@ -140,9 +126,9 @@ class ViewerDocument:
         self.store.history.mark_clean(saved.checkpoint)
         self._saved = saved.changes
         self.workspace.view = saved.view
-        self._settle(path)
+        self._file.settle(path)
         self.changed.emit()
 
     def close(self) -> None:
-        self._settle(None)
+        self._file.settle(None)
         self.workspace.close()

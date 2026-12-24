@@ -66,6 +66,8 @@ DEFAULT_ROW_HEIGHT = 110
 RECENT_LIMIT = 10
 #: each program's list of recent files
 TABLE_RECENT, VIEWER_RECENT = "files.recent", "files.viewer_recent"
+EXTRACTOR_RECENT = "files.extractor_recent"
+RECENTS = (TABLE_RECENT, VIEWER_RECENT, EXTRACTOR_RECENT)
 GRAPHICS_AUTO, GRAPHICS_SOFTWARE, GRAPHICS_OFF = "auto", "software", "off"
 GRAPHICS_MODES = (GRAPHICS_AUTO, GRAPHICS_SOFTWARE, GRAPHICS_OFF)
 
@@ -94,6 +96,7 @@ class Appearance:
 class Files:
     recent: list[str] = field(default_factory=list)  # the table's
     viewer_recent: list[str] = field(default_factory=list)
+    extractor_recent: list[str] = field(default_factory=list)
     recent_limit: int = RECENT_LIMIT
     last_directory: str = ""
 
@@ -216,8 +219,7 @@ CHECKS = {
     "tool_paths": lambda v: (
         isinstance(v, dict) and all(isinstance(k, str) and isinstance(p, str) for k, p in v.items())
     ),
-    TABLE_RECENT: _str_list,
-    VIEWER_RECENT: _str_list,
+    **dict.fromkeys(RECENTS, _str_list),
     "files.recent_limit": _int_between(0, 50),
     "files.last_directory": lambda v: isinstance(v, str),
     "performance.max_workers": _int_between(0, 1024),
@@ -477,5 +479,5 @@ def add_recent(settings: Settings, path: str, key: str = TABLE_RECENT) -> None:
 
 def trim_recent(settings: Settings) -> None:
     """Keep each program's recent files to the limit."""
-    for key in (TABLE_RECENT, VIEWER_RECENT):
+    for key in RECENTS:
         settings.set(key, settings.get(key)[: max(settings.files.recent_limit, 0)])

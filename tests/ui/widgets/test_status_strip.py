@@ -25,7 +25,7 @@ pytestmark = gui
 def test_the_strip_keeps_its_two_zones_apart(qtbot) -> None:
     """What just happened sits at the left, what the pointer is over at the right; writing
     either one leaves the other alone."""
-    from chemsuite.apps.viewer.ui.status_strip import StatusStrip
+    from chemsuite.ui.widgets.status_strip import StatusStrip
 
     strip = StatusStrip()
     qtbot.addWidget(strip)

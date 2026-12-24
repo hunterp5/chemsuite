@@ -39,6 +39,11 @@ Also measured: installed size of `onnxruntime`, `pypdfium2`, `rapidocr` (brings 
 
 ## M1. The empty application, and what becomes shared
 
+**Built 2026-12-23**, with two changes. The sketcher moves with M3, when extractor first uses it:
+code is shared only once two applications do. Of the layers, only those with code in them exist so
+far (`pages`, `workspace`, `ui`, `commands`). Also shared: `ui/widgets/status_strip.py`,
+`ui/widgets/file_stack.py` (dropped files) and `core/held_file.py` (the lock on an open file).
+
 - **App:** `chemsuite/apps/extractor/` with `main.py`, `CLAUDE.md`; command
   `chemsuite-extractor`; documents `.csxt`; manifest in `core/suite.py`; entries in
   `pyproject.toml`; its own `JobRunner`, status bar and Log; `tests/apps/extractor`.

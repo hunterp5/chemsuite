@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from chemsuite.apps.viewer.ui.program import ProgramWindow
     from chemsuite.ui.shell.jobs import JobRunner
+    from chemsuite.ui.widgets.program import ProgramWindow
 
     from .commands.viewer_host import ViewerHost
 
@@ -64,13 +64,21 @@ def say_what_the_bridge_cannot(host: ViewerHost) -> None:
     sys.excepthook = hook
 
 
+def end_workers() -> None:
+    """End the OpenMM workers (imported only now: not at start-up)."""
+    from chemsuite.apps.viewer.simulate.runner import close_workers
+
+    close_workers()
+
+
 def main(argv: list[str] | None = None) -> int:
-    from chemsuite.apps.viewer.ui.program import run
     from chemsuite.bridge.meeting import MEET
+    from chemsuite.core.suite import VIEWER
+    from chemsuite.ui.widgets.program import run
 
     argv = list(sys.argv if argv is None else argv)
     meet = next((a.removeprefix(MEET) for a in argv if a.startswith(MEET)), "")
-    return run(argv, lambda runner, files: start(runner, files, meet))
+    return run(argv, VIEWER, lambda runner, files: start(runner, files, meet), end_workers)
 
 
 if __name__ == "__main__":

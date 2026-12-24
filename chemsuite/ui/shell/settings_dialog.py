@@ -60,6 +60,7 @@ from chemsuite.core.settings import (
     MAX_ROW_HEIGHT,
     MIN_FONT_PT,
     MIN_ROW_HEIGHT,
+    RECENTS,
     custom_theme_id,
     custom_theme_name,
     trim_recent,
@@ -551,8 +552,8 @@ class GeneralPage(QWidget):
         user.jobs.notify = self.notify.isChecked()
 
     def clear_recent(self) -> None:
-        files = self.dialog.user.files
-        files.recent, files.viewer_recent = [], []
+        for key in RECENTS:
+            self.dialog.user.set(key, [])
 
     def reset(self) -> None:
         from chemsuite.core.settings import Appearance

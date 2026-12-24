@@ -60,7 +60,7 @@ QUEUE, QUICK, LONG = "queue", "quick", "long"
 #: the lanes whose jobs wait their turn, one at a time each
 QUEUED_LANES = (QUEUE, LONG)
 #: the suite's applications, each with a runner of its own (the owner stays the document)
-TABLE, VIEWER = "table", "viewer"
+TABLE, VIEWER, EXTRACTOR = "table", "viewer", "extractor"
 QUEUED, RUNNING, FINISHED, FAILED, CANCELED = (
     "queued",
     "running",
@@ -267,7 +267,7 @@ class _Runnable(QRunnable):
 
 class JobRunner(QObject):
     """Owns the worker threads, the job queue and the (lazily started) process pool of one
-    application (*origin*: ``TABLE`` or ``VIEWER``)."""
+    application (*origin*: ``TABLE``, ``VIEWER``…)."""
 
     changed = Signal()  # a job was added, removed, moved or changed state
 

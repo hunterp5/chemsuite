@@ -26,7 +26,7 @@ import pytest
 
 from chemsuite.bridge import protocols
 from chemsuite.core.external_tools import BY_ID
-from chemsuite.core.suite import APPS, TABLE, VIEWER
+from chemsuite.core.suite import APPS, EXTRACTOR, TABLE, VIEWER
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -42,7 +42,7 @@ def test_a_manifest_names_what_exists(app) -> None:
     assert app.module == f"chemsuite.apps.{app.id}.main"
     assert callable(importlib.import_module(app.module).main)
     assert set(app.external) <= set(BY_ID)
-    assert {app.offers, app.asks} <= set(vars(protocols))
+    assert {app.offers, app.asks} - {""} <= set(vars(protocols))
 
 
 def test_every_external_program_is_set_up_somewhere() -> None:
@@ -50,8 +50,10 @@ def test_every_external_program_is_set_up_somewhere() -> None:
 
 
 def test_each_document_is_one_applications_own() -> None:
+    from chemsuite.apps.extractor.workspace.file import SUFFIX as EXTRACTOR_FILE
     from chemsuite.apps.table.model.csd import SUFFIX as TABLE_FILE
     from chemsuite.apps.viewer.workspace.file import SUFFIX as VIEWER_FILE
 
     assert TABLE.files == (TABLE_FILE,) and VIEWER.files == (VIEWER_FILE,)
+    assert EXTRACTOR.files == (EXTRACTOR_FILE,)
     assert (TABLE.offers, TABLE.asks) == (VIEWER.asks, VIEWER.offers)

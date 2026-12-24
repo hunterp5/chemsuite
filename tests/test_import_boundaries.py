@@ -16,7 +16,8 @@
 
 """The suite's layout, held: which package may import which.
 
-``chemsuite.apps`` holds the applications (the table, the viewer), which never import each other.
+``chemsuite.apps`` holds the applications (the table, the viewer, extractor), which never
+import each other.
 What they share never imports an application: ``ui`` (Qt), ``chem`` (chemistry without Qt), ``core``
 beneath everything, and ``bridge``, which carries what two applications tell each other. Code is
 shared only when two applications use it; until then it is in the one that does.
@@ -35,11 +36,14 @@ from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 
+import pytest
+
 from chemsuite.core.suite import APPS
 
 PACKAGE = Path(__file__).resolve().parents[1] / "chemsuite"
 ROOT = PACKAGE.parent
 TABLE, VIEWER = "chemsuite.apps.table", "chemsuite.apps.viewer"
+EXTRACTOR = "chemsuite.apps.extractor"
 SHARED = ("chemsuite.ui", "chemsuite.chem", "chemsuite.core", "chemsuite.bridge")
 
 QT = ("PySide6", "shiboken6", "pyqtgraph")
@@ -59,6 +63,9 @@ QT_PARTS = (
     f"{VIEWER}.ui",
     f"{VIEWER}.commands",
     f"{VIEWER}.main",
+    f"{EXTRACTOR}.ui",
+    f"{EXTRACTOR}.commands",
+    f"{EXTRACTOR}.main",
 )
 
 
@@ -215,10 +222,11 @@ def _loaded(package: str, name: str) -> str:
     return run.stdout.strip()
 
 
-def test_an_application_never_loads_another() -> None:
+@pytest.mark.parametrize("app", [app.id for app in APPS])
+def test_an_application_never_loads_another(app) -> None:
     """Catches what the static scan cannot see: a module loaded by its name."""
-    assert _loaded(VIEWER, TABLE) == ""
-    assert _loaded(TABLE, VIEWER) == ""
+    loaded = _loaded(f"chemsuite.apps.{app}", "chemsuite.apps").split(",")
+    assert {name.split(".")[2] for name in loaded if name.count(".") > 1} == {app}
 
 
 # -- Qt -------------------------------------------------------------------------------------------
@@ -267,6 +275,9 @@ VIEWER_LAYERS = (
     ("commands",),
 )
 
+#: extractor's packages, lowest first: what is read, the document, its window, its commands.
+EXTRACTOR_LAYERS = (("pages",), ("workspace",), ("ui",), ("commands",))
+
 
 def _points_down(package: str, layers: tuple[tuple[str, ...], ...]) -> None:
     rank = {f"{package}.{name}": i for i, layer in enumerate(layers) for name in layer}
@@ -288,14 +299,17 @@ def test_the_qt_layers_point_down() -> None:
     _points_down(TABLE, TABLE_LAYERS)
 
 
-def test_the_viewers_layers_point_down() -> None:
-    """The viewer's engine has an order, its windows are above it and its commands above these."""
-    folders = {p.parent.name for p in (PACKAGE / "apps" / "viewer").glob("*/__init__.py")}
-    names = {name for layer in VIEWER_LAYERS for name in layer}
-    assert folders == names, "add it to VIEWER_LAYERS"
-    _points_down(VIEWER, VIEWER_LAYERS)
-    offenders = _offenders([p for n in names for p in _files(f"{VIEWER}.{n}")], [f"{VIEWER}.main"])
-    assert not offenders, "imports the viewer's main:\n" + "\n".join(offenders)
+@pytest.mark.parametrize(
+    ("app", "layers"), [(VIEWER, VIEWER_LAYERS), (EXTRACTOR, EXTRACTOR_LAYERS)]
+)
+def test_an_applications_layers_point_down(app, layers) -> None:
+    """An engine has an order, its windows are above it and its commands above these."""
+    folders = {p.parent.name for p in ROOT.joinpath(*app.split(".")).glob("*/__init__.py")}
+    names = {name for layer in layers for name in layer}
+    assert folders == names, "add it to the application's layers"
+    _points_down(app, layers)
+    offenders = _offenders([p for n in names for p in _files(f"{app}.{n}")], [f"{app}.main"])
+    assert not offenders, "imports the application's main:\n" + "\n".join(offenders)
 
 
 def test_the_simulation_side_never_loads_the_engines() -> None:
@@ -327,7 +341,7 @@ def _application_imports(path: Path) -> set[str]:
 
 
 def test_an_applications_tests_leave_the_other_alone() -> None:
-    """A test that needs both applications goes in ``tests/bridge``: in either one's folder it
+    """A test that needs two applications goes in ``tests/bridge``: in either one's folder it
     would run, and could fail, for every change to the other. The viewer's commands are the
     exception: their tests join a viewer to a table's window (``tests/both_apps.py``)."""
     tests = Path(__file__).parent
@@ -335,8 +349,8 @@ def test_an_applications_tests_leave_the_other_alone() -> None:
     commands = tests / "apps" / "viewer" / "commands"
     crossed = [
         path.relative_to(tests).as_posix()
-        for own, other in (("table", "viewer"), ("viewer", "table"))
+        for own in (app.id for app in APPS)
         for path in sorted((tests / "apps" / own).rglob("*.py"))
-        if commands not in path.parents and other in _application_imports(path)
+        if commands not in path.parents and _application_imports(path) - {own}
     ]
     assert not crossed, "move these to tests/bridge: " + ", ".join(crossed)

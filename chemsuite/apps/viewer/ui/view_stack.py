@@ -13,46 +13,17 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The viewer's middle, where the 3D view (or what stands in for it) shows: files dropped on it
+
+"""The view's pages (the empty page, the 3D view): structure and session files dropped on them
 from a file manager open as File ▸ Open… opens them."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QMimeData, Qt, Signal
-from PySide6.QtWidgets import QStackedWidget
-
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.workspace.file import is_session
+from chemsuite.ui.widgets.file_stack import FileStack
 
 
-def openable(mime: QMimeData) -> list[str]:
-    """The structure and session files in what is dragged."""
-    if not mime.hasUrls():
-        return []
-    paths = [url.toLocalFile() for url in mime.urls() if url.isLocalFile()]
-    return [path for path in paths if is_session(path) or io.readable([path])]
-
-
-class ViewStack(QStackedWidget):
-    """The view's pages, which take dropped files. The pages take no drops of their own, so Qt
-    hands this widget what is dragged over any of them."""
-
-    #: the paths (list[str]) of the files dropped, those the viewer can open only
-    filesDropped = Signal(list)
-
-    def dragEnterEvent(self, event) -> None:
-        if openable(event.mimeData()):
-            # always a copy: a file manager may delete the file after a move
-            event.setDropAction(Qt.DropAction.CopyAction)
-            event.accept()
-        else:
-            event.ignore()
-
-    def dropEvent(self, event) -> None:
-        paths = openable(event.mimeData())
-        if not paths:
-            event.ignore()
-            return
-        event.setDropAction(Qt.DropAction.CopyAction)
-        event.accept()
-        self.filesDropped.emit(paths)
+class ViewStack(FileStack):
+    def takes(self, path: str) -> bool:
+        return is_session(path) or io.readable([path])

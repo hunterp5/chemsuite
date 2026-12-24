@@ -37,9 +37,10 @@ class App:
     settings: tuple[str, ...]
     #: the programs its External page sets up (``core.external_tools``)
     external: tuple[str, ...]
-    #: the protocol of ``bridge.py`` it answers, and the one it asks of the other side
-    offers: str
-    asks: str
+    #: the protocol of ``bridge.py`` it answers, and the one it asks of the other side (none:
+    #: it has no part in the bridge)
+    offers: str = ""
+    asks: str = ""
 
 
 TABLE = App(
@@ -69,4 +70,12 @@ VIEWER = App(
     offers="ViewerBridge",
     asks="Bridge",
 )
-APPS = (TABLE, VIEWER)
+EXTRACTOR = App(
+    id="extractor",
+    command="chemsuite-extractor",
+    module="chemsuite.apps.extractor.main",
+    files=(".csxt",),
+    settings=("general", "appearance"),
+    external=(),
+)
+APPS = (TABLE, VIEWER, EXTRACTOR)

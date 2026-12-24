@@ -276,8 +276,9 @@ PROGRAM = """
 import sys
 from pathlib import Path
 from PySide6.QtCore import QTimer
-from chemsuite.apps.viewer.ui import program as ui
+from chemsuite.ui.widgets import program as ui
 from chemsuite.apps.viewer import main as program
+from chemsuite.core.suite import VIEWER
 
 def start(runner, files):
     window = program.start(runner, files)
@@ -298,7 +299,7 @@ def start(runner, files):
     return window
 
 if __name__ == "__main__":
-    sys.exit(ui.run(sys.argv, start))
+    sys.exit(ui.run(sys.argv, VIEWER, start, program.end_workers))
 """
 
 

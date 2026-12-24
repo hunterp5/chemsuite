@@ -15,8 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """A slim status strip with a zone at each end, for a panel that reports its own news.
 
-The window has its own status bar (``apps/table/document/status_bar.py``); a panel that is a
-workbench in its own right — the Protein Workbench — says what it is doing at its own foot instead,
+The window has its own status bar (``apps/table/document/status_bar.py``); a program of one
+window (the Protein Viewer, extractor) says what it is doing at its own foot instead,
 so the news sits where the work is. Both are the same height, hold the same font and use the same
 padding (:mod:`chemsuite.ui.shell.metrics`), so the two read as one piece of chrome.
 

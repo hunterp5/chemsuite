@@ -30,6 +30,7 @@ read Ctrl as ⌘.
 16. [Settings](#16-settings)
 17. [The log and reporting problems](#17-the-log-and-reporting-problems)
 18. [Keyboard shortcuts](#18-keyboard-shortcuts)
+19. [Extractor](#19-extractor)
 
 ---
 
@@ -5896,7 +5897,7 @@ padlock.
 ## 17. The log and reporting problems
 
 - The **Messages** tab of the Log window (**Log**, at the right end of the menu bar; Window ▸
-  Log on macOS) shows the session's log. The Protein Viewer has a Log of its own. **Clear** empties it. Filter it by level and text. A job's messages
+  Log on macOS) shows the session's log. The Protein Viewer and extractor each have a Log of their own. **Clear** empties it. Filter it by level and text. A job's messages
   (Show Messages on the Jobs tab) show with the job's name above the list; click it to show
   every message again. Double-click a message from a job to find the job on the Jobs tab.
 - **Edit ▸ Settings ▸ Log Folder** opens the folder of log files to attach to a bug report. If
@@ -5932,3 +5933,25 @@ You can change any of these in Edit ▸ Settings ▸ Hotkeys.
 | Browser | Ctrl+Shift+B |
 | Edit ▸ Settings ▸ Theme | Ctrl+, |
 | Larger / Smaller Structures / Reset Structure Size | Ctrl+= / Ctrl+- / Ctrl+0 |
+
+---
+
+## 19. Extractor
+
+Extractor is a program of its own for journal articles and US patents, started with the command
+`chemsuite-extractor` (`chemsuite-extractor article.pdf` opens that file). It is being built: so
+far it opens and keeps documents, and does not yet find the structures in them.
+
+- **File ▸ Open…** (Ctrl+O), or the button in the empty window, opens an article's PDF, a patent's
+  zip as the USPTO publishes it, or an extraction saved before (`.csxt`). You can also drop a file on
+  the window. A window holds one article or patent, so opening another takes its place; if jobs are
+  running, it asks before stopping them. A file of another kind is refused, and the foot of the
+  window says why.
+- **File ▸ Open Recent ▸** lists the files last opened or saved here, apart from the other
+  programs' lists.
+- **File ▸ Save** (Ctrl+S) and **Save As…** (Ctrl+Shift+S) write a `.csxt` file. It holds the article
+  or patent itself, so it opens without the original. A file is open in one window at a time.
+- **File ▸ New** (Ctrl+N) empties the window.
+- **Settings** has the **General** and **Theme** pages, and **Log** shows this program's own jobs and
+  messages (Window ▸ Log on macOS). Its log files are `chemsuite-extractor.log` and
+  `crash-extractor.log`.

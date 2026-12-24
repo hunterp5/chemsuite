@@ -24,7 +24,7 @@ from concurrent.futures import Executor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from chemsuite.apps.viewer.ui.program import RESULT_MS, Program, ProgramWindow
+from chemsuite.apps.viewer.ui.program import RESULT_MS, ProgramWindow, ViewerProgram
 from chemsuite.apps.viewer.workspace.document import ViewerDocument
 from chemsuite.apps.viewer.workspace.workspace import MacromoleculeWorkspace
 from chemsuite.bridge.front import let_come_forward
@@ -54,8 +54,8 @@ class ViewerHost(ViewerContext):
         self._table = AttachedTable()
         rows = TableRow(self._table)
         self._document = ViewerDocument(relabel=rows.relabel, count_named=rows.naming)
-        self.program = Program(runner, current=lambda: self._document.generation,
-                               name=lambda: self._document.name)  # fmt: skip
+        self.program = ViewerProgram(runner, current=lambda: self._document.generation,
+                                     name=lambda: self._document.name)  # fmt: skip
         self._document.workspace.layout_source = self.program.panel_states
         #: called once the window may close
         #: starts the table's program and is told whom to tell why it did not (``door.Door``)

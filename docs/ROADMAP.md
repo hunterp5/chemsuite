@@ -5,7 +5,7 @@ application**, and this page holds only what belongs to neither alone:
 
 - **the table**: [ROADMAP_TABLE.md](ROADMAP_TABLE.md);
 - **the Protein Viewer**: [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md);
-- **extractor**: structures and data out of papers and patents; the first version is planned in
+- **extractor**: structures and data out of papers and patents; the first version is being built by
   [EXTRACTOR_PLAN.md](EXTRACTOR_PLAN.md).
 
 What was built, measured and found is in [HISTORY.md](HISTORY.md), whose appendix is the roadmap as
@@ -31,8 +31,8 @@ worth more once somebody else can install the app, and nothing on them blocks th
 What it covers: per-OS installers (PyInstaller one-folder, Inno Setup on Windows, `.app` + DMG on
 macOS, AppImage on Linux), the size check (installer ≤ 200 MB, unpacked ≤ 550 MB on Windows), the
 SBOM, the hashed lockfile and signing hooks, the policy-file documentation, an architecture document
-for IT, and a release smoke test on each OS. Two programs ship now, not one: `chemsuite` and
-`chemsuite-viewer`, each with its own command in `pyproject.toml`.
+for IT, and a release smoke test on each OS. Three programs ship, not one: `chemsuite`,
+`chemsuite-viewer` and `chemsuite-extractor`, each with its own command in `pyproject.toml`.
 
 ## 2. Suite structure
 

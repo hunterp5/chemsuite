@@ -53,6 +53,7 @@ TEXT_FILES = (
     "CLAUDE.md",
     "chemsuite/apps/table/CLAUDE.md",
     "chemsuite/apps/viewer/CLAUDE.md",
+    "chemsuite/apps/extractor/CLAUDE.md",
     "HANDOFF.md",
     "README.md",
     ".gitattributes",

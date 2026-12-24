@@ -55,7 +55,6 @@ from chemsuite.apps.viewer.look import scene as scenes
 from chemsuite.apps.viewer.structure import io as protein_io
 from chemsuite.apps.viewer.structure.edit import EditError
 from chemsuite.apps.viewer.structure.model import LIGAND
-from chemsuite.apps.viewer.ui.status_strip import StatusStrip
 from chemsuite.apps.viewer.workspace import conservation
 from chemsuite.apps.viewer.workspace.alignments import Alignments
 from chemsuite.apps.viewer.workspace.maps import Maps
@@ -69,6 +68,7 @@ from chemsuite.ui.shell.jobs_ui import JobsIndicator
 from chemsuite.ui.shell.log_window import JOBS, show_log
 from chemsuite.ui.shell.metrics import GAP, splitter
 from chemsuite.ui.widgets.panel import ToolPanel
+from chemsuite.ui.widgets.status_strip import StatusStrip
 
 from . import menubar, menus
 from .builds import Builder, Run

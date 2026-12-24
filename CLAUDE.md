@@ -4,8 +4,9 @@ The project moves between a Mac and a Windows PC. Claude's memory is per-machine
 travel, so every durable rule lives in the repository:
 
 - **this file**: what holds everywhere;
-- **`chemsuite/apps/table/CLAUDE.md`** and **`chemsuite/apps/viewer/CLAUDE.md`**: each
-  application's own rules. Read the application's file before you plan or change its code or tests;
+- **`chemsuite/apps/table/CLAUDE.md`**, **`chemsuite/apps/viewer/CLAUDE.md`** and
+  **`chemsuite/apps/extractor/CLAUDE.md`**: each application's own rules. Read the application's
+  file before you plan or change its code or tests;
 - **`docs/DECISIONS.md`**: methods, data and licenses, with the reasons;
 - **`HANDOFF.md`**: what is owed by hand in the app, what each machine owes or is set up with, the
   known failures and the defects found but not fixed — not what to build next, which is the
@@ -21,7 +22,8 @@ never import each other; a bridge passes information between them.
 - **The Protein Viewer** (`chemsuite-viewer`, `.cspx`): binding modes, PLIF, alignment, preparation,
   docking, MD, and later free energy. That is its name everywhere: not Macromolecule Viewer or
   Workbench. (The table's own 2D/3D panel is the **Browser**.)
-- **extractor**: later.
+- **extractor** (`chemsuite-extractor`, `.csxt`): structures and their data out of journal articles
+  and US patents. Being built, milestone by milestone: `docs/EXTRACTOR_PLAN.md`.
 
 Each has its own jobs, status bar and Log; never report one's work in another's window. chemsuite
 replaces MolManager, whose 60-mixin window, `getattr` fallbacks and blind excepts are the

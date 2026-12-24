@@ -19,7 +19,7 @@
 :func:`bootstrap` does everything before the first window: worker threads limited, logging (so
 start-up problems are logged too), the IT policy, the graphics chosen before the
 ``QApplication``, the crash handlers, the audit log, the graphics check and the job runner. The
-table (``chemsuite``) and the viewer (``chemsuite-viewer``) each make their window after it, and
+suite's programs (:mod:`chemsuite.core.suite`) each make their window after it, and
 end with :func:`finish`.
 """
 
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 
 def bootstrap(argv: list[str], origin: str = "table") -> tuple[QApplication, JobRunner]:
     """The application and its job runner, with logging, settings and graphics ready. *origin*
-    is the program of the suite this is (``jobs.TABLE`` or ``jobs.VIEWER``)."""
+    is the program of the suite this is (its id in :mod:`chemsuite.core.suite`)."""
     multiprocessing.freeze_support()  # required for the process pool in frozen builds
     from chemsuite.core.jobs.parallel import limit_app_threads
 

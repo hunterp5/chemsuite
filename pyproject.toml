@@ -36,6 +36,7 @@ dependencies = [
 [project.gui-scripts]
 chemsuite = "chemsuite.apps.table.main:main"
 chemsuite-viewer = "chemsuite.apps.viewer.main:main"
+chemsuite-extractor = "chemsuite.apps.extractor.main:main"
 
 [project.optional-dependencies]
 confab = ["openbabel>=3.2.0"]
