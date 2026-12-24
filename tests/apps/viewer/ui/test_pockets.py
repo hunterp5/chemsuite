@@ -18,11 +18,13 @@ and what it refuses once the protein has been edited under it."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from chemsuite.apps.viewer.pockets import Options, find_pockets
 from chemsuite.apps.viewer.structure import edit as edits
-from chemsuite.apps.viewer.ui.pockets import STALE, PocketsPanel
+from chemsuite.apps.viewer.ui.pockets import NOT_SCORED, STALE, PocketsPanel
 from chemsuite.apps.viewer.workspace.pockets import FoundPockets, record_of
 
 from .test_protein_ui import (  # noqa: F401 - fixtures
@@ -57,11 +59,12 @@ def test_the_pane_lists_each_proteins_pockets_ranked_under_it(pane, pockets) -> 
     assert "searched 2026-12-24 11:30" in top.toolTip(0)
     assert top.childCount() == len(pockets.of("1ATP"))
     assert top.child(0).text(0) == "Pocket 1"
-    spheres = [int(top.child(k).text(2)) for k in range(top.childCount())]
+    spheres = [int(top.child(k).text(3)) for k in range(top.childCount())]
     assert spheres == sorted(spheres, reverse=True), "the engine's ranking is what is shown"
-    assert int(top.child(0).text(1)) > 0, "its volume"
-    assert top.child(0).text(3).endswith("%"), "its apolar share"
-    assert int(top.child(0).text(4)) > 0, "the residues lining it"
+    assert 0.0 <= float(top.child(0).text(1)) <= 1.0, "how druggable it looks"
+    assert int(top.child(0).text(2)) > 0, "its volume"
+    assert top.child(0).text(4).endswith("%"), "its apolar share"
+    assert int(top.child(0).text(5)) > 0, "the residues lining it"
     assert pane.title() == f"Pockets: {len(pockets.of('1ATP'))} in 1ATP"
 
 
@@ -168,3 +171,29 @@ def test_the_pane_follows_the_document(pane, pockets, panel) -> None:  # noqa: F
     pane.close_panel()
     pockets.remove("1ATP")
     assert pane.rows.topLevelItemCount() == 1, "a closed pane is no longer told"
+
+
+def test_a_search_from_before_the_score_shows_a_dash(qtbot, panel, pockets) -> None:  # noqa: F811
+    """A stored search is never worked out again, so a record saved before P3 has no score of
+    its own to show (`docs/pockets/p3-review.md`)."""
+    found = find_pockets(structure("1atp.cif.gz"), QUICK)
+    record = record_of("1ATP", found, "2026-12-01T09:00:00")
+    older = replace(
+        record,
+        found=tuple(
+            replace(
+                kept,
+                pocket=replace(
+                    kept.pocket,
+                    measures={k: v for k, v in kept.measures.items() if k != "druggability"},
+                ),
+            )
+            for kept in record.found
+        ),
+    )
+    pockets.put(older)
+    pane = PocketsPanel(panel.session, pockets)
+    qtbot.addWidget(pane)
+    top = pane.rows.topLevelItem(0)
+    assert top.child(0).text(1) == NOT_SCORED
+    assert int(top.child(0).text(3)) > 0, "everything else it measured is still there"

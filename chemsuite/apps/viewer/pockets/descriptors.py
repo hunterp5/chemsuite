@@ -32,10 +32,11 @@ from __future__ import annotations
 import numpy as np
 from scipy.spatial import cKDTree
 
-#: Å: how near one apolar alpha sphere must be to another to count toward the hydrophobic
-#: density. chemsuite's own, a little above the joining distance, so that the measure says
-#: something about packing rather than repeating the clustering.
-NEARBY = 4.5
+#: Å: how far apart two apolar alpha spheres may be, beyond the sum of their radii, and still
+#: count as overlapping. Zero: the paper's own test is that they overlap, and the measurement
+#: against fpocket's reported densities put this reading ahead of a fixed cutoff
+#: (`docs/pockets/p3-review.md`).
+TOUCHING = 0.0
 
 
 def volume(xyz: np.ndarray, radius: np.ndarray, samples: int, seed: int) -> float:
@@ -57,15 +58,33 @@ def volume(xyz: np.ndarray, radius: np.ndarray, samples: int, seed: int) -> floa
     return box * float(inside.mean())
 
 
-def hydrophobic_density(xyz: np.ndarray, apolar: np.ndarray, nearby: float = NEARBY) -> float:
-    """The mean number of apolar alpha spheres within *nearby* Å of an apolar one (itself not
-    counted): how tightly the pocket's hydrophobic part is packed. Zero without apolar
-    spheres."""
-    centers = np.asarray(xyz, dtype=np.float64).reshape(-1, 3)[np.asarray(apolar, dtype=bool)]
+def hydrophobic_density(
+    xyz: np.ndarray, radius: np.ndarray, apolar: np.ndarray, slack: float = TOUCHING
+) -> float:
+    """The mean number of apolar alpha spheres one apolar sphere overlaps, itself not counted:
+    how tightly the pocket's hydrophobic part is packed, and the first of the three descriptors
+    the druggability score reads (:mod:`.score`).
+
+    Two spheres overlap when their centers are nearer than the sum of their radii (plus *slack*,
+    normally none), which is the test Schmidtke & Barril's descriptor is defined by. Zero for a
+    pocket with fewer than two apolar spheres.
+    """
+    keep = np.asarray(apolar, dtype=bool).reshape(-1)
+    centers = np.asarray(xyz, dtype=np.float64).reshape(-1, 3)[keep]
+    radii = np.asarray(radius, dtype=np.float64).reshape(-1)[keep]
     if len(centers) < 2:
         return 0.0
+    reach = float(radii.max()) * 2.0 + slack
     tree = cKDTree(centers)
-    return float(np.mean([len(found) - 1 for found in tree.query_ball_point(centers, nearby)]))
+    counted = 0
+    for one, (center, r) in enumerate(zip(centers, radii, strict=True)):
+        near = np.asarray(tree.query_ball_point(center, reach), dtype=np.int64)
+        near = near[near != one]
+        if not len(near):
+            continue
+        apart = np.linalg.norm(centers[near] - center, axis=1)
+        counted += int(np.count_nonzero(apart < radii[near] + r + slack))
+    return counted / len(centers)
 
 
 def measure(xyz: np.ndarray, radius: np.ndarray, apolar: np.ndarray, samples: int, seed: int):
@@ -90,5 +109,5 @@ def measure(xyz: np.ndarray, radius: np.ndarray, apolar: np.ndarray, samples: in
         "mean_radius": float(radii.mean()),
         "radius_sd": float(radii.std()),
         "volume": volume(centers, radii, samples, seed),
-        "hydrophobic_density": hydrophobic_density(centers, is_apolar),
+        "hydrophobic_density": hydrophobic_density(centers, radii, is_apolar),
     }

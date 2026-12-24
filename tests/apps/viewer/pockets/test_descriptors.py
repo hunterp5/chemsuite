@@ -53,32 +53,42 @@ def test_no_spheres_have_no_volume() -> None:
     assert descriptors.volume(np.zeros((0, 3)), np.zeros(0), SAMPLES, SEED) == 0.0
 
 
-def test_the_hydrophobic_density_counts_the_apolar_neighbors() -> None:
-    """Four apolar spheres 1 Å apart in a row, all within 4.5 Å of each other: each has
-    three neighbors."""
+def test_the_hydrophobic_density_counts_the_spheres_each_one_overlaps() -> None:
+    """Four apolar spheres of radius 3.5 Å, 1 Å apart in a row: every pair overlaps, so each
+    sphere counts the other three."""
     xyz = np.stack([np.arange(4.0), np.zeros(4), np.zeros(4)], axis=1)
-    found = descriptors.hydrophobic_density(xyz, np.ones(4, dtype=bool))
+    found = descriptors.hydrophobic_density(xyz, np.full(4, 3.5), np.ones(4, dtype=bool))
     assert found == pytest.approx(3.0)
+
+
+def test_spheres_that_do_not_reach_each_other_are_not_counted() -> None:
+    """The same row, with radii too small to span the 1 Å between the far pair: each end sphere
+    overlaps one neighbor, each middle one two."""
+    xyz = np.stack([np.arange(4.0), np.zeros(4), np.zeros(4)], axis=1)
+    found = descriptors.hydrophobic_density(xyz, np.full(4, 0.75), np.ones(4, dtype=bool))
+    assert found == pytest.approx((1 + 2 + 2 + 1) / 4)
 
 
 def test_polar_spheres_do_not_count_toward_the_density() -> None:
     xyz = np.stack([np.arange(4.0), np.zeros(4), np.zeros(4)], axis=1)
     apolar = np.array([True, True, False, False])
-    assert descriptors.hydrophobic_density(xyz, apolar) == pytest.approx(1.0)
+    assert descriptors.hydrophobic_density(xyz, np.full(4, 3.5), apolar) == pytest.approx(1.0)
 
 
-def test_spheres_beyond_the_cutoff_are_not_neighbors() -> None:
+def test_spheres_too_far_apart_to_overlap_are_not_neighbors() -> None:
     xyz = np.array([[0.0, 0, 0], [100, 0, 0]])
-    assert descriptors.hydrophobic_density(xyz, np.ones(2, dtype=bool)) == pytest.approx(0.0)
+    radius = np.full(2, 6.0)
+    assert descriptors.hydrophobic_density(xyz, radius, np.ones(2, bool)) == pytest.approx(0.0)
 
 
 def test_one_apolar_sphere_has_no_density() -> None:
-    assert descriptors.hydrophobic_density(np.zeros((1, 3)), np.ones(1, dtype=bool)) == 0.0
+    xyz, radius = np.zeros((1, 3)), np.full(1, 3.5)
+    assert descriptors.hydrophobic_density(xyz, radius, np.ones(1, dtype=bool)) == 0.0
 
 
 def test_a_pocket_with_no_apolar_sphere_has_no_density() -> None:
     xyz = np.stack([np.arange(4.0), np.zeros(4), np.zeros(4)], axis=1)
-    assert descriptors.hydrophobic_density(xyz, np.zeros(4, dtype=bool)) == 0.0
+    assert descriptors.hydrophobic_density(xyz, np.full(4, 3.5), np.zeros(4, dtype=bool)) == 0.0
 
 
 def test_every_descriptor_is_measured() -> None:

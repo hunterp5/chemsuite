@@ -23,9 +23,10 @@ structure and a raw one give the same pockets.
 
 **The ranking is by the number of alpha spheres**, the volume breaking a tie: the more of the
 wall a cluster covers, the more room there is for a ligand. It is a geometric ranking and it
-says nothing about whether a drug would bind — the druggability score belongs to P3 of
-`docs/POCKET_PLAN.md`, and :attr:`~.model.Pocket.score` is what the pockets were ranked by,
-whatever that comes to be.
+says nothing about whether a drug would bind: that is what each pocket's ``druggability``
+measure is for (:mod:`.score`), which is worked out once every pocket is measured because two
+of its descriptors are normalized over the pockets of the same protein. The ranking is left as
+it is, since the P0 gates were measured against it.
 
 *stop* is called between the steps and between pockets, and may raise to cancel; a search is
 one whole-dataset result, so there is no partial to keep.
@@ -38,7 +39,7 @@ from collections.abc import Callable
 import numpy as np
 
 from ..structure.model import AMINO, NUCLEIC, Structure
-from . import alpha, cluster, descriptors
+from . import alpha, cluster, descriptors, score
 from .model import Options, Pocket, Pockets, frozen
 
 #: the residue kinds a pocket is looked for in: the polymer, never what binds in it
@@ -86,8 +87,27 @@ def find_pockets(
         if stop is not None:
             stop()
         found.append(_pocket(structure, atoms, spheres, part, options))
+    _add_druggability(found)
     found.sort(key=lambda p: (-p.score, -p.measures["volume"]))
     return Pockets(found=tuple(found), options=options)
+
+
+def _add_druggability(found: list[Pocket]) -> None:
+    """Score every pocket of this protein for druggability, in place.
+
+    It comes last because two of its three descriptors are normalized over the pockets of the
+    same protein, so no pocket can be scored until they are all measured
+    (:mod:`.score`, `docs/pockets/p3-review.md`). The ranking is untouched: it is the sphere
+    count, which is what the P0 gates were measured against.
+    """
+    density = score.normalized([p.measures["hydrophobic_density"] for p in found])
+    polarity = score.normalized([p.measures["polarity"] for p in found])
+    for pocket, d1, d3 in zip(found, density, polarity, strict=True):
+        pocket.measures["density_normalized"] = d1
+        pocket.measures["polarity_normalized"] = d3
+        pocket.measures["druggability"] = score.drug_score(
+            d1, pocket.measures["hydrophobicity"], d3
+        )
 
 
 def _pocket(
@@ -102,8 +122,12 @@ def _pocket(
     apolar = spheres.apolar[part]
     lining = atoms[np.unique(spheres.contacts[part].reshape(-1))]
     measures = descriptors.measure(xyz, radius, apolar, options.samples, options.seed)
+    residues = np.unique(structure.residue_of[lining])
+    names = [str(name) for name in structure.res_name[residues]]
     measures["lining_atoms"] = float(len(lining))
-    measures["lining_residues"] = float(len(np.unique(structure.residue_of[lining])))
+    measures["lining_residues"] = float(len(residues))
+    measures["hydrophobicity"] = score.hydrophobicity(names)
+    measures["polarity"] = score.polarity(names)
     return Pocket(
         sphere_xyz=frozen(np.ascontiguousarray(xyz)),
         sphere_radius=frozen(np.ascontiguousarray(radius)),

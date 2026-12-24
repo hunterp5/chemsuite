@@ -200,3 +200,13 @@ def test_moving_a_protein_that_has_no_pockets_changes_nothing(record) -> None:
     kept.changed.connect(heard.append)
     kept.move("1ATP", np.eye(4))
     assert heard == []
+
+
+def test_the_druggability_score_is_saved_with_the_rest(record) -> None:
+    """It is worked out at the search and never again, so the document must carry it."""
+    again = saved_again(record)
+    for kept in again.found:
+        assert 0.0 <= kept.measures["druggability"] <= 1.0
+    assert [k.measures["druggability"] for k in again.found] == [
+        k.measures["druggability"] for k in record.found
+    ]

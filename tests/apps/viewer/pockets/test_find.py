@@ -228,3 +228,32 @@ def test_a_pocket_of_no_spheres_has_an_origin_center() -> None:
     assert bare.spheres == 0
     assert bare.center == pytest.approx([0.0, 0.0, 0.0])
     assert not bare.reaches(np.zeros((1, 3))).any()
+
+
+def test_every_pocket_is_scored_for_druggability(lysozyme) -> None:
+    """The three descriptors and the score itself, on every pocket the search returns."""
+    found = find_pockets(lysozyme, Options(samples=200, seed=7))
+    assert list(found), "this structure has pockets to score"
+    for pocket in found:
+        measures = pocket.measures
+        assert -55.0 <= measures["hydrophobicity"] <= 100.0
+        assert 0.0 <= measures["polarity"] <= measures["lining_residues"]
+        assert 0.0 <= measures["density_normalized"] <= 1.0
+        assert 0.0 <= measures["polarity_normalized"] <= 1.0
+        assert 0.0 <= measures["druggability"] <= 1.0
+
+
+def test_the_score_is_read_against_the_proteins_other_pockets(lysozyme) -> None:
+    """Two of the three descriptors are normalized over the pockets of the same protein, so one
+    of them is the largest there is and one the smallest (`docs/pockets/p3-review.md`)."""
+    found = find_pockets(lysozyme, Options(samples=200, seed=7))
+    normalized = [p.measures["density_normalized"] for p in found]
+    assert max(normalized) == pytest.approx(1.0)
+    assert min(normalized) == pytest.approx(0.0)
+
+
+def test_the_score_does_not_change_the_ranking(lysozyme) -> None:
+    """The order is still the sphere count's, which is what the P0 gates were measured against."""
+    found = find_pockets(lysozyme, Options(samples=200, seed=7))
+    counts = [p.measures["spheres"] for p in found]
+    assert counts == sorted(counts, reverse=True)

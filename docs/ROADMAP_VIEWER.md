@@ -46,10 +46,14 @@ whether that ligand's search should have more threads is unmeasured.
   (Dock Ligands… ▸ Around ▸ Pocket). On
   the 48 bound structures of the PocketPicker set it finds the ligand's own site somewhere in its
   list for 43 of them and ranks it first for 32 — level with or ahead of fpocket's clustering once
-  both are ranked by the same rule, where one clustering pass was 10 points behind it. **All four
+  both are ranked by the same rule, where one clustering pass was 10 points behind it.
+  **P3 (2026-12-24)** scores each pocket for druggability (the **Drug** column, Schmidtke &
+  Barril's published model, the two gaps the papers leave open settled against fpocket's own
+  numbers over 739 pockets: [pockets/p3-review.md](pockets/p3-review.md)), without changing the
+  ranking. **All four
   gates are met on the Mac**, P0-d is owed on the PC, and five open, shallow sites are missed for a
-  reason measured at the ligand; the druggability score is P3 and pockets across a receptor
-  ensemble P4.
+  reason measured at the ligand; pockets across a receptor ensemble are P4, and the score to the
+  table as columns is not built.
 - **Receptor ensembles and consensus scoring**: ligand ensembles already dock (one conformer each by
   default, capped); several receptor conformations and a consensus across scoring functions are not
   built.

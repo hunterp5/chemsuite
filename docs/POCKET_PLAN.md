@@ -277,8 +277,50 @@ protein's surface within `reach` Å of these points", and a box already comes fr
 - **Neither is offered on a stale record**, as looking into one is not: the pocket is no longer
   where it was found, and the honest answer is to search again.
 
-## After P2
+## P3 — druggability, settled by measurement (built 2026-12-24)
 
-- **P3** — druggability, once the question above is settled; the score and the descriptors to the
-  table as columns.
+The two gaps above are closed, each against fpocket's own reported numbers over the 739 pockets of
+the benchmark set, and the measurement is `docs/pockets/p3-review.md`. **The three choices are
+frozen there**, as the P0 gates are:
+
+- **polar = Arg Asn Asp Gln Glu His Lys Ser Thr Trp Tyr** — the classic set with Trp and Tyr and
+  without Cys, which reproduces fpocket's integer polarity score on *every one* of the 739 pockets;
+- **Pro = −46** on Monera's scale, not the −28 that Table 1's Δt_R implies: solving the scale out
+  of the reported hydrophobicity scores gives the other nineteen values exactly as Table 2 has them
+  and Pro as −46, so −46 is what the published coefficients were fitted with;
+- **normalized = min–max over the pockets of the same protein**, for the density and the polarity
+  alike, pockets that all share one value taking 1.0.
+
+A third thing was settled on the way: **the hydrophobic density is the apolar spheres a sphere
+overlaps**, as the paper's own words have it (centers nearer than the sum of the radii), not the
+ones within a fixed 4.5 Å, which was P0's reading and chemsuite's invention. On the 164 pockets
+both engines put in the same place it correlates 0.755 with fpocket's reported density against
+0.632 for the fixed cutoff.
+
+| File | What it holds |
+|---|---|
+| `pockets/score.py` | the scale, the polar set, the four models, `normalized`, `drug_score` |
+| `pockets/descriptors.py` | `hydrophobic_density` over overlapping spheres, in place of `NEARBY` |
+| `pockets/find.py` | `hydrophobicity` and `polarity` per pocket, `_add_druggability` over them |
+| `ui/pockets.py` | the **Drug** column, and `—` for a search from before it |
+| `scripts/review/pocket_bench.py` | the `drug` and `site` steps the review is measured with |
+
+- **The ranking does not change.** It is still the alpha sphere count, which is what P0-a and P0-b
+  were measured against; druggability is a column beside it.
+- **The score is worked out once, at the search**, and saved with the pocket: two of its three
+  descriptors are read over the protein's other pockets, so it cannot be worked out pocket by
+  pocket, and a stored search is never recomputed on opening.
+- **It is named as chemsuite's reading of the published model**, not as fpocket's number: 85.7% of
+  the benchmark's pockets agree within 0.05 and 96.2% on the side of 0.5, with a tail that neither
+  a different normalization nor refitting the constants explains.
+- **What the score inherits from the clustering**, and the one place it shows badly: our clusters
+  reach further than fpocket's, so a site merged with the polar ground around it scores low — 1ATP's
+  ATP site is 0.10 here against fpocket's 0.93, both engines having found it. P0's gates are about
+  finding sites and are frozen; the measurement that would settle this is in `HANDOFF.md`.
+- **Not done here:** the score and the descriptors to the table as columns over the bridge.
+
+## After P3
+
 - **P4** — pockets across a receptor ensemble, which the roadmap's next docking item wants.
+- **The table's columns** — the score and the descriptors over the bridge, if a use for them turns
+  up; nothing asks for them yet.

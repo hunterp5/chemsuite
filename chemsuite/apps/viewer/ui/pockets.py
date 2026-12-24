@@ -55,11 +55,14 @@ from .pane_layout import fill_pane
 
 #: the tool that reopens this pane with the document
 TOOL_ID = "protein-pockets"
-HEADERS = ("Pocket", "Volume Å³", "Spheres", "Apolar", "Residues")
+HEADERS = ("Pocket", "Drug", "Volume Å³", "Spheres", "Apolar", "Residues")
 #: a row's protein id, and the number of the pocket in it (-1 for the protein's own row)
 PROTEIN, INDEX = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 COLUMN_TIPS = (
     "",
+    "How druggable the pocket looks, from 0 to 1: Schmidtke & Barril's published model over "
+    "its shape and lining, which calls a pocket druggable at 0.5. It is read against the other "
+    "pockets found in the same protein, and a search from before chemsuite scored them shows —",
     "The volume the pocket's alpha spheres enclose, by Monte Carlo",
     "How many alpha spheres line it: what the pockets are ranked by",
     "The share of its alpha spheres whose contact atoms are all apolar",
@@ -67,6 +70,8 @@ COLUMN_TIPS = (
 )
 #: what a protein whose structure changed since its search is marked with
 STALE = "⚠ "
+#: what a pocket found before chemsuite scored druggability shows in that column
+NOT_SCORED = "—"
 #: how a cell of numbers sits in its column
 NUMBERS = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
@@ -155,7 +160,8 @@ class PocketsPanel(ToolPanel):
             shown = self.session.display(record.protein)
             old = shown is not None and stale(record, shown.structure)
             name = shown.name if shown is not None else record.protein
-            top = QTreeWidgetItem([f"{STALE if old else ''}{name}", "", "", "", ""])
+            label = f"{STALE if old else ''}{name}"
+            top = QTreeWidgetItem([label, *("" for _ in HEADERS[1:])])
             top.setData(0, PROTEIN, record.protein)
             top.setData(0, INDEX, -1)
             top.setToolTip(0, _searched(record, old))
@@ -285,8 +291,10 @@ class PocketsPanel(ToolPanel):
 def _cells(kept: KeptPocket) -> list[str]:
     """One pocket's row: its name and what it measures."""
     measures = kept.measures
+    drug = measures.get("druggability")
     return [
         kept.name,
+        NOT_SCORED if drug is None else f"{drug:.2f}",
         f"{measures.get('volume', 0.0):.0f}",
         f"{measures.get('spheres', 0.0):.0f}",
         f"{measures.get('apolar_share', 0.0) * 100:.0f}%",

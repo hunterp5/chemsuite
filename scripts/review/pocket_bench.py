@@ -75,7 +75,11 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from chemsuite.apps.viewer.pockets import Options, find_pockets  # noqa: E402
+from chemsuite.apps.viewer.pockets import (  # noqa: E402
+    Options,
+    find_pockets,
+    score,
+)
 from chemsuite.apps.viewer.pockets.find import RECEPTOR_KINDS  # noqa: E402
 from chemsuite.apps.viewer.structure import fetch as fetching  # noqa: E402
 from chemsuite.apps.viewer.structure import io  # noqa: E402
@@ -428,6 +432,254 @@ def step_score(args) -> None:
         print(f"{label:16s} worst <= {SMALL} residues: {worst_small};  >= {LARGE}: {worst_large}")
 
 
+# -- drug ------------------------------------------------------------------------------------
+#: candidate polarity tables (POCKET_PLAN's first gap): which residues the druggability model
+#: counts as polar. The paper cites a web page, not a journal, and the scales disagree over
+#: exactly C, W, Y, G and H, so the candidates are the classic set and those five, added or
+#: dropped one at a time. Measured against the integer polarity score fpocket reports.
+POLAR_SETS: dict[str, frozenset[str]] = {
+    "classic": frozenset({"ARG", "ASN", "ASP", "GLN", "GLU", "HIS", "LYS", "SER", "THR"}),
+    "+ TYR": frozenset({"ARG", "ASN", "ASP", "GLN", "GLU", "HIS", "LYS", "SER", "THR", "TYR"}),
+    "+ TYR CYS": frozenset(
+        {"ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "HIS", "LYS", "SER", "THR", "TYR"}
+    ),
+    "+ TYR CYS TRP": frozenset(
+        {"ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "HIS", "LYS", "SER", "THR", "TRP", "TYR"}
+    ),
+    "+ TYR TRP": frozenset(
+        {"ARG", "ASN", "ASP", "GLN", "GLU", "HIS", "LYS", "SER", "THR", "TRP", "TYR"}
+    ),
+    "+ CYS": frozenset({"ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "HIS", "LYS", "SER", "THR"}),
+    "- HIS": frozenset({"ARG", "ASN", "ASP", "GLN", "GLU", "LYS", "SER", "THR"}),
+    "charged only": frozenset({"ARG", "ASP", "GLU", "LYS", "HIS"}),
+    "+ TYR CYS TRP GLY": frozenset(
+        {"ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "LYS", "SER", "THR", "TRP", "TYR"}
+    ),
+}
+
+
+def _over_max(values: list[float]) -> list[float]:
+    most = max(values, default=0.0)
+    return [0.0 for _ in values] if most <= 0.0 else [v / most for v in values]
+
+
+def _min_max(values: list[float]) -> list[float]:
+    low, high = min(values, default=0.0), max(values, default=0.0)
+    if high <= low:
+        return [0.0 for _ in values]
+    return [(v - low) / (high - low) for v in values]
+
+
+def _z_score(values: list[float]) -> list[float]:
+    if not values:
+        return []
+    spread = float(np.std(values))
+    middle = float(np.mean(values))
+    return [0.0 for _ in values] if spread <= 0 else [(v - middle) / spread for v in values]
+
+
+def _as_they_are(values: list[float]) -> list[float]:
+    return list(values)
+
+
+#: candidate readings of "normalized compared to other binding pockets on the same protein"
+#: (POCKET_PLAN's second gap). The paper never gives the formula; the raw values are the
+#: control, to show that some normalization is needed at all.
+NORMALIZATIONS: dict[str, Callable[[list[float]], list[float]]] = {
+    "over max": _over_max,
+    "min-max": _min_max,
+    "z-score": _z_score,
+    "raw": _as_they_are,
+}
+
+
+def fpocket_pockets(s: Structure, binary: str) -> list[dict]:
+    """Every pocket of one fpocket run: the descriptors and the druggability score it reports,
+    and the residues lining it.
+
+    The descriptors come from ``receptor_info.txt`` and the residues from each pocket's own
+    ``pocket<N>_atm.pdb``, both of them output files. No fpocket source is read anywhere in
+    this project (`docs/DECISIONS.md`): its numbers are the labels this step fits against.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        target = work / "receptor.pdb"
+        target.write_text(io.to_text(s, io.PDB))
+        done = subprocess.run(
+            [binary, "-f", str(target)], capture_output=True, text=True, check=False
+        )
+        if done.returncode != 0:
+            raise SystemExit(f"fpocket failed: {done.stderr.strip() or done.stdout.strip()}")
+        out = work / "receptor_out"
+        reported = _info(out / "receptor_info.txt")
+        found = []
+        for rank in sorted(reported):
+            residues = _lining(out / "pockets" / f"pocket{rank}_atm.pdb")
+            found.append({**reported[rank], "rank": rank, "residues": residues})
+        return found
+
+
+def _info(path: Path) -> dict[int, dict]:
+    """What ``receptor_info.txt`` says about each pocket, by its rank."""
+    if not path.exists():
+        raise SystemExit(f"fpocket wrote no {path.name}")
+    wanted = {
+        "druggability score": "drug",
+        "mean local hydrophobic density": "density",
+        "hydrophobicity score": "hydrophobicity",
+        "polarity score": "polarity",
+        "number of alpha spheres": "spheres",
+    }
+    found: dict[int, dict] = {}
+    rank = 0
+    for line in path.read_text().splitlines():
+        text = line.strip()
+        if text.lower().startswith("pocket "):
+            rank = int(text.split()[1])
+            found[rank] = {}
+            continue
+        if ":" not in text or not rank:
+            continue
+        key, value = text.split(":", 1)
+        name = wanted.get(key.strip().lower())
+        if name is not None:
+            found[rank][name] = float(value.strip())
+    missing = [rank for rank, one in found.items() if len(one) != len(wanted)]
+    if missing:
+        raise SystemExit(f"{path.name}: pockets {missing} report less than this step reads")
+    return found
+
+
+def _lining(path: Path) -> list[str]:
+    """The residues of one pocket's ``_atm.pdb``, each counted once, in the file's order."""
+    if not path.exists():
+        raise SystemExit(f"fpocket wrote no {path.name}")
+    seen: dict[tuple[str, str], str] = {}
+    for line in path.read_text().splitlines():
+        if not line.startswith(("ATOM", "HETATM")):
+            continue
+        key = (line[21], line[22:27].strip())
+        seen.setdefault(key, line[17:20].strip())
+    return list(seen.values())
+
+
+def step_site(args) -> None:
+    """What our own score says about the pocket the ligand is actually in.
+
+    The model is read as a reading of the published one, so what matters in the app is not that
+    it tracks fpocket pocket for pocket but that it tells the ligand's site from the rest of the
+    protein's pockets. Both are reported; this is the second.
+    """
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / "ours-drug.json"
+    done = json.loads(path.read_text()) if path.exists() and not args.again else {}
+    options = Options()
+    for entry in read_set():
+        code = entry.code
+        if code in done:
+            continue
+        s = load(code)
+        xyz, _copies = site_xyz(s, entry)
+        found = find_pockets(apo(s, entry), options)
+        rank, _apart = rank_of_site([p.center.tolist() for p in found], xyz)
+        done[code] = {
+            "site": rank,  # from one; 0 when no pocket is within DCA of the ligand
+            "druggability": [p.measures["druggability"] for p in found],
+            "spheres": [p.measures["spheres"] for p in found],
+        }
+        path.write_text(json.dumps(done, indent=1))
+        print(f"{code}: {len(found)} pockets, the ligand's site ranked {rank or '-'}")
+    sites, others, above = [], [], 0
+    for one in done.values():
+        scores = one["druggability"]
+        if not one["site"] or not scores:
+            continue
+        mine = scores[one["site"] - 1]
+        sites.append(mine)
+        others.extend(scores[: one["site"] - 1] + scores[one["site"] :])
+        above += mine >= score.DRUGGABLE
+    print(
+        f"\nthe ligand's own site, where a pocket was found within {DCA:.0f} Å of it "
+        f"({len(sites)} of {len(done)} entries):"
+    )
+    print(f"  median druggability {np.median(sites):.3f}, at or above {score.DRUGGABLE}: "
+          f"{above}/{len(sites)} ({above / len(sites):.0%})")  # fmt: skip
+    print(
+        f"  every other pocket of those proteins ({len(others)}): median "
+        f"{np.median(others):.3f}, at or above: "
+        f"{sum(1 for v in others if v >= score.DRUGGABLE) / len(others):.0%}"
+    )
+
+
+def step_drug(args) -> None:
+    """Settle the druggability model's two open questions against fpocket's own numbers."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    binary = args.fpocket or shutil.which("fpocket")
+    if not binary:
+        raise SystemExit("fpocket is not on the path: give --fpocket <path to the binary>")
+    path = OUT / "fpocket-drug.json"
+    done = json.loads(path.read_text()) if path.exists() and not args.again else {}
+    for entry in read_set():
+        code = entry.code
+        if code in done:
+            print(f"{code}: already run")
+            continue
+        found = fpocket_pockets(apo(load(code), entry), binary)
+        done[code] = found
+        path.write_text(json.dumps(done, indent=1))
+        print(f"{code}: {len(found)} pockets")
+    _drug_tables(done)
+
+
+def _drug_tables(done: dict[str, list[dict]]) -> None:
+    pockets = [one for found in done.values() for one in found]
+    if not pockets:
+        raise SystemExit("no pockets to measure on")
+    print(f"\n{len(pockets)} pockets of {len(done)} structures\n")
+
+    print("the hydrophobicity score, against Monera's scale over the lining residues")
+    apart = [abs(score.hydrophobicity(one["residues"]) - one["hydrophobicity"]) for one in pockets]
+    close = [d for d in apart if d <= 0.05]
+    print(
+        f"  mean |difference| {np.mean(apart):6.3f}   within 0.05: "
+        f"{len(close) / len(apart):.1%}   worst {max(apart):.3f}\n"
+    )
+
+    print("gap 1: which residues are polar (exact match of fpocket's integer polarity score)")
+    print(f"  {'candidate':20s} {'exact':>8s} {'mean |diff|':>12s} {'worst':>7s}")
+    for name, polar in POLAR_SETS.items():
+        diffs = [abs(score.polarity(one["residues"], polar) - one["polarity"]) for one in pockets]
+        exact = sum(1 for d in diffs if d == 0) / len(diffs)
+        print(f"  {name:20s} {exact:7.1%} {np.mean(diffs):12.2f} {max(diffs):7.0f}")
+
+    best = min(
+        POLAR_SETS,
+        key=lambda name: np.mean(
+            [
+                abs(score.polarity(one["residues"], POLAR_SETS[name]) - one["polarity"])
+                for one in pockets
+            ]  # fmt: skip
+        ),
+    )
+    print(f"\ngap 2: what “normalized” means (the polarity table above: {best})")
+    print(
+        f"  {'candidate':12s} {'mean |diff|':>12s} {'within 0.05':>12s} {'same side of 0.5':>17s}"
+    )
+    for name, how in NORMALIZATIONS.items():
+        diffs, agree = [], []
+        for found in done.values():
+            if not found:
+                continue
+            density = how([float(one["density"]) for one in found])
+            polar = how([float(one["polarity"]) for one in found])
+            for one, d1, d3 in zip(found, density, polar, strict=True):
+                ours = score.drug_score(d1, float(one["hydrophobicity"]), d3)
+                diffs.append(abs(ours - float(one["drug"])))
+                agree.append((ours >= score.DRUGGABLE) == (float(one["drug"]) >= score.DRUGGABLE))
+        within = sum(1 for d in diffs if d <= 0.05) / len(diffs)
+        print(f"  {name:12s} {np.mean(diffs):12.3f} {within:11.1%} {sum(agree) / len(agree):16.1%}")
+
+
 # -- sweep -----------------------------------------------------------------------------------
 #: the share of a protein's residues a single pocket may line before it has swallowed the
 #: protein rather than found a cavity in it (`docs/POCKET_PLAN.md`, the second pass)
@@ -525,6 +777,11 @@ def main() -> None:
     p_run.add_argument("--under", type=int, default=Options().rejoin_under)
     p_run.add_argument("--again", action="store_true", help="redo what is already done")
     steps.add_parser("score")
+    p_drug = steps.add_parser("drug")
+    p_drug.add_argument("--fpocket", default="", help="path to the fpocket binary")
+    p_drug.add_argument("--again", action="store_true", help="redo what is already done")
+    p_site = steps.add_parser("site")
+    p_site.add_argument("--again", action="store_true", help="redo what is already done")
     p_sweep = steps.add_parser("sweep")
     p_sweep.add_argument("--hetero", default="strip", choices=["strip", "keep"])
     p_sweep.add_argument("--join", type=float, nargs="+", default=[Options().join])
@@ -533,9 +790,14 @@ def main() -> None:
     p_sweep.add_argument("--touches", type=int, nargs="+", default=[Options().rejoin_touches])
     p_sweep.add_argument("--under", type=int, nargs="+", default=[Options().rejoin_under])
     args = parser.parse_args()
-    {"fetch": step_fetch, "run": step_run, "score": step_score, "sweep": step_sweep}[args.step](
-        args
-    )
+    {
+        "fetch": step_fetch,
+        "run": step_run,
+        "score": step_score,
+        "drug": step_drug,
+        "site": step_site,
+        "sweep": step_sweep,
+    }[args.step](args)
 
 
 if __name__ == "__main__":

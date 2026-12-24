@@ -221,6 +221,14 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
   short leaves a **partial** library that the next run screens without a word: a stopped `aces` left
   470 of 1,100 compounds. It reports `cached` and the names it found but never checks them against
   the library it was asked for. Delete the file if a screen was interrupted (the stopped one was).
+- **The pocket clustering reaches further than fpocket's, and druggability is where it shows**
+  (found 2026-12-24, P3): on 1ATP both engines put a pocket on the ATP site, but ours holds 202
+  alpha spheres to fpocket's 106 and 15% of them are apolar to its 37.7%, so the site scores 0.10
+  here against fpocket's 0.93. Finding sites is unaffected and P0's gates are frozen
+  (`docs/pockets/p0-review.md`), so nothing was changed. The measurement that would settle whether
+  it is `cluster.merge_touching` or the apolar test itself: our apolar sphere share against
+  fpocket's reported *Apolar alpha sphere proportion*, pocket by pocket on the benchmark set, which
+  `scripts/review/pocket_bench.py drug` already has the plumbing for.
 - `scripts/screenshot.py` stops at `window.edit_current_structure()`, which no longer exists.
 - Edit ▸ Select All after clicking a column header stays in column mode: Delete Selection does nothing.
 - The Layout and Log buttons keep white text after switching to the light theme while running.

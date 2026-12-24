@@ -4527,8 +4527,9 @@ are left out of the search too.
   clustering's own settings are not offered: they are measured and fixed.
 
 **The Pockets pane** (**Structure ▸ Pockets**, or **View ▸ Panels ▸ Pockets**) lists what each searched protein holds,
-best first, with its volume (Å³, by Monte Carlo over its alpha spheres), how many alpha spheres
-line it, the share of those whose contact atoms are all apolar, and how many residues line it.
+best first, with how druggable it looks (**Drug**, below), its volume (Å³, by Monte Carlo over its
+alpha spheres), how many alpha spheres line it, the share of those whose contact atoms are all
+apolar, and how many residues line it.
 - **Click a pocket** to look into it: its lining residues are focused, so the camera frames the
   pocket, keeps a slab of depth around it and fades the rest, as focusing a ligand does.
 - **Surface** draws the chosen pocket's wall: the part of the protein's surface within 5 Å of the
@@ -4547,8 +4548,36 @@ line it, the share of those whose contact atoms are all apolar, and how many res
 
 **How the pockets are ranked, and what that does not say.** The ranking is the number of alpha
 spheres, the volume breaking a tie: the more of a wall a cluster covers, the more room there is
-for a ligand. It is geometry, and it says nothing about whether a drug would bind — there is no
-druggability score yet.
+for a ligand. It is geometry, and it says nothing about whether a drug would bind: that is what
+the **Drug** column is for, and it does not reorder the list.
+
+**Drug — how druggable the pocket looks**, from 0 to 1, with **0.5 the line the published model
+draws** between druggable and not. It is Schmidtke & Barril's druggability model (*J. Med. Chem.*
+**53**, 5858–5867, 2010) over three things about the pocket: how tightly its apolar alpha spheres
+pack together, how hydrophobic its lining residues are on Monera's scale (*J. Pept. Sci.* **1**,
+319–329, 1995), and how many of them are polar.
+- **It is chemsuite's reading of that model, not fpocket's number.** The papers leave two things
+  open — which residues count as polar, and what the normalization is — and both were settled by
+  measuring against fpocket's own reported scores over 739 pockets of the benchmark set. What came
+  of it: the same score to within 0.05 for 85.7% of those pockets, the same side of 0.5 for 96.2%,
+  and a tail of 9.5% that differ by more than 0.1, which neither a different normalization nor
+  refitting the model's constants explains. `docs/pockets/p3-review.md` has the measurement.
+- **A pocket's score depends on the other pockets found in the same protein**, because two of the
+  three descriptors are read against them. Searching the same protein with **Fewest Alpha Spheres**
+  lowered can move a score without the pocket itself having changed.
+- **What it was trained on**: 70 druggable and 16 nondruggable cavities of the NRDD set, with
+  decoys. It carries that set's idea of druggable and no other, so a low score means "not a site
+  this model was trained to call druggable", never "not a site". On the benchmark's own 48 ligands
+  — nucleotides, sugars, peptides and cofactors as often as drug-like — the ligand's own site
+  scores 0.104 at the median against 0.015 for the pockets around it, and passes 0.5 for 40% of
+  them; fpocket's own score behaves the same way there (0.159 and 28%).
+- **A pocket merged with its surroundings scores lower than the same pocket on its own**, because
+  its hydrophobic part is then a smaller share of a larger cluster. 1ATP's ATP site is the worked
+  example in the review: chemsuite's cluster there is twice the size of fpocket's and scores 0.10
+  where fpocket scores 0.93, the site being found either way. Where a score looks too low for a
+  site you know, look at how far the pocket reaches — **Surface** draws it — before believing it.
+- **A pocket found before chemsuite scored druggability shows —**, since a stored search is never
+  worked out again.
 
 **What it was measured on.** The 48 bound structures of the PocketPicker set (Weisel, Proschak &
 Schneider, *Chem. Cent. J.* **1**:7, 2007), against fpocket 4.2.5 built as a comparator. With the
