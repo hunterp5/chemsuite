@@ -40,6 +40,11 @@ ROOM = 1.1
 RULE = 0.25
 #: breaks in it (pixels) that do not end it
 BREAK = 10
+#: a line that touches nothing, this much of a drawing's length, at least this long and at most this
+#: thick (pixels), is a table's: cells above and below it are drawings of their own
+ALL_ALONG, LONG, THICK = 0.9, 90, 12
+#: what is left of one beside such a line is no drawing when it is smaller (pixels)
+SMALL = 20
 #: ink this close (pixels) to a molecule is of it; what is farther is its counterion if it is this
 #: large beside it, or else text
 APART = 8
@@ -81,8 +86,46 @@ def cut_out(page: np.ndarray, regions: list[Region]) -> list[Cutout]:
         top, left, low, right = box
         picture = page[top:low, left:right].copy()
         picture[~inside] = 255
-        made.setdefault((box, inside.tobytes()), Cutout(box, picture))
+        for one in _parted(Cutout(box, picture)):
+            made.setdefault((one.box, one.picture.tobytes()), one)
     return _in_reading_order(list(made.values()))
+
+
+def _parted(one: Cutout) -> list[Cutout]:
+    """*one* without the rules of a table in it, and in as many drawings as they part it into."""
+    ink = gray(one.picture) <= INK
+    parts, _ = ndimage.label(ink, structure=np.ones((3, 3)))
+    for number, (down, across) in enumerate(ndimage.find_objects(parts), 1):
+        sides = down.stop - down.start, across.stop - across.start
+        for axis in (0, 1):
+            long, thick = sides[1 - axis], sides[axis]
+            if long < max(LONG, ALL_ALONG * ink.shape[1 - axis]) or thick > THICK:
+                continue
+            picture = one.picture.copy()
+            picture[ndimage.binary_dilation(parts == number, np.ones((3, 3)), iterations=2)] = 255
+            at = (down, across)[axis]
+            halves = [np.s_[: at.start], np.s_[at.stop :]]
+            cuts = [half if axis == 0 else (np.s_[:], half) for half in halves]
+            made = [
+                _tight(picture[cut], one.box, half.start or 0, axis)
+                for cut, half in zip(cuts, halves, strict=True)
+            ]
+            whole = [half for half in made if half is not None]
+            return [piece for half in whole for piece in _parted(half)] or [one]
+    return [one]
+
+
+def _tight(picture: np.ndarray, box: tuple, start: int, axis: int) -> Cutout | None:
+    """The drawing in a part of another that begins *start* pixels into it; None for a speck."""
+    ink = gray(picture) <= INK
+    rows, columns = np.flatnonzero(ink.any(axis=1)), np.flatnonzero(ink.any(axis=0))
+    if not len(rows) or max(rows[-1] - rows[0], columns[-1] - columns[0]) < SMALL:
+        return None
+    # the gray at the edges of the ink stays
+    top, left = max(0, int(rows[0]) - 1), max(0, int(columns[0]) - 1)
+    held = picture[top : int(rows[-1]) + 2, left : int(columns[-1]) + 2]
+    down, along = box[0] + top + (start if axis == 0 else 0), box[1] + left + (start if axis else 0)
+    return Cutout((down, along, down + held.shape[0], along + held.shape[1]), held)
 
 
 def molecule(ink: np.ndarray) -> np.ndarray:

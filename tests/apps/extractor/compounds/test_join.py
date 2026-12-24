@@ -163,3 +163,15 @@ def test_the_second_half_of_a_table_has_the_scaffold_of_the_first() -> None:
     made = Joiner(found, Links(found)).joined([drawing("[1*]c1ccccc1")].__getitem__, {})
     assert [(one.label, one.key.table, one.scaffold) for one in made] == [("1", 0, 0), ("2", 1, 0)]
     assert same(made[1], "Clc1ccccc1")
+
+
+def test_an_r_whose_number_was_misread_is_the_column_left_over() -> None:
+    # Table 3 of PMC12833870: R1 was read as R7
+    scaffold = drawing("[7*]c1ccc([2*])cn1")
+    made = join([scaffold], "R1|R2", {"44": ["Me", "H"], "53": ["H", "Me"]})
+    assert same(made["44"], "Cc1ccccn1") and same(made["53"], "Cc1cccnc1")
+    assert made["44"].taken == ("R7", "R1")
+    # two that are left over, or a position of another kind, could be anything
+    assert not join([drawing("[7*]c1ccc([8*])cn1")], "R1|R2", {"1": ["Me", "H"]})["1"].smiles
+    assert not join([scaffold], "X|R2", {"1": ["CH2", "H"]})["1"].smiles
+    assert join([drawing("[1*]c1ccc([2*])cn1")], "R1|R2", {"1": ["Me", "H"]})["1"].taken is None

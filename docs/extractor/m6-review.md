@@ -17,7 +17,11 @@ another is written.
   Handedness was not compared: the scaffold's wedge to R is not read.
 - **Five documents, everything not rejected** (173 rows): every structure in the SD files reads back
   with the SMILES it was exported with. 0.3 s at most for a document.
-- The plan's other end-to-end document, US12821930, has not been run through.
+- **End to end, US12821930** (65 drawings, 215 molecules), found, linked, joined, exported and opened in
+  the table; nothing was reviewed by hand. 209 molecules read the same as the patent's own ChemDraw
+  files; four of the other six are one generic formula. Of the 33 compounds in its activity table, 32
+  come out with their data. Every structure in the SD file (164 rows) reads back the same.
+  17 is missed: its number stands at the drawing's upper corner, with no heading before it.
 
 ## Found on the way
 

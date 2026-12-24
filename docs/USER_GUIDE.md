@@ -6079,6 +6079,9 @@ row, with how many there are. The tabs are there only when a document has such a
 - **What is not clear is not joined**, and the line says why: a text that is not understood or could mean
   two things (C3H7), a position the row leaves empty, a drawn part without an open end, several scaffolds
   that fit, or a column (n) that repeats a part of the scaffold.
+- **An R number that was misread** is put right when only one can be meant: a scaffold with R7 and R2 over
+  a table with R1 and R2. **The scaffold's R7 was taken for R1** then says so on every row, until the
+  scaffold is corrected.
 - **⚠ says what to look at**: **The table says (2S,6S)** is an isomer named in words, which is not worked
   into the structure; **The same structure as 25** often means two isomers or a misread part; a text
   can also have been **read with low confidence**, and a drawn part **may have a carbon too many at its

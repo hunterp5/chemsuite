@@ -58,9 +58,27 @@ Joining 58 rows takes 0.04 s, and nothing when nothing changed.
 - **Lettering read as atoms** can be a tangle RDKit cannot write, and a larger one crashes it. It
   stopped the whole search of PMC12833870. Such a reading is now no molecule.
 
+## Better since (2026-12-24)
+
+Of the same 103 rows, 58 are joined, from 38. The new ones were compared with the page as they came,
+not in a second count against hand-typed structures.
+
+- **A wavy line read as a bond along itself** (`marks._line`): two carbons with the mark halfway and the
+  molecule square to them. This was the carbon too many of 24 in PMC12990037 and of 32 and 34 in
+  PMC12833870.
+- **A wavy line read as a molecule of its own** beside the drawing now opens the drawing at the nearest
+  atom, instead of becoming the open end itself.
+- **A short rule between two cells**, as long as the drawings it touches, joined them into one
+  (`cutout._parted`). It changes 7 cutouts on 47 pages, all in PMC12833870, all rightly.
+- **An R number that was misread** (R7 for R1, the whole of PMC12833870's Table 3): when one numbered R of
+  the only scaffold has no column and one R column has no position, they are taken for each other, with
+  a note to check it.
+- PMC12990037's Table 2 scaffold has a double bond read on R4 instead of Z. Corrected by hand, 12 of its
+  rows join.
+
 ## Known limits
 
-- **A joined compound can be wrong without a flag**, as 23 and 24 of PMC12990037 are. Each drawn part has
+- **A joined compound can be wrong without a flag**, as 23 of PMC12990037 is. Each drawn part has
   to be compared with its picture, which is why a compound cannot be accepted before its parts are.
 
 - **A wedge that is not read is lost for every compound.** The one to R in Table 2's scaffold was read

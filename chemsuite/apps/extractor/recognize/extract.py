@@ -52,9 +52,9 @@ log = logging.getLogger(__name__)
 
 #: smaller drawings (pixels at 300 dpi) are specks
 SMALLEST = 20
-#: cleared around what is already read, and the ink that is too little to hold text (pixels)
+#: cleared around what is already read, and the ink that is too little for one digit (pixels)
 AROUND = 10
-LITTLE = 300
+LITTLE = 40
 #: gives the drawings at a place
 Search = Callable[[int], list[Structure]]
 

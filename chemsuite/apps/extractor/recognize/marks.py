@@ -44,6 +44,11 @@ ROOM = 16
 NEAR = 0.9
 #: loose carbons this close to a mark (bond lengths) are pieces of its line
 CRUMBS = 2.0
+#: a line that was read apart from the molecule is on the atom within this many bond lengths
+ACROSS = 1.4
+#: a bond with a mark this close to its middle (bond lengths) and this square (degrees) to the way
+#: to the molecule is the mark's line; what is this close to the bond (bond lengths) is of it
+MIDDLE, SQUARE, ASIDE = 0.25, 65, 0.2
 
 
 class Marks:
@@ -95,6 +100,7 @@ def _ink(picture: np.ndarray, bond: float) -> tuple[np.ndarray, np.ndarray]:
 def opened(reading: Reading, marks: list[tuple[float, float]], shape: float) -> Reading:
     """The reading with its marked ends as attachment points (``*``). *shape* is the picture's
     width over its height. A mark in the middle of a molecule changes nothing."""
+    reading, marks = _without_lines(reading, marks, shape)
     if not marks:
         return reading
     size = np.array([shape, 1.0])
@@ -103,23 +109,98 @@ def opened(reading: Reading, marks: list[tuple[float, float]], shape: float) -> 
     for first, second, kind in reading.bonds:
         beside[first][second] = beside[second][first] = kind
     lengths = [np.hypot(*(places[a] - places[b])) for a, b, _ in reading.bonds]
-    reach = NEAR * float(np.median(lengths)) if lengths else np.inf
+    usual = float(np.median(lengths)) if lengths else np.inf
+    from_marks = [np.hypot(*(places - np.array(mark) * size).T) for mark in marks]
+    near = np.any([far <= CRUMBS * usual for far in from_marks], axis=0)
+    crumbs = _crumbs(near, reading.labels, beside)
     ends, gone = set(), set()
+    added: list[tuple[tuple[float, float], int]] = []
+    for mark, far in zip(marks, from_marks, strict=True):
+        order = [atom for atom in np.argsort(far).tolist() if far[atom] <= ACROSS * usual]
+        whole = [atom for atom in order if atom not in crumbs]
+        close = [atom for atom in order if far[atom] <= NEAR * usual]
+        # an end of the molecule before one of the line's own pieces
+        found = _end([a for a in close if a not in crumbs], reading.labels, beside)
+        if found is None and len(whole) < len(order) and whole:
+            added.append((mark, whole[0]))
+            continue
+        found = found or _end(close, reading.labels, beside)
+        if found is not None:
+            ends.add(found[0])
+            gone |= found[1]
+    if ends or added:
+        gone |= crumbs - ends
+    return _with_ends(_without(reading, ends - gone, gone, shape), reading, added, gone, shape)
+
+
+def _without_lines(
+    reading: Reading, marks: list[tuple[float, float]], shape: float
+) -> tuple[Reading, list[tuple[float, float]]]:
+    """The reading with an open end for each mark whose line was read as a bond that lies along it
+    and hangs on the molecule, and the marks that are left."""
+    left = []
     for mark in marks:
-        far = np.hypot(*(places - np.array(mark) * size).T)
-        for atom in np.argsort(far).tolist():
-            if far[atom] > reach:
-                break
-            tips = _tips(atom, reading.labels, beside)
-            if tips is not None:
-                ends.add(atom)
-                gone.update(tips)
-                break
-    if ends:
-        near = [np.hypot(*(places - np.array(mark) * size).T) <= reach / NEAR * CRUMBS
-                for mark in marks]  # fmt: skip
-        gone |= _crumbs(np.any(near, axis=0), reading.labels, beside) - ends
-    return _without(reading, ends - gone, gone, shape)
+        found = _line(reading, mark, shape)
+        if found is None:
+            left.append(mark)
+            continue
+        line, atom = found
+        after = _without(reading, set(), line, shape)
+        reading = _with_ends(after, reading, [(mark, atom)], line, shape)
+    return reading, left
+
+
+def _line(reading: Reading, mark: tuple[float, float], shape: float) -> tuple[set[int], int] | None:
+    """The carbons that are the line of *mark*, and the one atom they hang on."""
+    if not reading.bonds:
+        return None
+    size = np.array([shape, 1.0])
+    places = (np.array(reading.places) - mark) * size  # seen from the mark
+    far = np.hypot(*places.T)
+    usual = float(np.median([np.hypot(*(places[a] - places[b])) for a, b, _ in reading.bonds]))
+    for a, b, _ in reading.bonds:
+        if np.hypot(*(places[a] + places[b])) / 2 > MIDDLE * usual:
+            continue
+        along = places[b] - places[a]
+        share = np.clip((places - places[a]) @ along / max(float(along @ along), 1e-9), 0, 1)
+        aside = np.hypot(*(places - places[a] - share[:, None] * along).T)
+        line = set(np.flatnonzero(aside <= ASIDE * usual).tolist())
+        on = {n for one, other, _ in reading.bonds
+              for m, n in ((one, other), (other, one)) if m in line and n not in line}  # fmt: skip
+        if len(on) != 1 or any(reading.labels[i] != "C" for i in line):
+            continue
+        (atom,) = on
+        across = abs(float(along @ places[atom])) / max(float(np.hypot(*along) * far[atom]), 1e-9)
+        if far[atom] <= ACROSS * usual and across <= np.cos(np.radians(SQUARE)):
+            return line, atom
+    return None
+
+
+def _end(atoms: list[int], labels: tuple[str, ...], beside: dict) -> tuple[int, set[int]] | None:
+    """The first of *atoms* that may be the open end, with what is beyond it."""
+    for atom in atoms:
+        tips = _tips(atom, labels, beside)
+        if tips is not None:
+            return atom, tips
+    return None
+
+
+def _with_ends(
+    reading: Reading, before: Reading, added: list[tuple[tuple[float, float], int]],
+    gone: set[int], shape: float,
+) -> Reading:  # fmt: skip
+    """The reading with an open end more at each mark in *added*, on the atom that had that number
+    *before* those *gone* were taken out."""
+    kept = [i for i in range(len(before.labels)) if i not in gone]
+    added = [(mark, kept.index(atom)) for mark, atom in added if atom not in gone]
+    if not added:
+        return reading
+    count = len(reading.labels)
+    labels = (*reading.labels, *["*"] * len(added))
+    places = (*reading.places, *(mark for mark, _ in added))
+    bonds = (*reading.bonds, *((atom, count + i, SINGLE) for i, (_, atom) in enumerate(added)))
+    return replace(reading, labels=labels, places=places, bonds=bonds,
+                   smiles=smiles_from(labels, places, bonds, shape))  # fmt: skip
 
 
 def _crumbs(near: np.ndarray, labels: tuple[str, ...], beside: dict) -> set[int]:

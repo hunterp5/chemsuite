@@ -70,3 +70,20 @@ def test_a_number_that_stands_alone_is_not_the_molecule() -> None:
     found = molecule(ink)
     assert found[ink][-1] and found[100, 130] and not found[40:60, 60:70].any()
     assert not molecule(np.zeros((9, 9), bool)).any()
+
+
+def test_a_rule_as_long_as_the_drawings_it_joined_parts_them() -> None:
+    # PMC12833870's Table 2: a short rule between two cells, found as one drawing with both
+    lines = [ONE, [(90, 246), (260, 246)], [(100, 260), (150, 290), (200, 260), (250, 290)]]
+    picture = page(*lines)
+    found = cut_out(picture, [region(195, 85, 295, 265)])
+    assert len(found) == 2 and found[0].box[2] < 246 < found[1].box[0]
+    for one in found:
+        top, left, low, right = one.box
+        assert (one.picture == picture[top:low, left:right]).all()
+
+
+def test_a_long_bond_of_a_drawing_is_not_a_rule() -> None:
+    joined = page([(100, 200), (300, 200)], [(100, 200), (100, 240)], [(300, 200), (300, 240)])
+    (found,) = cut_out(joined, [region(195, 95, 245, 305)])
+    assert found.box[2] - found.box[0] > 40

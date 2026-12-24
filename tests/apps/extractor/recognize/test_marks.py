@@ -71,3 +71,33 @@ def test_a_group_written_twice_at_one_place_is_one() -> None:
     assert after.labels == ("C", "[X]", "O") and after.smiles == "C*O"
     carbons = Reading(("C", "C", "O", "C"), places, ((0, 1, 1), (3, 2, 1)), "CC.CO", 0.7)
     assert without_doubles(carbons, 1.0) is carbons
+
+
+def test_a_wave_read_apart_from_the_molecule_opens_the_molecule() -> None:
+    # the isoxazoles of PMC12990037's Table 2: the wave is a molecule of its own beside a methyl
+    read = reading("CCCCO", [(0.17, 0.0), (0.06, 0.4), (0.0, 0.1), (0.3, 0.3), (0.6, 0.2)],
+                   [(0, 1), (2, 3), (3, 4)], "CC.CCO")  # fmt: skip
+    after = opened(read, [(0.13, 0.17)], 1.0)
+    assert after.smiles == "*CO" and "." not in after.smiles
+
+
+def test_a_wave_read_apart_beside_an_atom_with_no_end_adds_one() -> None:
+    # benzoates and rings: the nearest atom of the molecule has two neighbors already
+    read = reading("CCCON", [(0.0, 0.0), (0.05, 0.3), (0.3, 0.2), (0.6, 0.1), (0.35, 0.5)],
+                   [(0, 1), (2, 3), (2, 4)], "CC.NCO")  # fmt: skip
+    after = opened(read, [(0.05, 0.15)], 1.0)
+    assert after.smiles == "*C(N)O"
+    assert after.places[after.labels.index("*")] == (0.05, 0.15)
+
+
+def test_a_wave_read_as_a_bond_along_it_is_not_two_carbons() -> None:
+    # the quinoline of PMC12833870's 42: the wave's two ends hang on the ring's atom as a chain
+    read = reading("CCCCO", [(0.8, 0.0), (0.8, 0.4), (0.8, 0.0), (0.45, 0.2), (0.1, 0.0)],
+                   [(0, 1), (1, 2), (2, 3), (3, 4)], "CCCCO")  # fmt: skip
+    assert opened(read, [(0.8, 0.2)], 1.0).smiles == "*CO"
+
+
+def test_a_wave_across_a_bond_keeps_the_atom_after_it() -> None:
+    read = reading("CCCO", [(0.0, 0.2), (0.35, 0.0), (0.7, 0.2), (1.05, 0.0)],
+                   [(0, 1), (1, 2), (2, 3)], "CCCO")  # fmt: skip
+    assert opened(read, [(0.17, 0.1)], 1.0).smiles == "*CCO"

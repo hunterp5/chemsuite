@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from chemsuite.apps.extractor.pages.source import PDF, USPTO, Source, SourceError
@@ -60,6 +61,14 @@ def test_a_name_under_a_drawing_is_found_once(monkeypatch) -> None:
     found = extract(SOURCE, None)
     assert found.structures[0].name == "12a" and found.told == {0, 1, 2} and len(looked) == 3
     assert extract(SOURCE, None, found) == found and len(looked) == 3
+
+
+def test_one_digit_is_enough_ink_to_be_read() -> None:
+    # the 8 alone under a molecule of US12821930
+    rest = np.full((60, 60, 3), 255, np.uint8)
+    assert not job._has_text(rest)
+    rest[20:41, 30:33] = 0  # a 1
+    assert job._has_text(rest)
 
 
 def test_a_patents_molecules_are_named_by_its_headings() -> None:

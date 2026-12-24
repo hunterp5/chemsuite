@@ -132,6 +132,8 @@ def _notes(
     if one.problem:
         return (one.problem,)
     notes = []
+    if one.taken:
+        notes.append(f"The scaffold's {one.taken[0]} was taken for {one.taken[1]}")
     if one.isomer:
         notes.append(f"The table says {one.isomer}")
     if others := [name for name in twins[one.key[:2], one.smiles] if name != one.label]:

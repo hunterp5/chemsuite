@@ -43,6 +43,7 @@ from .links import CellKey, Links
 _NAME = r"(?:R|X|Y|Z|W|V|Q|L|A|B|HetAr|Het|Ar)(?:\d{1,2}[a-z]?|[a-d]|['′]{1,2})?"
 _HEAD = re.compile(rf"-?({_NAME})(?:\s*(?:groups?|substituents?))?$|.*\(({_NAME})\)$")
 #: how often a part of the scaffold is repeated, which is not drawn as an atom
+_NUMBERED = re.compile(r"R\d{1,2}")
 _REPEATS = re.compile(r"[mnpq]\d?$")
 #: names of positions that are also elements no compound of a table has
 _ELEMENTS = frozenset({"V", "W", "Y", "U"})
@@ -91,6 +92,8 @@ class Joined:
     problem: str = ""
     #: which isomer the table says it is, which is not worked into the structure
     isomer: str = ""
+    #: the position the scaffold was read with and the column it was taken for: R7, R1
+    taken: tuple[str, str] | None = None
 
     @property
     def structures(self) -> tuple[int, ...]:
@@ -209,6 +212,7 @@ class Joiner:
         scaffolds = [at for at in over if _has_ends(drawings(at))]
         if not scaffolds and not drawn:
             return []
+        taken = _misread(scaffolds, table.columns, drawings)
         made = []
         for at, row in enumerate(table.rows):
             key = RowKey(table.place, number, at)
@@ -224,11 +228,32 @@ class Joiner:
             isomer = next((cell.text for cell in row.cells
                            if substituents.is_stereo(cell.text)), "")  # fmt: skip
             repeats = [head for head in table.columns if _REPEATS.match(head)]
-            begun = Joined(key, row.label, table.title, None, parts, isomer=isomer)
+            begun = Joined(key, row.label, table.title, None, parts, isomer=isomer,
+                           taken=taken)  # fmt: skip
             one = _join(begun, scaffolds, repeats, opened)
             self._made[key] = state, one
             made.append(one)
         return made
+
+
+def _misread(
+    scaffolds: list[int], columns: tuple[str, ...], drawings: Drawings
+) -> tuple[str, str] | None:
+    """The one numbered R of a table's only scaffold that has no column, and the one column that has
+    no position: the same R, with its number misread."""
+    if len(scaffolds) != 1 or (drawing := drawings(scaffolds[0])) is None:
+        return None
+    try:
+        there = {end.name for end in _Open(drawing).ends}
+    except NotJoined:
+        return None
+    heads = {name for head in columns if (name := named(head))}
+    lone, free = there - heads, heads - there
+    if len(lone) == len(free) == 1:
+        (name,), (head,) = lone, free
+        if _NUMBERED.fullmatch(name) and _NUMBERED.fullmatch(head):
+            return name, head
+    return None
 
 
 def _is_rest(table: Table, last: Table) -> bool:
@@ -268,7 +293,7 @@ def _join(
             problems.append(f"Scaffold: {error}")
             continue
         try:
-            fits.append((at, scaffold, _matched(scaffold.ends, one.parts)))
+            fits.append((at, scaffold, _matched(scaffold.ends, one.parts, one.taken)))
         except NotJoined as error:
             problems.append(str(error))
     if not scaffolds:
@@ -289,7 +314,9 @@ def _join(
         return replace(one, problem=str(error))
 
 
-def _matched(ends: list[_End], parts: tuple[Part, ...]) -> list[tuple[Part, str]]:
+def _matched(
+    ends: list[_End], parts: tuple[Part, ...], taken: tuple[str, str] | None = None
+) -> list[tuple[Part, str]]:
     """Each part that the row has with the name of its position on the scaffold."""
     left = {end.name for end in ends}
     filled = [p for p in parts if p.drawn is not None or p.cell.drawn
@@ -297,6 +324,8 @@ def _matched(ends: list[_End], parts: tuple[Part, ...]) -> list[tuple[Part, str]
     pairs, over = [], []
     for part in filled:
         name = named(part.head)
+        if taken and name == taken[1]:
+            name = taken[0]
         if name and name in left:
             left.discard(name)
             pairs.append((part, name))
