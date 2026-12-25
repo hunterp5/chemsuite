@@ -2705,9 +2705,16 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    screen position, which differs in a grid. Panning 12 panes takes 24 ms at 5,000 points and
    32 ms at 50,000 (Mac). Not built: a second split column, a number column (numeric cluster IDs
    included), and Heatmap, GTM and the map and network kinds.
-6. **Error bars on Scatter and Line** (SD, SEM or 95% CI from replicates, or from a column);
-   **several Y columns and a second Y axis**; **marker shapes** by a column (the last two
-   moved here from §5).
+6. ✅ **Error bars, several Y columns and marker shapes** (done 2026-12-25), on Scatter and Line;
+   shapes on MedChem and Observed vs Predicted too. Error bars are SD, SEM or 95% CI over the rows
+   with the same X or a shared value of a column, drawn with the mean over the faded rows, or each
+   row's own from a column (`apps/table/plotdata/replicates.py`, `apps/table/plots/error_bars.py`).
+   The second Y axis is not a second view: its values are drawn rescaled onto the left axis
+   (`apps/table/plotdata/several_y.py`) and `apps/table/plots/right_axis.py` labels them in their
+   own units, so that hits, selection, cards, panes and export work as before. At 50,000 points a
+   pan step takes 15 ms with shapes, 25 ms with 5,000 means and up to 27 ms with two axes (Mac).
+   Not built: error bars on MedChem and Observed vs Predicted, SEM or CI on the Bar Chart,
+   asymmetric bars, a log scale on one Y axis only, and colors or shapes picked by hand.
 7. **The rest of the shared settings**: point labels from a column, placed without overlap;
    reference lines and bands with text notes, and a confidence band on fits; axis control
    (fixed range, reversed, number format); export to PDF with size and DPI, and copy to the

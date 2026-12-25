@@ -13,7 +13,7 @@ application's is in [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md).
 1. **CYP inhibition** (phase C below): a feature already half in the user's hands.
 2. **Report export**: slides and PDF of compound cards. High visibility, no new science.
 3. **Import from Database**, approved and unstarted, then ChEMBL and PubChem.
-4. **The rest of the plots** (items 6–10 below), a phase at a time.
+4. **The rest of the plots** (items 7–10 below), a phase at a time.
 5. **The polish list**, as a run of small changes.
 
 Packaging outranks all of them and is not this file's (see [ROADMAP.md](ROADMAP.md)).
@@ -64,13 +64,10 @@ Packaging outranks all of them and is not this file's (see [ROADMAP.md](ROADMAP.
   option (MIT, but Java, so an external interpreter as AiZynthFinder has, or a port). Structure to
   name is declined, below.
 
-## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–5 done)
+## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–6 done)
 
 In this order; each big phase starts in plan mode.
 
-6. **Error bars on Scatter and Line** (SD, SEM or 95% CI from replicates, or from a column);
-   **several Y columns and a second Y axis** (`spec.y` is one column; only Radar takes a set);
-   **marker shapes** by a column (one shape for every series today).
 7. **The rest of the shared settings**: point labels from a column, placed without overlap;
    reference lines and bands with text notes, and a confidence band on fits; axis control (fixed
    range, reversed, number format); export to PDF with size and DPI, and copy to the clipboard;

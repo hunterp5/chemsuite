@@ -60,17 +60,21 @@ def curves(panel):
     return [i for i in panel.renderer.errors._bars if isinstance(i, pg.PlotCurveItem)]
 
 
+def alphas(panel) -> set[int]:
+    return {layer.opts["brush"].color().alpha() for layer in panel.renderer._layers}
+
+
 def test_the_mean_stands_over_its_faded_replicates(panel) -> None:
     panel.set_spec(error_bars="sd")
     means = panel.renderer.errors.means
     assert means.x.tolist() == [1, 10, 100] and means.y.tolist() == [6, 20, 50]
     (bars,) = curves(panel)
     assert bars.xData.tolist() == [1, 1, 10, 10] and bars.yData.tolist() == [5, 7, 10, 30]
-    assert all(layer.opacity() == pytest.approx(0.4) for layer in panel.renderer._layers)
+    assert alphas(panel) == {80}
     assert "3 means ± SD (1 of one row, without a bar)" in panel.summary.text()
     panel.set_spec(error_bars=None)
     assert panel.renderer.errors.means is None and not curves(panel)
-    assert all(layer.opacity() == 1 for layer in panel.renderer._layers)
+    assert alphas(panel) == {200}
 
 
 def test_clicking_a_mean_selects_its_rows_and_a_replicate_only_itself(panel) -> None:
@@ -134,7 +138,7 @@ def test_error_bars_from_a_column(panel) -> None:
     # no bar for a blank or a negative value
     assert bars.yData.tolist() == [4, 6, 5.5, 6.5, 10, 30, -10, 70, 45, 55]
     assert panel.renderer.errors.means is None
-    assert all(layer.opacity() == 1 for layer in panel.renderer._layers)
+    assert alphas(panel) == {200}
     panel.set_spec(log_y=True)
     (bars,) = curves(panel)
     assert (10 ** bars.yData[6:8]).tolist() == pytest.approx([30, 70]), "no end below zero"

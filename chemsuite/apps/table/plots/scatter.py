@@ -41,6 +41,7 @@ from chemsuite.apps.table.plotdata.data import (
 from chemsuite.apps.table.plotdata.geometry import box_mask, lasso_mask, nearest
 from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.replicates import SPREADS, Replicates, replicates
+from chemsuite.apps.table.plotdata.several_y import AS_IS, SeveralY, several_y
 from chemsuite.apps.table.plotdata.stats import (
     mean_by_x,
 )
@@ -56,6 +57,7 @@ from chemsuite.apps.table.plotdata.style import (
 from .error_bars import ErrorBars
 from .fit_lines import NEUTRAL, draw_fits
 from .legend import Categories, ColorScale, PlotLegend, Section, size_scale
+from .right_axis import RightAxis
 from .scatter_item import ScatterItem
 from .shapes import CIRCLE, point_shapes
 from .spec import Hover, PlotSpec
@@ -63,7 +65,7 @@ from .spec import Hover, PlotSpec
 SCALE_STEPS = 24
 POINT_SIZE = 7.0
 REPLICATE_SIZE = 5.0  # behind the means of error bars
-FADED = 0.4  # and their opacity
+FADED = 80  # and their alpha: an SVG keeps a color's, not an item's opacity
 HIGHLIGHT = (230, 70, 20)
 DIMMED = 0.3  # opacity of unselected points while something is selected
 HOVER_RADIUS = 10.0
@@ -122,6 +124,9 @@ class ScatterRenderer:
         self.spec = PlotSpec()
         self._color_values: np.ndarray | None = None
         self._color_labels: list[str] | None = None
+        self._category_colors: list[tuple[int, int, int]] = []
+        #: the points when several Y columns are drawn: *oids* may then repeat
+        self.several: SeveralY | None = None
         #: the rows of every pane when this draws one of a split plot (:mod:`.trellis`): the
         #: categories, groups and bins are theirs, so that the panes agree
         self.whole: np.ndarray | None = None
@@ -136,6 +141,8 @@ class ScatterRenderer:
             self.plot.removeItem(layer)
         self._layers = []
         self.errors.clear()
+        self.several = None
+        self.plot.hideAxis("right")
         if self._overlay.scene() is not None:
             self.plot.removeItem(self._overlay)
         for line in self._fit_lines:
@@ -159,27 +166,56 @@ class ScatterRenderer:
         if guide is not None and not (spec.x in table and spec.y in table):
             needed = " and ".join(c for c in (spec.x, spec.y) if c not in table)
             return f"No {needed} column: use Plot ▸ MedChem ▸ {guide.title}…"
-        data = xy(table, spec.x, spec.y, oids, log_x=spec.log_x, log_y=spec.log_y)
-        self.oids, self.x, self.y = data.oids, data.x, data.y
+        parts = self._place_points(table, spec, oids)
         self._draw_guide(guide)
         self._draw_points(table, spec)
         summed = self._draw_errors(table, spec)
         self.plot.setLabel("bottom", spec.x)
-        self.plot.setLabel("left", spec.y)
-        parts = [f"{len(self.oids):,} points"]
-        if data.missing:
-            parts.append(f"{data.missing:,} rows without both values")
-        parts += below_zero(data.nonpositive) + summed
+        self.plot.setLabel("left", ", ".join(c for c in spec.ys if c not in spec.right_y))
+        parts += summed
         if spec.fit:
             parts.extend(self._draw_fits(spec))
             parts += ["fitted to the log₁₀ values"] if spec.log_x or spec.log_y else []
         return " · ".join(parts)
 
+    def _place_points(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> list[str]:
+        """Where the rows' points are, and the right axis when it is used; the status's part."""
+        if not spec.several:
+            data = xy(table, spec.x, spec.y, oids, log_x=spec.log_x, log_y=spec.log_y)
+            self.oids, self.x, self.y = data.oids, data.x, data.y
+            parts = [f"{len(self.oids):,} points"]
+            if data.missing:
+                parts.append(f"{data.missing:,} rows without both values")
+            return parts + below_zero(data.nonpositive)
+        found = self.several = several_y(
+            table,
+            spec.x,
+            (spec.y, *spec.more_y),
+            spec.right_y,
+            oids,
+            self.whole,
+            log_x=spec.log_x,
+            log_y=spec.log_y,
+        )
+        self.oids, self.x, self.y = found.oids, found.x, found.placed
+        axis = self.plot.getAxis("right")
+        if spec.right_y and isinstance(axis, RightAxis):
+            self.plot.showAxis("right")
+            axis.setLabel(spec.right_label or ", ".join(spec.right_y))
+            axis.setLogMode(spec.log_y)
+            axis.follow(found.placing)
+        parts = [f"{len(self.oids):,} points of {len(found.names)} columns"]
+        if found.missing:
+            parts.append(f"{found.missing:,} without both values")
+        if found.nonpositive:
+            parts.append(f"{found.nonpositive:,} at or below zero left out (log axis)")
+        return parts
+
     def _draw_points(self, table: Table, spec: PlotSpec) -> None:
         """The points at :attr:`x`, :attr:`y` (of :attr:`oids`), colored and sized by *spec*,
         then the selection overlay."""
         n = len(self.oids)
-        self.point_size = REPLICATE_SIZE if spec.error_bars in SPREADS else POINT_SIZE
+        self.point_size = REPLICATE_SIZE if self._averaged else POINT_SIZE
         self.sizes = (
             marker_sizes(numbers(table, spec.size, self.oids), *spec.point_sizes, *spec.size_range)
             if spec.size
@@ -196,7 +232,10 @@ class ScatterRenderer:
             self._legend_sections += [sizes] if sizes is not None else []
         self.shapes = None
         if spec.shape and spec.shape in table:
-            self.shapes, section = point_shapes(table, spec.shape, self.oids, self.whole)
+            among = self.whole
+            if among is None and self.several is not None:
+                among = np.unique(self.oids)  # the legend counts rows, not points
+            self.shapes, section = point_shapes(table, spec.shape, self.oids, among)
             colored = [s for s in self._legend_sections if isinstance(s, Categories)]
             if spec.shape == spec.color and len(colored[0].items) == len(section.items):
                 self._legend_sections.remove(colored[0])  # the column is explained once
@@ -217,8 +256,8 @@ class ScatterRenderer:
                 y=self.y[mask],
                 # one size for all points is much faster than an array of equal sizes
                 size=self.sizes[mask] if spec.size else self.point_size,
-                pen=ink().outline,
-                brush=brush(rgb),
+                pen=self._outline(),
+                brush=self._fill(rgb),
                 pxMode=True,
                 name=label,
             )
@@ -226,12 +265,23 @@ class ScatterRenderer:
             self._layers.append(layer)
         self.plot.addItem(self._overlay)
 
+    @property
+    def _averaged(self) -> bool:
+        """Whether the points stand behind the means of error bars."""
+        return self.spec.error_bars in SPREADS
+
+    def _outline(self):
+        return None if self._averaged else ink().outline
+
+    def _fill(self, rgb: tuple[int, int, int]):
+        return brush(rgb, FADED) if self._averaged else brush(rgb)
+
     def _draw_as_one(self, groups: list, sized: bool) -> None:
         """The points as one layer (or one per shape) with a brush each: a layer per color step
         costs more to draw than the points do in a pane of few, or when each is cut by shape."""
         brushes = np.empty(len(self.oids), dtype=object)
         for mask, rgb, _label in groups:
-            brushes[mask] = brush(rgb)
+            brushes[mask] = self._fill(rgb)
         shapes = np.full(len(self.oids), CIRCLE) if self.shapes is None else self.shapes
         for shape in dict.fromkeys(shapes.tolist()):
             mask = shapes == shape
@@ -240,7 +290,7 @@ class ScatterRenderer:
                 y=self.y[mask],
                 size=self.sizes[mask] if sized else self.point_size,
                 symbol=shape,
-                pen=ink().outline,
+                pen=self._outline(),
                 brush=brushes[mask],
                 pxMode=True,
             )
@@ -254,10 +304,11 @@ class ScatterRenderer:
             return []
         colors, color_of = [ink().strong], np.zeros(len(self.oids), dtype=np.int64)
         if self._color_codes is not None and self._color_labels is not None:
-            labels = enumerate(self._color_labels)
-            colors = [category_color(code, label, special=SPECIAL) for code, label in labels]
+            colors = self._category_colors
             color_of = self._color_codes
         if spec.error_bars == "column":
+            if self.several is not None:
+                return ["error bars from a column need a single Y column"]
             if not spec.error_column or spec.error_column not in table:
                 return ["choose a column for the error bars"]
             error = numbers(table, spec.error_column, self.oids)
@@ -282,8 +333,6 @@ class ScatterRenderer:
             means.mean(self.sizes) if spec.size else None,
             HIGHLIGHT,
         )
-        for layer in self._layers:
-            layer.setOpacity(FADED)
         alone = int((means.n == 1).sum())
         note = f"{len(means.n):,} means ± {SPREADS[spec.error_bars]}"
         return [f"{note} ({alone:,} of one row, without a bar)" if alone else note]
@@ -357,15 +406,25 @@ class ScatterRenderer:
             groups = [(np.ones(len(self.x), dtype=np.bool_), NEUTRAL, None)]
         else:
             groups = [
-                (self._color_codes == code, category_color(code, label, special=SPECIAL), label)
-                for code, label in enumerate(self._color_labels)
+                (self._color_codes == code, rgb, label)
+                for code, (rgb, label) in enumerate(
+                    zip(self._category_colors, self._color_labels, strict=True)
+                )
             ]
-        lines, notes = draw_fits(self.plot, self.x, self.y, groups, spec.fit_model, spec.fit_degree)
+        y, placings = self.y, None
+        if self.several is not None:
+            y = self.several.y
+            placings = [self.several.placing_of(code) for code in range(len(groups))]
+        lines, notes = draw_fits(
+            self.plot, self.x, y, groups, spec.fit_model, spec.fit_degree, placings
+        )
         self._fit_lines.extend(lines)
         return notes
 
     def _groups(self, table: Table, spec: PlotSpec):
         n = len(self.oids)
+        if self.several is not None:
+            return self._columns_as_groups(self.several)
         if not spec.color or spec.color not in table:
             return [(np.ones(n, dtype=np.bool_), DEFAULT_COLOR, None)]
         if table.kind(spec.color) == NUMBER:
@@ -382,10 +441,13 @@ class ScatterRenderer:
         cats = categories(table, spec.color, self.oids, among=self.whole)
         self._color_labels = cats.labels
         self._color_codes = cats.codes
+        self._category_colors = [
+            category_color(code, label, special=SPECIAL) for code, label in enumerate(cats.labels)
+        ]
         groups = [
             (
                 cats.codes == code,
-                category_color(code, label, special=SPECIAL),
+                self._category_colors[code],
                 f"{label} ({cats.counts[code]:,})",
             )
             for code, label in enumerate(cats.labels)
@@ -393,6 +455,20 @@ class ScatterRenderer:
         items = tuple((rgb, label) for _mask, rgb, label in groups)
         self._legend_sections.append(Categories(spec.color, items))
         return groups
+
+    def _columns_as_groups(self, several: SeveralY) -> list:
+        """A color for each Y column: from here on they are the points' categories."""
+        self._color_labels, self._color_codes = list(several.names), several.series
+        self._category_colors = [
+            category_color(code, name, special=()) for code, name in enumerate(several.names)
+        ]
+        labels = [
+            name if code < several.left else f"{name} (right axis)"
+            for code, name in enumerate(several.names)
+        ]
+        items = tuple(zip(self._category_colors, labels, strict=True))
+        self._legend_sections.append(Categories("Y", items))
+        return [(several.series == code, rgb, name) for code, (rgb, name) in enumerate(items)]
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
         chosen = (
@@ -408,17 +484,19 @@ class ScatterRenderer:
         self._overlay.setData(x=self.x[mask], y=self.y[mask], size=size, symbol=shapes)
         opacity = DIMMED if any_chosen(chosen, self.oids, self.whole) else 1.0
         self.errors.show_selection(mask, opacity)
-        if self.errors.means is not None:
-            opacity *= FADED
         for layer in self._layers:
             layer.setOpacity(opacity)
 
     # -- hits -----------------------------------------------------------------------------------
     def hit_box(self, x0: float, y0: float, x1: float, y1: float) -> np.ndarray:
-        return self.oids[box_mask(self.x, self.y, x0, x1, y0, y1)]
+        return self._rows(box_mask(self.x, self.y, x0, x1, y0, y1))
 
     def hit_lasso(self, polygon: np.ndarray) -> np.ndarray:
-        return self.oids[lasso_mask(self.x, self.y, polygon)]
+        return self._rows(lasso_mask(self.x, self.y, polygon))
+
+    def _rows(self, hit: np.ndarray) -> np.ndarray:
+        """The rows of the points *hit*, each once."""
+        return self.oids[hit] if self.several is None else np.unique(self.oids[hit])
 
     def _nearest(self, x: float, y: float, sx: float, sy: float) -> int | None:
         return nearest(self.x, self.y, x, y, sx, sy, HOVER_RADIUS)
@@ -439,13 +517,17 @@ class ScatterRenderer:
         """A mean: what its rows share, its value and spread, and how many they are."""
         spec, means = self.spec, self.errors.means
         first = int(means.first[i])
+        y, placing = spec.y, AS_IS
+        if self.several is not None:
+            code = int(self.several.series[first])
+            y, placing = self.several.names[code], self.several.placing_of(code)
         named = spec.replicates if spec.replicates in table else spec.color
         shared = named in table and (named == spec.replicates or self._color_codes is not None)
         title = table.cell(named, int(self.oids[first])) if shared else ""
         lines = []
         for name, value, half, log in (
             (spec.x, means.x[i], means.dx[i], spec.log_x),
-            (spec.y, means.y[i], means.dy[i], spec.log_y),
+            (y, placing.value(means.y[i]), means.dy[i] / placing.slope, spec.log_y),
         ):
             text = f"{name}: {shown_value(value, log):.4g}"
             if np.isfinite(half) and log:  # the bar is not as long on both sides
@@ -465,9 +547,12 @@ class ScatterRenderer:
             return None
         oid = int(self.oids[i])
         spec = self.spec
-        lines = [f"{spec.x}: {table.cell(spec.x, oid)}", f"{spec.y}: {table.cell(spec.y, oid)}"]
+        lines = [
+            f"{spec.x}: {table.cell(spec.x, oid)}",
+            *(f"{y}: {table.cell(y, oid)}" for y in spec.ys),
+        ]
         for extra in dict.fromkeys((spec.error_column, spec.color, spec.size, spec.shape)):
-            if extra and extra in table and extra not in (spec.x, spec.y):
+            if extra and extra in table and extra not in (spec.x, *spec.ys):
                 lines.append(f"{extra}: {table.cell(extra, oid)}")
         return Hover(oid, "", tuple(lines))
 
@@ -492,8 +577,7 @@ class LineRenderer(ScatterRenderer):
             return status
         if self._color_codes is not None and self._color_labels is not None:
             groups = [
-                (self._color_codes == code, category_color(code, label, special=SPECIAL))
-                for code, label in enumerate(self._color_labels)
+                (self._color_codes == code, rgb) for code, rgb in enumerate(self._category_colors)
             ]
         else:
             groups = [(np.ones(len(self.oids), dtype=np.bool_), DEFAULT_COLOR)]

@@ -1398,13 +1398,14 @@ This name is the pane's, and is not drawn on the plot. To put a title on the plo
 Click the **cog** in the plot's header for its settings. Changes apply immediately.
 
 The table lists the main kinds; Line and Density take X and Y like a scatter plot (Line also
-takes Color and Shape, Density also takes Bins).
+takes Color, Shape, More Y and Right Y, Density also takes Bins).
 
 | Setting | Scatter | Histogram | Box plot |
 |---|---|---|---|
 | Plot | Switch to any 2D kind | | |
 | X | Number column | Number or text column | **Group by** (an optional text column) |
 | Y | Number column | — | **Values** (a number column) |
+| More Y, Right Y | Further number columns, on the same axis or a second one | — | — |
 | Color | Number (gradient) or text (one color per category) | — | — |
 | Size | Number column | — | — |
 | Shape | Text column (a marker shape for each value) | — | — |
@@ -1454,6 +1455,24 @@ Auto. These settings are saved with the plot.
 **Shape**, on Scatter, the MedChem plots, Line and Observed vs Predicted, gives the seven most
 frequent values of a text column a marker shape each. The other values share a hexagon, and blank
 cells are drawn as ×. A selected point keeps its shape.
+
+**Several Y columns**, on Scatter and Line:
+
+| Setting | What it does |
+|---|---|
+| More Y | Number columns drawn on the same axis as **Y**. |
+| Right Y | Number columns drawn against a second Y axis at the right, for values on another scale. A column is on one axis or the other. |
+| Right Y title | Names the right axis. Left empty (**Auto**), it is named after its columns. |
+
+- Each column has its own color, listed in the legend, so **Color** is not offered while more than
+  one is drawn. A Line draws a line for each.
+- The two axes are matched so that the lowest and highest values on the right stand level with
+  those on the left. Where a left and a right line cross therefore means nothing.
+- Panning and zooming move both axes together, and **Log scale ▸ Y axis** applies to both.
+- A row has a point for each column. Selecting any of them selects the row and marks them all; its
+  card lists every column.
+- A **Fit** and the error bars are each column's own, in its own units. **From Column** error bars
+  need a single Y column.
 
 **Error bars**, on Scatter and Line:
 

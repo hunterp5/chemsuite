@@ -104,8 +104,11 @@ STATE_KEYS = (
     "x_label",
     "y_label",
     "z_label",
+    "right_label",
     "x",
     "y",
+    "more_y",
+    "right_y",
     "log_x",
     "log_y",
     "color",
@@ -194,7 +197,7 @@ class PlotControls(QObject):
         self.fits = FitControls(self)
         self.fit, self.fit_row = self.fits.fit, self.fits.row
         self.fit_model, self.fit_degree = self.fits.model, self.fits.degree
-        self.series = make_series_controls()
+        self.series = make_series_controls(lambda: number_columns(self.table), self.y)
         self.curve = QComboBox()
         self.curve.addItem("None", None)
         for key, title in CURVES.items():
@@ -242,6 +245,8 @@ class PlotControls(QObject):
             ("Structure", self.structure),
             ("X", self.x),
             ("Y", self.y),
+            ("More Y", self.series.more_y),
+            ("Right Y", self.series.right_y),
             ("Z", self.z),
             ("Log scale", self.log_row),
             ("Color", self.color),
@@ -280,6 +285,7 @@ class PlotControls(QObject):
             ("Panes", self.split.panes),
             ("X title", self.x_label),
             ("Y title", self.y_label),
+            ("Right Y title", self.right_label),
             ("Z title", self.z_label),
         ):
             label = QLabel(title + ":")
@@ -333,6 +339,8 @@ class PlotControls(QObject):
         self.split.panes.valueChanged.connect(self.changed)
         self.split.free_y.toggled.connect(self.changed)
         self.fits.changed.connect(self.changed)
+        self.series.more_y.changed.connect(self._column_changed)  # Color hides
+        self.series.right_y.changed.connect(self._column_changed)
         for edit in (self.color_range, self.size_range, self.background):
             edit.changed.connect(self.changed)
 
@@ -347,6 +355,10 @@ class PlotControls(QObject):
         #: the typed texts, by their state keys
         self.texts = {"plot_title": self.plot_title, "x_label": self.x_label}
         self.texts["y_label"], self.texts["z_label"] = self.y_label, self.z_label
+        self.right_label = QLineEdit()
+        self.right_label.setPlaceholderText("Auto")
+        self.right_label.setToolTip("The right Y axis title; empty: its columns' names")
+        self.texts["right_label"] = self.right_label
         self._last_texts = dict.fromkeys(self.texts, "")
         for line in self.texts.values():
             line.editingFinished.connect(self._text_finished)
@@ -517,6 +529,8 @@ class PlotControls(QObject):
             self.axes_button,
             self.bands,
             *self.series.combos,
+            self.series.more_y,
+            self.series.right_y,
             self.split.column,
             self.split.panes,
             self.split.free_y,
@@ -532,6 +546,10 @@ class PlotControls(QObject):
         log_x, log_y = self._log_axes(kind)
         log_x = (log_x and self.log_x.isChecked()) or kind == DOSE  # concentrations: always log
         log_y = log_y and self.log_y.isChecked()
+        several = self.series.several(kind)
+        more = [n for n in self.series.more_y.names if n != y] if several else []
+        right = [n for n in self.series.right_y.names if n != y] if several else []
+        colored = kind in (*COLORED, CONSTELLATION) and not (more or right)
         errors = self.series.error_bars.currentData() if kind in BARRED else None
         grouped = kind == "scatter" and errors not in (None, "column")
         replicates = self.series.replicates.currentData() if grouped else None
@@ -541,11 +559,14 @@ class PlotControls(QObject):
             x_label="" if guide else self.x_label.text().strip(),
             y_label="" if guide else self.y_label.text().strip(),
             z_label=self.z_label.text().strip(),
+            right_label=self.right_label.text().strip(),
             x=x if kind not in ("radar", DOSE, HEATMAP, *STRUCTURED) else None,
             y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
+            more_y=tuple(more),
+            right_y=tuple(right),
             log_x=log_x,
             log_y=log_y,
-            color=chosen(self.color) if kind in (*COLORED, CONSTELLATION) else None,
+            color=chosen(self.color) if colored else None,
             size=chosen(self.size) if kind in SIZED else None,
             bins=self.bins.value() or None
             if kind in ("histogram", "density", "landscape")
@@ -620,11 +641,14 @@ class PlotControls(QObject):
             "x_label": spec.x_label,
             "y_label": spec.y_label,
             "z_label": spec.z_label,
+            "right_label": spec.right_label,
             "x": spec.x,
             "y": spec.y,
+            "more_y": list(self.series.more_y.names),
+            "right_y": list(self.series.right_y.names),
             "log_x": self.log_x.isChecked(),
             "log_y": self.log_y.isChecked(),
-            "color": spec.color,
+            "color": chosen(self.color) if spec.several else spec.color,
             "size": spec.size,
             "bins": spec.bins,
             "fit": spec.fit,
@@ -708,6 +732,8 @@ class PlotControls(QObject):
             setters = {
                 "bins": lambda v: self.bins.setValue(v if isinstance(v, int) else 0),
                 "columns": self.axes_button.set_names,
+                "more_y": self.series.more_y.set_names,
+                "right_y": self.series.right_y.set_names,
                 "cmap": lambda v: self.cmap.setCurrentIndex(
                     self.cmap.findData(v if v in COLOR_MAPS else DEFAULT_MAP)
                 ),
@@ -798,6 +824,7 @@ class PlotControls(QObject):
             self.series.error_column: [NONE, *numbers],
         }
         self.series.fill_replicates(texts)
+        self.series.drop_gone()
         for combo, names in lists.items():
             current = combo.currentText()
             combo.blockSignals(True)
@@ -862,7 +889,11 @@ class PlotControls(QObject):
         shown += (self.log_row,) if log_x or log_y else ()
         self.log_x.setVisible(log_x)
         self.log_y.setVisible(log_y)
+        several = self.series.several(kind)
+        if several:  # each Y column has its own color
+            shown = tuple(widget for widget in shown if widget is not self.color)
         numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)
+        numbered = numbered and not several
         sized = self._is_number(self.size) and kind in SIZED
         shown += (self.colors,) if numbered or kind in MAPPED else ()
         shown += (self.color_range,) if numbered or kind == HEATMAP else ()
@@ -870,6 +901,7 @@ class PlotControls(QObject):
         shown += (self.core_summary,) if numbered and kind == CONSTELLATION else ()
         if kind not in ("radar", HEATMAP, *GRAPH_KINDS, GTM, *MEDCHEM):  # none, or fixed
             shown += (self.x_label, self.y_label)
+        shown += (self.right_label,) if several and self.series.right_y.names else ()
         shown += (self.z_label,) if kind in KINDS_3D else ()
         if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
             shown += (self.legend,)
@@ -914,7 +946,8 @@ class PlotControls(QObject):
 
     def _has_legend(self, kind: str) -> bool:
         """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""
-        colored = kind in COLORED and kind != "line" and self.color.currentText() in self.table
+        colored = kind in COLORED and self.color.currentText() in self.table
+        colored = colored or self.series.several(kind)
         sized = kind in SIZED and self._is_number(self.size)
         shaped = can_shape(kind) and chosen(self.series.shape) is not None
         return colored or sized or shaped or kind in (DOSE, HEATMAP)

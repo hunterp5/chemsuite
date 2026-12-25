@@ -45,6 +45,7 @@ from .legend import ColorScale, PlotLegend, Section
 from .live_resize import LiveView
 from .log_axis import PlotAxis
 from .renderers import BoxRenderer, DensityRenderer, HistogramRenderer
+from .right_axis import RightAxis
 from .scatter import ScatterRenderer
 from .spec import DOSE, Hover, PlotSpec
 from .view_box import ZOOM, SelectViewBox
@@ -153,6 +154,7 @@ class Trellis(LiveView):
         self.title = Caption(self.canvas)
         self.x_title = Caption(self.canvas)
         self.y_title = Caption(self.canvas, vertical=True)
+        self.right_title = Caption(self.canvas, vertical=True)
         self.setCentralItem(self.canvas)
         self.canvas.resized.connect(self._resized)
         self.scene().sigMouseMoved.connect(self._mouse_moved)
@@ -190,7 +192,7 @@ class Trellis(LiveView):
             lines.append(f"{pane.facet.label}: {status}")
             pane.header.show_text(f"{pane.facet.label} ({len(pane.facet.oids):,})")
             pane.header.setToolTip(f"{pane.facet.label}: click to select its rows")
-            for side, log in (("bottom", spec.log_x), ("left", spec.log_y)):
+            for side, log in (("bottom", spec.log_x), ("left", spec.log_y), ("right", spec.log_y)):
                 axis = pane.plot.getAxis(side)
                 axis.setLogMode(log)
                 axis.setPen(pg.mkPen(colors.text))
@@ -228,11 +230,12 @@ class Trellis(LiveView):
 
     def _new_pane(self) -> Pane:
         box = SelectViewBox()
-        axes = {side: PlotAxis(side) for side in ("bottom", "left")}
+        axes = {"bottom": PlotAxis("bottom"), "left": PlotAxis("left"), "right": RightAxis()}
         plot = pg.PlotItem(viewBox=box, axisItems=axes)
         plot.setParentItem(self.canvas)
         plot.setMenuEnabled(False)
         plot.hideButtons()
+        plot.hideAxis("right")
         plot.showGrid(x=True, y=True, alpha=0.15)
         plot.layout.setContentsMargins(0, 0, 0, 0)
         header = Caption(self.canvas)
@@ -291,15 +294,18 @@ class Trellis(LiveView):
             renderer.shade_to(float(densest))
 
     def _show_titles(self, spec: PlotSpec) -> None:
-        x = y = ""
+        x = y = right = ""
         if self.panes:
             axes = self.panes[0].plot
             if axes.getAxis("bottom").isVisible():
                 x = spec.x_label or axes.getAxis("bottom").labelText
                 y = spec.y_label or axes.getAxis("left").labelText
+            if spec.right_y:
+                right = spec.right_label or axes.getAxis("right").labelText
         self.title.show_text(spec.plot_title, TITLE_POINTS)
         self.x_title.show_text(x)
         self.y_title.show_text(y)
+        self.right_title.show_text(right)
 
     # -- the legend -----------------------------------------------------------------------------
     def _drop_legend(self) -> None:
@@ -344,6 +350,8 @@ class Trellis(LiveView):
             top += TITLE
         left += CAPTION if self.y_title.text else 0
         bottom -= CAPTION if self.x_title.text else 0
+        edge = right  # the right axis's title stands against it
+        right -= CAPTION if self.right_title.text else 0
         if not self.panes:
             return
         rows, self.columns = grid_shape(len(self.panes), right - left, bottom - top)
@@ -351,15 +359,21 @@ class Trellis(LiveView):
         axes = self.panes[0].plot.getAxis("bottom").isVisible()  # a radar has none
         axis_w, axis_h = (LEFT_AXIS, BOTTOM_AXIS) if axes else (0.0, 0.0)
         free = self.spec.free_y
-        across = right - left - GAP * (columns - 1) - axis_w * (columns if free else 1)
+        right_w = LEFT_AXIS if self.spec.right_y else 0.0
+        labels_w = axis_w + right_w
+        across = right - left - GAP * (columns - 1) - labels_w * (columns if free else 1)
         down = bottom - top - GAP * (rows - 1) - HEADER * rows - axis_h
         width, height = max(across / columns, LEAST), max(down / rows, LEAST)
-        grid_w = width * columns + GAP * (columns - 1) + axis_w * (columns if free else 1)
+        grid_w = width * columns + GAP * (columns - 1) + axis_w
+        grid_w += labels_w * (columns - 1) if free else 0
         for i, pane in enumerate(self.panes):
             row, column = divmod(i, columns)
             labeled_y = free or column == 0
             labeled_x = i + columns >= len(self.panes)  # nothing beneath it
-            x = left + axis_w + column * (width + GAP + (axis_w if free else 0))
+            labeled_right = right_w > 0 and (
+                free or column == columns - 1 or i == len(self.panes) - 1
+            )
+            x = left + axis_w + column * (width + GAP + (labels_w if free else 0))
             y = top + row * (HEADER + height + GAP)
             pane.header.setGeometry(QRectF(x, y, width, HEADER))
             y += HEADER
@@ -374,10 +388,20 @@ class Trellis(LiveView):
                 axis.showLabel(False)  # titled once, round the grid
                 axis.setStyle(showValues=shown)
                 (axis.setWidth if side == "left" else axis.setHeight)(room)
-            pane.plot.setGeometry(QRectF(x - beside, y, width + beside, height + beneath))
+            pane.plot.showAxis("right", labeled_right)
+            after = right_w if labeled_right else 0.0
+            if labeled_right:
+                axis = pane.plot.getAxis("right")
+                axis.showLabel(False)
+                axis.setWidth(after)
+            pane.plot.setGeometry(QRectF(x - beside, y, width + beside + after, height + beneath))
             pane.plot.layout.activate()
         if self.y_title.text:
             self.y_title.setGeometry(QRectF(MARGIN, top, CAPTION, max(bottom - top, LEAST)))
+        if self.right_title.text:
+            self.right_title.setGeometry(
+                QRectF(edge - CAPTION, top, CAPTION, max(bottom - top, LEAST))
+            )
         if self.x_title.text:
             self.x_title.setGeometry(QRectF(left + axis_w, bottom, grid_w - axis_w, CAPTION))
         if self._following:

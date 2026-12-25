@@ -30,9 +30,17 @@ class ColumnsPicker(QPushButton):
 
     changed = Signal()
 
-    def __init__(self, choices: Callable[[], list[str]], parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        choices: Callable[[], list[str]],
+        parent: QWidget | None = None,
+        *,
+        taken: Callable[[], str] | None = None,
+    ) -> None:
+        """*taken* names a choice picked elsewhere, which the menu leaves out."""
         super().__init__("None", parent)
         self._choices = choices
+        self._taken = taken
         self.names: list[str] = []
         self._menu = QMenu(self)
         self._menu.aboutToShow.connect(self._fill)
@@ -41,7 +49,10 @@ class ColumnsPicker(QPushButton):
 
     def _fill(self) -> None:
         self._menu.clear()
+        taken = None if self._taken is None else self._taken()
         for name in self._choices():
+            if name == taken:
+                continue
             action = self._menu.addAction(name)
             action.setCheckable(True)
             action.setChecked(name in self.names)

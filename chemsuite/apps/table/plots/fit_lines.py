@@ -22,6 +22,7 @@ from collections.abc import Sequence
 import numpy as np
 import pyqtgraph as pg
 
+from chemsuite.apps.table.plotdata.several_y import Placing
 from chemsuite.apps.table.plotdata.stats import linear_fit
 from chemsuite.apps.table.statistics.columns import fit_curve
 
@@ -41,16 +42,20 @@ def draw_fits(
     groups: Sequence[Group],
     model: str = "polynomial",
     degree: int = 1,
+    placings: Sequence[Placing] | None = None,
 ) -> tuple[list[pg.PlotDataItem], list[str]]:
     """Fit *model* to each group's points and draw it across that group's x range.
 
     Returns the curves drawn (for the caller to remove) and one note per curve. A straight
-    line (polynomial of degree 1) reports r as well as R²; a group too small or too odd to fit
+    line (polynomial of degree 1) reports r as well as R². With *placings* (one per group) the
+    groups are columns on two Y axes: each is fitted in its own units, given in full in its
+    note, and drawn where its placing says; a group too small or too odd to fit
     draws nothing.
     """
     items: list[pg.PlotDataItem] = []
     notes: list[str] = []
-    for mask, rgb, label in groups:
+    for i, (mask, rgb, label) in enumerate(groups):
+        whole_note = label is None or placings is not None
         gx, gy = x[mask], y[mask]
         if model == "polynomial" and degree == 1:
             line = linear_fit(gx, gy)
@@ -58,7 +63,7 @@ def draw_fits(
                 continue
             xs = np.array([gx.min(), gx.max()])
             ys = line.slope * xs + line.intercept
-            note = line.describe() if label is None else None
+            note = line.describe() if whole_note else None
             r2, n = line.r2, line.n
         else:
             fit = fit_curve(gx, gy, model, degree=degree)
@@ -67,8 +72,10 @@ def draw_fits(
             finite = gx[np.isfinite(gx)]
             xs = np.linspace(finite.min(), finite.max(), CURVE_POINTS)
             ys = fit.predict(xs)
-            note = f"{fit.equation} · R² = {fit.r2:.3f} · n = {fit.n:,}" if label is None else None
+            note = f"{fit.equation} · R² = {fit.r2:.3f} · n = {fit.n:,}" if whole_note else None
             r2, n = fit.r2, fit.n
+        if placings is not None:
+            ys, note = placings[i].place(ys), f"{label}: {note}"
         item = plot.plot(xs, ys, pen=pg.mkPen(rgb, width=LINE_WIDTH))
         item.setZValue(8)
         items.append(item)

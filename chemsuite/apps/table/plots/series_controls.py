@@ -18,7 +18,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from PySide6.QtWidgets import QComboBox, QWidget
@@ -27,7 +27,8 @@ from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.plotdata.replicates import ERROR_BARS
 from chemsuite.ui.widgets.flow_layout import compact
 
-from .spec import BARRED, SHAPED
+from .columns_picker import ColumnsPicker
+from .spec import BARRED, SEVERAL_Y, SHAPED
 
 SAME_X = "Same X"
 
@@ -38,6 +39,8 @@ def can_shape(kind: str) -> bool:
 
 @dataclass(frozen=True)
 class SeriesControls:
+    more_y: ColumnsPicker
+    right_y: ColumnsPicker
     shape: QComboBox
     error_bars: QComboBox
     error_column: QComboBox
@@ -47,16 +50,25 @@ class SeriesControls:
     def combos(self) -> tuple[QComboBox, ...]:
         return (self.shape, self.error_bars, self.error_column, self.replicates)
 
+    def several(self, kind: str) -> bool:
+        """Whether more than one Y column is asked for."""
+        return kind in SEVERAL_Y and bool(self.more_y.names or self.right_y.names)
+
     def rows(self, kind: str) -> tuple[QWidget, ...]:
         """The form rows *kind* shows."""
         rows: tuple[QWidget, ...] = (self.shape,) if can_shape(kind) else ()
         if kind not in BARRED:
             return rows
-        rows += (self.error_bars,)
+        rows += (self.more_y, self.right_y, self.error_bars)
         how = self.error_bars.currentData()
         if how == "column":
-            return (*rows, self.error_column)
+            return rows if self.several(kind) else (*rows, self.error_column)
         return (*rows, self.replicates) if how and kind == "scatter" else rows
+
+    def drop_gone(self) -> None:
+        """Untick the Y columns the table no longer has."""
+        for picker in (self.more_y, self.right_y):
+            picker.set_names(picker.names)
 
     def fill_replicates(self, texts: Sequence[str]) -> None:
         """Offer the *texts* columns, keeping the one chosen while it is there."""
@@ -70,7 +82,20 @@ class SeriesControls:
         combo.blockSignals(False)
 
 
-def make_series_controls() -> SeriesControls:
+def _untick(picker: ColumnsPicker, other: ColumnsPicker) -> None:
+    """A column is on one axis: ticked in *other*, it leaves *picker*."""
+    picker.set_names([n for n in picker.names if n not in other.names])
+
+
+def make_series_controls(numbers: Callable[[], list[str]], y: QComboBox) -> SeriesControls:
+    more_y = ColumnsPicker(numbers, taken=y.currentText)
+    more_y.setToolTip("More number columns to draw on the same Y axis, each in its own color")
+    right_y = ColumnsPicker(numbers, taken=y.currentText)
+    right_y.setToolTip(
+        "Number columns to draw against a second Y axis at the right, for values on another scale"
+    )
+    more_y.changed.connect(lambda: _untick(right_y, more_y))
+    right_y.changed.connect(lambda: _untick(more_y, right_y))
     shape, error_bars, error_column, replicates = (QComboBox() for _ in range(4))
     shape.setToolTip(
         "Give the most frequent values of this column a marker shape each (up to seven; the "
@@ -91,4 +116,4 @@ def make_series_controls() -> SeriesControls:
         "colors or shapes are never averaged together."
     )
     compact(shape, error_column, replicates, chars=16)
-    return SeriesControls(shape, error_bars, error_column, replicates)
+    return SeriesControls(more_y, right_y, shape, error_bars, error_column, replicates)

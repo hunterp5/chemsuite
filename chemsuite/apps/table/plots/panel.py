@@ -82,6 +82,7 @@ from .log_axis import PlotAxis
 from .obspred import ObsPredRenderer
 from .radar import RadarRenderer
 from .renderers import RENDERERS
+from .right_axis import RightAxis
 from .spec import DOSE, HEATMAP, OBSPRED, Hover, PlotSpec
 from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
 from .theme_ink import paint_axes, plot_ink, saved_on_paper
@@ -197,9 +198,10 @@ class PlotPanel(ToolPanel):
         self._glyphs[export] = "export"
 
         self.view_box = SelectViewBox()
-        axes = {side: PlotAxis(side) for side in ("bottom", "left")}
+        axes = {"bottom": PlotAxis("bottom"), "left": PlotAxis("left"), "right": RightAxis()}
         self.plot_widget = LivePlotWidget(viewBox=self.view_box, axisItems=axes)
         self.plot = self.plot_widget.getPlotItem()
+        self.plot.hideAxis("right")  # until a column is drawn on it
         self.plot.showGrid(x=True, y=True, alpha=0.15)
         self.plot.setMenuEnabled(False)
         # breathing room between the axis titles and the pane's edges
@@ -377,6 +379,7 @@ class PlotPanel(ToolPanel):
     def _fit_key(self, spec: PlotSpec) -> tuple:
         """What decides where things are drawn: when it changes, the view fits them again."""
         axes = (spec.kind, spec.x, spec.y, spec.bins, spec.aggregate, spec.columns)
+        axes += (spec.more_y, spec.right_y)
         axes += (spec.log_x, spec.log_y)  # a log axis puts the points somewhere else
         if spec.kind == HEATMAP:
             axes += (spec.heat_cluster,)  # the trees grow beside the cells
@@ -518,7 +521,7 @@ class PlotPanel(ToolPanel):
         if spec.kind in GUIDES:
             return GUIDES[spec.kind].title
         if spec.kind == "scatter" and spec.x and spec.y:
-            return f"{spec.y} vs {spec.x}"
+            return f"{', '.join(spec.ys)} vs {spec.x}"
         if spec.kind == "scatter3d" and spec.x and spec.y and spec.z:
             return f"3D: {spec.x}, {spec.y}, {spec.z}"
         if spec.kind == "landscape" and spec.x and spec.y and spec.z:
@@ -528,7 +531,7 @@ class PlotPanel(ToolPanel):
         if spec.kind == "histogram" and spec.x:
             return f"Histogram: {spec.x}"
         if spec.kind == "line" and spec.x and spec.y:
-            return f"{spec.y} by {spec.x}"
+            return f"{', '.join(spec.ys)} by {spec.x}"
         if spec.kind == "density" and spec.x and spec.y:
             return f"Density: {spec.y} vs {spec.x}"
         if spec.kind == "bar" and spec.x:
@@ -594,7 +597,7 @@ class PlotPanel(ToolPanel):
 
     def _apply_palette(self) -> None:
         """The plot area's colors: the chosen background's, the theme's, or a saved figure's."""
-        axes = [self.plot.getAxis(side) for side in ("left", "bottom")]
+        axes = [self.plot.getAxis(side) for side in ("left", "bottom", "right")]
         paint_axes(self.plot_widget, axes, plot_ink(self, self.controls.background.value()))
 
     # -- following the table and the selection --------------------------------------------------
@@ -714,7 +717,15 @@ class PlotPanel(ToolPanel):
         shown: list[str] = []
         if options.values:
             spec = self.spec()
-            plotted = (spec.x, spec.y, spec.error_column, spec.z, spec.color, spec.size, spec.shape)
+            plotted = (
+                spec.x,
+                *spec.ys,
+                spec.error_column,
+                spec.z,
+                spec.color,
+                spec.size,
+                spec.shape,
+            )
             shown = [n for n in plotted if n and n in table]
         for name in options.columns:
             if name in table and name not in shown and table.kind(name) != STRUCTURE:
@@ -765,6 +776,10 @@ class PlotPanel(ToolPanel):
         self._pin(points)
 
     def _pin(self, points: list[tuple[int, float, float]]) -> None:
+        first: dict[int, tuple[int, float, float]] = {}
+        for point in points:  # a row has a point for each of several Y columns, and one card
+            first.setdefault(point[0], point)
+        points = list(first.values())
         chosen = SIZES[self.card_options.size][1]
         size = pinned_size(chosen, len(points), self.stack.size())
         self.pinned.show(points, lambda oid: self.card_content(oid, size))

@@ -46,6 +46,8 @@ MAX_PANES = 24
 SHAPED = ("scatter", "line", OBSPRED)
 #: the kinds that can sum up replicates with error bars
 BARRED = ("scatter", "line")
+#: and those that can draw several Y columns, on two axes
+SEVERAL_Y = ("scatter", "line")
 PANES = 12
 
 
@@ -55,9 +57,12 @@ class PlotSpec:
     plot_title: str = ""  # drawn above the plot (and saved with an exported picture)
     x_label: str = ""  # axis titles ("": the column's name)
     y_label: str = ""
+    right_label: str = ""  # the right Y axis's
     z_label: str = ""
     x: str | None = None
     y: str | None = None
+    more_y: tuple[str, ...] = ()  # scatter, line: further columns on the left axis
+    right_y: tuple[str, ...] = ()  # and on a second Y axis, at the right
     log_x: bool = False  # X drawn on a log10 scale (a key of LOG_AXES only)
     log_y: bool = False
     color: str | None = None
@@ -108,6 +113,15 @@ class PlotSpec:
     split_panes: int = PANES  # the values that get a pane of their own
     free_y: bool = False  # split: each pane has a Y range of its own
     gtm_value: str | None = None  # GTM: the landscape's column (None: density)
+
+    @property
+    def ys(self) -> tuple[str, ...]:
+        """Every Y column drawn, those of the left axis first."""
+        return (*((self.y,) if self.y else ()), *self.more_y, *self.right_y)
+
+    @property
+    def several(self) -> bool:
+        return bool(self.more_y or self.right_y)
 
 
 @dataclass(frozen=True)

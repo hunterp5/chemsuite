@@ -202,7 +202,9 @@ def test_the_legend_can_be_hidden(data) -> None:
     panel.set_spec(legend=True)
     assert panel.renderer._legend is not None
     panel.set_spec(kind="line")
-    assert not form.isRowVisible(panel.controls.legend)  # a line plot draws no legend
+    assert form.isRowVisible(panel.controls.legend) and panel.renderer._legend is not None
+    panel.set_spec(color=None)
+    assert not form.isRowVisible(panel.controls.legend) and panel.renderer._legend is None
 
 
 def test_size_scale_ends() -> None:
@@ -501,6 +503,9 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "heat_linkage": "average",
         "row_labels": "ID",
         "bands": True,
+        "more_y": [],
+        "right_y": [],
+        "right_label": "",
         "shape": None,
         "error_bars": None,
         "error_column": None,
