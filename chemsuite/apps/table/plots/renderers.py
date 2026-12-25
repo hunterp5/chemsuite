@@ -68,6 +68,7 @@ from chemsuite.apps.table.plotdata.style import (
 from .fit_lines import NEUTRAL, draw_fits
 from .legend import Categories, ColorScale, PlotLegend, Section, size_scale
 from .scatter_item import ScatterItem
+from .shapes import CIRCLE, point_shapes
 from .spec import Hover, PlotSpec
 
 SCALE_STEPS = 24
@@ -111,6 +112,8 @@ class ScatterRenderer:
         self.x = np.empty(0)
         self.y = np.empty(0)
         self.sizes = np.empty(0)
+        #: each point's marker shape (None: all circles)
+        self.shapes: np.ndarray | None = None
         self._layers: list[pg.ScatterPlotItem] = []
         self._legend: PlotLegend | None = None
         self._legend_sections: list[Section] = []
@@ -193,10 +196,15 @@ class ScatterRenderer:
             values = numbers(table, spec.size, self.oids)
             sizes = size_scale(spec.size, values, *spec.point_sizes, *spec.size_range)
             self._legend_sections += [sizes] if sizes is not None else []
+        self.shapes = None
+        if spec.shape and spec.shape in table:
+            self.shapes, section = point_shapes(table, spec.shape, self.oids, self.whole)
+            self._legend_sections.append(section)
         if self._legend_sections and spec.legend:
             self._legend = PlotLegend(self._legend_sections)
             self._legend.attach(self.plot)
-        if self.whole is not None and self._color_values is not None and n:
+        split_scale = self.whole is not None and self._color_values is not None
+        if n and (split_scale or self.shapes is not None):
             self._draw_as_one(groups, bool(spec.size))
             groups = []
         for mask, rgb, label in groups:
@@ -217,21 +225,25 @@ class ScatterRenderer:
         self.plot.addItem(self._overlay)
 
     def _draw_as_one(self, groups: list, sized: bool) -> None:
-        """The points as one layer with a brush each: with a pane's few points, a layer per
-        color step costs more to draw than the points do."""
+        """The points as one layer (or one per shape) with a brush each: a layer per color step
+        costs more to draw than the points do in a pane of few, or when each is cut by shape."""
         brushes = np.empty(len(self.oids), dtype=object)
         for mask, rgb, _label in groups:
             brushes[mask] = _brush(rgb)
-        layer = ScatterItem(
-            x=self.x,
-            y=self.y,
-            size=self.sizes if sized else POINT_SIZE,
-            pen=ink().outline,
-            brush=brushes,
-            pxMode=True,
-        )
-        self.plot.addItem(layer)
-        self._layers.append(layer)
+        shapes = np.full(len(self.oids), CIRCLE) if self.shapes is None else self.shapes
+        for shape in dict.fromkeys(shapes.tolist()):
+            mask = shapes == shape
+            layer = ScatterItem(
+                x=self.x[mask],
+                y=self.y[mask],
+                size=self.sizes[mask] if sized else POINT_SIZE,
+                symbol=shape,
+                pen=ink().outline,
+                brush=brushes[mask],
+                pxMode=True,
+            )
+            self.plot.addItem(layer)
+            self._layers.append(layer)
 
     def _draw_guide(self, guide: Guide | None) -> None:
         """A MedChem plot's regions and reference lines behind the points, in data coordinates."""
@@ -320,7 +332,8 @@ class ScatterRenderer:
             else np.zeros(len(self.oids), bool)
         )
         size = self.sizes[mask] + 2 if self.spec.size else POINT_SIZE + 2
-        self._overlay.setData(x=self.x[mask], y=self.y[mask], size=size)
+        shapes = CIRCLE if self.shapes is None else self.shapes[mask]
+        self._overlay.setData(x=self.x[mask], y=self.y[mask], size=size, symbol=shapes)
         opacity = DIMMED if _any_chosen(chosen, self.oids, self.whole) else 1.0
         for layer in self._layers:
             layer.setOpacity(opacity)
@@ -346,7 +359,7 @@ class ScatterRenderer:
         oid = int(self.oids[i])
         spec = self.spec
         lines = [f"{spec.x}: {table.cell(spec.x, oid)}", f"{spec.y}: {table.cell(spec.y, oid)}"]
-        for extra in (spec.color, spec.size):
+        for extra in dict.fromkeys((spec.color, spec.size, spec.shape)):
             if extra and extra in table and extra not in (spec.x, spec.y):
                 lines.append(f"{extra}: {table.cell(extra, oid)}")
         return Hover(oid, "", tuple(lines))

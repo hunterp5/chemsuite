@@ -80,3 +80,15 @@ class RangeEdit(QWidget):
         if self.value() != self._last:
             self._last = self.value()
             self.changed.emit()
+
+
+def side_by_side(*widgets: QWidget) -> QWidget:
+    """Widgets side by side in one form row."""
+    box = QWidget()
+    row = QHBoxLayout(box)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(8)
+    for widget in widgets:
+        row.addWidget(widget)
+    row.addStretch(1)
+    return box

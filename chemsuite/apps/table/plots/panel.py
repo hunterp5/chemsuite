@@ -714,7 +714,7 @@ class PlotPanel(ToolPanel):
         shown: list[str] = []
         if options.values:
             spec = self.spec()
-            plotted = (spec.x, spec.y, spec.z, spec.color, spec.size)
+            plotted = (spec.x, spec.y, spec.z, spec.color, spec.size, spec.shape)
             shown = [n for n in plotted if n and n in table]
         for name in options.columns:
             if name in table and name not in shown and table.kind(name) != STRUCTURE:

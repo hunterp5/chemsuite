@@ -23,12 +23,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from PySide6.QtCore import QObject, QSize, Qt, Signal
+from PySide6.QtCore import QObject, QSize, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
-    QHBoxLayout,
     QLabel,
     QLineEdit,
     QSpinBox,
@@ -44,17 +43,18 @@ from chemsuite.apps.table.plotdata.stats import AGGREGATES, CURVES
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
 from chemsuite.apps.table.statistics.agreement import default_columns
-from chemsuite.apps.table.statistics.columns import CURVE_MODELS
 from chemsuite.ui.widgets.flow_layout import compact
 
 from .background import BackgroundPicker
 from .columns_picker import ColumnsPicker
+from .fit_controls import FitControls
 from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
 from .heatmap import MAX_ROW_LABELS
-from .scale_controls import RangeEdit, gradient_icon
-from .spec import DOSE, HEATMAP, LOG_AXES, OBSPRED, SHARED_Y, PlotSpec
+from .scale_controls import RangeEdit, gradient_icon, side_by_side
+from .series_controls import make_series_controls
+from .spec import DOSE, HEATMAP, LOG_AXES, OBSPRED, SHAPED, SHARED_Y, PlotSpec
 from .split_controls import can_split, make_split_controls
 
 NONE = "(none)"
@@ -149,10 +149,17 @@ STATE_KEYS = (
     "heat_linkage",
     "row_labels",
     "bands",
+    "shape",
     "split",
     "split_panes",
     "free_y",
 )
+
+
+def chosen(combo: QComboBox) -> str | None:
+    """The column picked in *combo* (None: nothing, or "(none)")."""
+    text = combo.currentText()
+    return text if text and text != NONE else None
 
 
 class PlotControls(QObject):
@@ -181,7 +188,10 @@ class PlotControls(QObject):
         self.bins = QSpinBox()
         self.bins.setRange(0, 200)
         self.bins.setSpecialValueText("Auto")
-        self._make_fit()
+        self.fits = FitControls(self)
+        self.fit, self.fit_row = self.fits.fit, self.fits.row
+        self.fit_model, self.fit_degree = self.fits.model, self.fits.degree
+        self.series = make_series_controls()
         self.curve = QComboBox()
         self.curve.addItem("None", None)
         for key, title in CURVES.items():
@@ -201,7 +211,7 @@ class PlotControls(QObject):
         self.log_y = QCheckBox("Y axis")
         for box in (self.log_x, self.log_y):
             box.setToolTip("Draw this axis on a log scale (rows at or below zero are left out)")
-        self.log_row = _row(self.log_x, self.log_y)
+        self.log_row = side_by_side(self.log_x, self.log_y)
         #: Radar's spokes (and, later, a heatmap's columns)
         self.axes_button = ColumnsPicker(lambda: number_columns(self.table))
         self.axes_button.setToolTip("The number columns drawn as spokes (at least three)")
@@ -233,6 +243,7 @@ class PlotControls(QObject):
             ("Log scale", self.log_row),
             ("Color", self.color),
             ("Size", self.size),
+            ("Shape", self.series.shape),
             ("Bins", self.bins),
             ("Curve", self.curve),
             ("Summary", self.aggregate),
@@ -304,7 +315,6 @@ class PlotControls(QObject):
         for spin in (self.bins, self.small, self.large, self.min_compounds, self.core_percent):
             spin.valueChanged.connect(self.changed)
         for box in (
-            self.fit,
             self.errors,
             self.drop,
             self.bands,
@@ -316,7 +326,8 @@ class PlotControls(QObject):
         self.split.column.currentIndexChanged.connect(self._column_changed)  # its rows show
         self.split.panes.valueChanged.connect(self.changed)
         self.split.free_y.toggled.connect(self.changed)
-        self._connect_fit()
+        self.fits.changed.connect(self.changed)
+        self.series.shape.currentIndexChanged.connect(self.changed)
         for edit in (self.color_range, self.size_range, self.background):
             edit.changed.connect(self.changed)
 
@@ -370,7 +381,7 @@ class PlotControls(QObject):
         self.cmap.setToolTip("The colors number values run through, low to high")
         self.reverse = QCheckBox("Reverse")
         self.reverse.setToolTip("Run the colors high to low")
-        self.colors = _row(self.cmap, self.reverse)
+        self.colors = side_by_side(self.cmap, self.reverse)
         self.color_range = RangeEdit("colors")
         self.size_range = RangeEdit("point sizes")
         self.small, self.large = QSpinBox(), QSpinBox()
@@ -380,7 +391,7 @@ class PlotControls(QObject):
             spin.setToolTip(f"{end} point, for the low (high) end of the size range")
         self.small.setValue(POINT_SIZES[0])
         self.large.setValue(POINT_SIZES[1])
-        self.point_sizes = _row(self.small, QLabel("to"), self.large)
+        self.point_sizes = side_by_side(self.small, QLabel("to"), self.large)
         self.background = BackgroundPicker()
         self.legend = QCheckBox("Legend")
         self.legend.setChecked(True)
@@ -500,6 +511,7 @@ class PlotControls(QObject):
             self.row_labels,
             self.axes_button,
             self.bands,
+            self.series.shape,
             self.split.column,
             self.split.panes,
             self.split.free_y,
@@ -507,13 +519,9 @@ class PlotControls(QObject):
 
     # -- the spec -------------------------------------------------------------------------------
     def spec(self) -> PlotSpec:
-        def name(combo: QComboBox) -> str | None:
-            text = combo.currentText()
-            return text if text and text != NONE else None
-
         kind = self.kind.currentData()
         guide = GUIDES.get(kind)
-        x, y = name(self.x), name(self.y)
+        x, y = chosen(self.x), chosen(self.y)
         if guide is not None:  # fixed axes, named after their columns
             x, y = guide.x_column, guide.y_column or y
         log_x, log_y = self._log_axes(kind)
@@ -529,8 +537,8 @@ class PlotControls(QObject):
             y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
             log_x=log_x,
             log_y=log_y,
-            color=name(self.color) if kind in (*COLORED, CONSTELLATION) else None,
-            size=name(self.size) if kind in SIZED else None,
+            color=chosen(self.color) if kind in (*COLORED, CONSTELLATION) else None,
+            size=chosen(self.size) if kind in SIZED else None,
             bins=self.bins.value() or None
             if kind in ("histogram", "density", "landscape")
             else None,
@@ -541,7 +549,7 @@ class PlotControls(QObject):
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
             columns=tuple(self.axes_button.names) if kind in ("radar", HEATMAP) else (),
-            z=name(self.z) if kind in KINDS_3D else None,
+            z=chosen(self.z) if kind in KINDS_3D else None,
             drop=self.drop.isChecked() and kind == "scatter3d",
             cmap=self.cmap.currentData(),
             reverse=self.reverse.isChecked(),
@@ -550,7 +558,7 @@ class PlotControls(QObject):
             point_sizes=self._point_sizes(),
             background=self.background.value(),
             legend=self.legend.isChecked(),
-            structure=name(self.structure),
+            structure=chosen(self.structure),
             summary=self.core_summary.currentData(),
             layout=self.layout.currentData(),
             min_compounds=self.min_compounds.value(),
@@ -564,15 +572,16 @@ class PlotControls(QObject):
             singletons=self.singletons.isChecked(),
             network_neighbors=self.network_neighbors.value(),
             network_fingerprint=self.network_fingerprint.currentData(),
-            edge_groups=name(self.edge_groups),
+            edge_groups=chosen(self.edge_groups),
             gtm_map=self.gtm_map.currentData(),
-            gtm_value=None if name(self.gtm_value) in (None, DENSITY) else name(self.gtm_value),
+            gtm_value=None if chosen(self.gtm_value) in (None, DENSITY) else chosen(self.gtm_value),
             heat_cluster=self.heat_cluster.currentData(),
             heat_scaling=self.heat_scaling.currentData(),
             heat_linkage=self.heat_linkage.currentData(),
-            row_labels=name(self.row_labels),
+            row_labels=chosen(self.row_labels),
             bands=self.bands.isChecked(),
-            split=name(self.split.column) if can_split(kind) else None,
+            shape=chosen(self.series.shape) if kind in (*SHAPED, *MEDCHEM) else None,
+            split=chosen(self.split.column) if can_split(kind) else None,
             split_panes=self.split.panes.value(),
             free_y=self.split.free_y.isChecked() and kind not in SHARED_Y,
         )
@@ -645,9 +654,8 @@ class PlotControls(QObject):
             "heat_linkage": spec.heat_linkage,
             "row_labels": spec.row_labels,
             "bands": self.bands.isChecked(),
-            "split": None
-            if self.split.column.currentText() in ("", NONE)
-            else self.split.column.currentText(),
+            "shape": chosen(self.series.shape),
+            "split": chosen(self.split.column),
             "split_panes": spec.split_panes,
             "free_y": self.split.free_y.isChecked(),
         }
@@ -663,7 +671,7 @@ class PlotControls(QObject):
             combos = {"x": self.x, "y": self.y, "z": self.z, "color": self.color}
             combos["size"], combos["structure"] = self.size, self.structure
             combos["edge_groups"], combos["row_labels"] = self.edge_groups, self.row_labels
-            combos["split"] = self.split.column
+            combos["split"], combos["shape"] = self.split.column, self.series.shape
             pick = {"curve": self.curve, "aggregate": self.aggregate}
             pick["fit_model"] = self.fit_model
             pick["summary"], pick["layout"] = self.core_summary, self.layout
@@ -713,7 +721,7 @@ class PlotControls(QObject):
         finally:
             for control in self.controls:
                 control.blockSignals(False)
-        self._enable_fit()
+        self.fits.enable()
         self._show_rows()
 
     def _set_text(self, key: str, value: object) -> None:
@@ -770,6 +778,7 @@ class PlotControls(QObject):
             self.gtm_value: [DENSITY, *colorable_columns(table)],
             self.row_labels: [NONE, *texts],
             self.split.column: [NONE, *texts],
+            self.series.shape: [NONE, *texts],
         }
         for combo, names in lists.items():
             current = combo.currentText()
@@ -846,7 +855,8 @@ class PlotControls(QObject):
         shown += (self.z_label,) if kind in KINDS_3D else ()
         if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
             shown += (self.legend,)
-        shown += self.split.rows(kind, self.split.column.currentText() not in ("", NONE))
+        shown += (self.series.shape,) if kind in (*SHAPED, *MEDCHEM) else ()
+        shown += self.split.rows(kind, chosen(self.split.column) is not None)
         for widget in self.labels:
             self.form.setRowVisible(widget, widget in shown)
         boxes = (self.fit_row, self.errors, self.drop, self.bands, self.series_labels)
@@ -894,36 +904,6 @@ class PlotControls(QObject):
         name = combo.currentText()
         return name in self.table and self.table.kind(name) == NUMBER
 
-    def _make_fit(self) -> None:
-        """Scatter fits: Fit, the curve model, and the polynomial's degree, in one row."""
-        self.fit = QCheckBox("Fit")
-        self.fit.setToolTip("Least-squares curve; one per category when colored by text")
-        self.fit_model = QComboBox()
-        for key, title in CURVE_MODELS.items():
-            self.fit_model.addItem(title.split("  ")[0], key)  # "Power", not its equation
-            self.fit_model.setItemData(
-                self.fit_model.count() - 1, title, Qt.ItemDataRole.ToolTipRole
-            )
-        self.fit_degree = QSpinBox()
-        self.fit_degree.setRange(1, 6)
-        self.fit_degree.setPrefix("Degree ")
-        self.fit_degree.setToolTip("1 is a straight line")
-        self.fit_row = _row(self.fit, self.fit_model, self.fit_degree)
-
-    def _connect_fit(self) -> None:
-        self.fit.toggled.connect(self._enable_fit)
-        self.fit_model.currentIndexChanged.connect(self._enable_fit)
-        self.fit_model.currentIndexChanged.connect(self.changed)
-        self.fit_degree.valueChanged.connect(self.changed)
-        self._enable_fit()
-
-    def _enable_fit(self) -> None:
-        """The model needs Fit ticked; the degree, a polynomial too."""
-        self.fit_model.setEnabled(self.fit.isChecked())
-        self.fit_degree.setEnabled(
-            self.fit.isChecked() and self.fit_model.currentData() == "polynomial"
-        )
-
     def _kind_changed(self) -> None:
         self.fill_columns()
         self._fill_obspred()
@@ -944,15 +924,3 @@ class PlotControls(QObject):
     def _column_changed(self) -> None:
         self._show_rows()  # a number column brings its scale rows
         self.changed.emit()
-
-
-def _row(*widgets: QWidget) -> QWidget:
-    """Widgets side by side in one form row."""
-    box = QWidget()
-    row = QHBoxLayout(box)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.setSpacing(8)
-    for widget in widgets:
-        row.addWidget(widget)
-    row.addStretch(1)
-    return box

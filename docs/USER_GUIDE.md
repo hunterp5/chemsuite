@@ -1398,7 +1398,7 @@ This name is the pane's, and is not drawn on the plot. To put a title on the plo
 Click the **cog** in the plot's header for its settings. Changes apply immediately.
 
 The table lists the main kinds; Line and Density take X and Y like a scatter plot (Line also
-takes Color, Density also takes Bins).
+takes Color and Shape, Density also takes Bins).
 
 | Setting | Scatter | Histogram | Box plot |
 |---|---|---|---|
@@ -1407,6 +1407,7 @@ takes Color, Density also takes Bins).
 | Y | Number column | — | **Values** (a number column) |
 | Color | Number (gradient) or text (one color per category) | — | — |
 | Size | Number column | — | — |
+| Shape | Text column (a marker shape for each value) | — | — |
 | Bins | — | Number of bins, or Auto | — |
 | Curve | — | Overlay a Normal or Log-normal fit | — |
 | Fit | A least-squares curve: Polynomial (pick its **Degree**; 1 is a straight line), Exponential, Logarithmic or Power. One per category when colored by text | — | — |
@@ -1450,12 +1451,17 @@ Constellation Plot (where **Compounds** takes the place of Size range). The colo
 applies to the Density counts and the 3D Landscape heights. A range end that is not a number goes back to
 Auto. These settings are saved with the plot.
 
-**Legend.** When a 2D plot is colored or sized by a column, a legend in its top right corner
+**Shape**, on Scatter, the MedChem plots, Line and Observed vs Predicted, gives the seven most
+frequent values of a text column a marker shape each. The other values share a hexagon, and blank
+cells are drawn as ×. A selected point keeps its shape.
+
+**Legend.** When a 2D plot is colored, sized or shaped by a column, a legend in its top right corner
 explains it, each part headed by the column's name. A number column's colors are shown as the
 whole color map, from its lowest value at the bottom to its highest at the top, with the middle
 value marked. Points with no value are drawn gray and listed as **No value**. A text column
 gets one dot per category, with how many points each has. Point sizes are shown as three
-circles, for the lowest, middle and highest values. On a Constellation Plot the colors are
+circles, for the lowest, middle and highest values, and marker shapes are listed with their
+counts. On a Constellation Plot the colors are
 headed by the summary (such as "Mean pIC50") and the sizes by **Compounds**. The legend is
 saved with an exported picture. Clear **Legend**, at the bottom of the settings, to hide it;
 the choice is saved with the plot.
@@ -1475,7 +1481,7 @@ Histogram, Bar Chart, Box Plot, Density, Radar, Observed vs Predicted and Dose-R
 | Panes | How many values get a pane of their own (2–24; 12 to start). The most frequent are taken and put in name order (Assay 2 before Assay 10). The other values share an **Other** pane and blank cells a **(blank)** pane, both last. |
 | Free Y axis | Gives each pane a Y range of its own, for values on different scales. Not on Radar or Observed vs Predicted. |
 
-- Colors, point sizes, histogram bins, groups and density shades mean the same in every pane, and
+- Colors, point sizes, shapes, histogram bins, groups and density shades mean the same in every pane, and
   one legend at the right explains them. Fits, histogram curves, box statistics and R² are each
   pane's own; hover over **Fit** to read them all.
 - Each pane is headed by its value and number of rows. Click the header to select those rows.

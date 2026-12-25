@@ -42,6 +42,8 @@ SPLIT_KINDS = ("scatter", "line", "histogram", "bar", "box", "density", "radar",
 #: the split kinds whose panes always share Y: no axes, or one y = x line
 SHARED_Y = ("radar", OBSPRED)
 MAX_PANES = 24
+#: the kinds whose points can take a shape by a column (besides the MedChem kinds)
+SHAPED = ("scatter", "line", OBSPRED)
 PANES = 12
 
 
@@ -58,6 +60,7 @@ class PlotSpec:
     log_y: bool = False
     color: str | None = None
     size: str | None = None
+    shape: str | None = None  # a text column: a marker shape per value (a SHAPED kind)
     bins: int | None = None  # None: automatic
     fit: bool = False  # scatter: least-squares curve(s)
     fit_model: str = "polynomial"  # scatter fit: a key of statistics.columns.CURVE_MODELS

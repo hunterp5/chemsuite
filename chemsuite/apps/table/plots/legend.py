@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pyqtgraph as pg
+from pyqtgraph.graphicsItems.ScatterPlotItem import Symbols
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 
@@ -71,7 +72,15 @@ class SizeScale:
     items: tuple[tuple[float, float], ...]
 
 
-Section = ColorScale | Categories | SizeScale
+@dataclass(frozen=True)
+class Shapes:
+    """Marker shapes: ``(pyqtgraph's name of the shape, label)``."""
+
+    title: str
+    items: tuple[tuple[str, str], ...]
+
+
+Section = ColorScale | Categories | SizeScale | Shapes
 
 
 def size_scale(
@@ -154,6 +163,8 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
                 w, h = self._spectrum(painter, section, plain, y)
             elif isinstance(section, Categories):
                 w, h = self._swatches(painter, section.items, plain, y)
+            elif isinstance(section, Shapes):
+                w, h = self._shapes(painter, section, plain, y)
             else:
                 w, h = self._sizes(painter, section, plain, y)
             width, y = max(width, w), y + h
@@ -211,6 +222,27 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
                 painter.drawText(QPointF(PAD + SWATCH + 6, baseline), label)
             width = max(width, SWATCH + 6 + metrics.horizontalAdvance(label))
         return width, row * len(items)
+
+    def _shapes(
+        self, painter: QPainter | None, section: Shapes, metrics: QFontMetricsF, top: float
+    ) -> tuple[float, float]:
+        row = max(metrics.height(), SWATCH) + 2
+        width = 0.0
+        for i, (shape, label) in enumerate(section.items):
+            y = top + i * row
+            if painter is not None:
+                painter.save()
+                painter.translate(PAD + SWATCH / 2, y + row / 2)
+                painter.scale(SWATCH, SWATCH)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(*self._ink.text))
+                painter.drawPath(Symbols[shape])
+                painter.restore()
+                painter.setPen(QColor(*self._ink.text))
+                baseline = y + (row - metrics.height()) / 2 + metrics.ascent()
+                painter.drawText(QPointF(PAD + SWATCH + 6, baseline), label)
+            width = max(width, SWATCH + 6 + metrics.horizontalAdvance(label))
+        return width, row * len(section.items)
 
     def _sizes(
         self, painter: QPainter | None, scale: SizeScale, metrics: QFontMetricsF, top: float

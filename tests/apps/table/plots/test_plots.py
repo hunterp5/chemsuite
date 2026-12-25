@@ -501,6 +501,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "heat_linkage": "average",
         "row_labels": "ID",
         "bands": True,
+        "shape": None,
         "split": None,
         "split_panes": 12,
         "free_y": False,
