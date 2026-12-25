@@ -52,7 +52,7 @@ from chemsuite.apps.table.sar.mmp import mmp_edges
 from chemsuite.apps.table.sar.sali import EPSILON, within_groups
 
 from .finder import Finder, Outcome
-from .renderers import ScatterRenderer
+from .scatter import ScatterRenderer
 from .spec import Hover, PlotSpec
 
 TMAP = "tmap"

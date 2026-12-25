@@ -44,7 +44,8 @@ from .dose import points_column
 from .legend import ColorScale, PlotLegend, Section
 from .live_resize import LiveView
 from .log_axis import PlotAxis
-from .renderers import BoxRenderer, DensityRenderer, HistogramRenderer, ScatterRenderer
+from .renderers import BoxRenderer, DensityRenderer, HistogramRenderer
+from .scatter import ScatterRenderer
 from .spec import DOSE, Hover, PlotSpec
 from .view_box import ZOOM, SelectViewBox
 

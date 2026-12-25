@@ -44,6 +44,8 @@ SHARED_Y = ("radar", OBSPRED)
 MAX_PANES = 24
 #: the kinds whose points can take a shape by a column (besides the MedChem kinds)
 SHAPED = ("scatter", "line", OBSPRED)
+#: the kinds that can sum up replicates with error bars
+BARRED = ("scatter", "line")
 PANES = 12
 
 
@@ -61,6 +63,9 @@ class PlotSpec:
     color: str | None = None
     size: str | None = None
     shape: str | None = None  # a text column: a marker shape per value (a SHAPED kind)
+    error_bars: str | None = None  # scatter, line: a key of plotdata.replicates.ERROR_BARS
+    error_column: str | None = None  # error bars "column": each row's own ± value
+    replicates: str | None = None  # scatter error bars: rows sharing a value here (None: X)
     bins: int | None = None  # None: automatic
     fit: bool = False  # scatter: least-squares curve(s)
     fit_model: str = "polynomial"  # scatter fit: a key of statistics.columns.CURVE_MODELS

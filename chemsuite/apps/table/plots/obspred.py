@@ -44,7 +44,7 @@ from chemsuite.apps.table.statistics.agreement import (
 )
 
 from .legend import Categories
-from .renderers import ScatterRenderer
+from .scatter import ScatterRenderer
 from .spec import PlotSpec
 
 BAND_RGB = (90, 140, 200)

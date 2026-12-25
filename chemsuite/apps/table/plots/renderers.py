@@ -26,22 +26,17 @@ from __future__ import annotations
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QPointF
-from PySide6.QtGui import QColor, QPolygonF
-from PySide6.QtWidgets import QGraphicsPolygonItem
 
-from chemsuite.apps.table.chemspace.medchem_space import GUIDES, Guide
+from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import NUMBER
 from chemsuite.apps.table.plotdata.data import (
-    BLANK_LABEL,
-    OTHER_LABEL,
     categories,
     log_values,
     numbers,
     xy,
 )
-from chemsuite.apps.table.plotdata.geometry import box_mask, jitter, lasso_mask, nearest
+from chemsuite.apps.table.plotdata.geometry import box_mask, jitter, lasso_mask
 from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.stats import (
     AGGREGATES,
@@ -52,31 +47,25 @@ from chemsuite.apps.table.plotdata.stats import (
     density_grid,
     fit_distribution,
     histogram_edges,
-    mean_by_x,
 )
 from chemsuite.apps.table.plotdata.style import (
     COLOR_MAPS,
     DEFAULT_COLOR,
     DEFAULT_MAP,
-    GRAY,
-    category_color,
-    marker_sizes,
-    scale_bins,
-    scale_colors,
 )
 
-from .fit_lines import NEUTRAL, draw_fits
-from .legend import Categories, ColorScale, PlotLegend, Section, size_scale
+from .scatter import (
+    HIGHLIGHT,
+    POINT_SIZE,
+    LineRenderer,
+    ScatterRenderer,
+    any_chosen,
+    below_zero,
+    brush,
+    shown_value,
+)
 from .scatter_item import ScatterItem
-from .shapes import CIRCLE, point_shapes
 from .spec import Hover, PlotSpec
-
-SCALE_STEPS = 24
-POINT_SIZE = 7.0
-HIGHLIGHT = (230, 70, 20)
-DIMMED = 0.3  # opacity of unselected points while something is selected
-HOVER_RADIUS = 10.0
-SPECIAL = (OTHER_LABEL, BLANK_LABEL)  # categories drawn gray
 
 
 def color_map(key: str, reverse: bool = False) -> pg.ColorMap:
@@ -84,285 +73,6 @@ def color_map(key: str, reverse: bool = False) -> pg.ColorMap:
     anchors = COLOR_MAPS.get(key, COLOR_MAPS[DEFAULT_MAP])[1]
     colors = anchors[::-1] if reverse else anchors
     return pg.ColorMap(np.linspace(0.0, 1.0, len(colors)), [(*c, 255) for c in colors])
-
-
-def _shown(value: float, log: bool) -> float:
-    """A coordinate as the axis labels it: on a log axis, the value whose log10 it is."""
-    return 10**value if log else value
-
-
-def _below_zero(count: int) -> list[str]:
-    """The status part for rows a log axis leaves out."""
-    return [f"{count:,} rows at or below zero left out (log axis)"] if count else []
-
-
-def _brush(rgb: tuple[int, int, int], alpha: int = 200):
-    return pg.mkBrush(*rgb, alpha)
-
-
-def _any_chosen(chosen: np.ndarray, oids: np.ndarray, whole: np.ndarray | None) -> bool:
-    """Whether a row drawn is chosen, in any pane of a split plot: the others then step back."""
-    return bool(len(chosen)) and bool(np.isin(oids if whole is None else whole, chosen).any())
-
-
-class ScatterRenderer:
-    def __init__(self, plot: pg.PlotItem) -> None:
-        self.plot = plot
-        self.oids = np.empty(0, dtype=np.int64)
-        self.x = np.empty(0)
-        self.y = np.empty(0)
-        self.sizes = np.empty(0)
-        #: each point's marker shape (None: all circles)
-        self.shapes: np.ndarray | None = None
-        self._layers: list[pg.ScatterPlotItem] = []
-        self._legend: PlotLegend | None = None
-        self._legend_sections: list[Section] = []
-        self._overlay = ScatterItem(
-            pen=pg.mkPen(HIGHLIGHT, width=1.6), brush=_brush(HIGHLIGHT, 160), pxMode=True
-        )
-        self._overlay.setZValue(10)
-        self._fit_lines: list[pg.PlotDataItem] = []
-        self._guide_items: list = []
-        self._color_codes: np.ndarray | None = None
-        self.spec = PlotSpec()
-        self._color_values: np.ndarray | None = None
-        self._color_labels: list[str] | None = None
-        #: the rows of every pane when this draws one of a split plot (:mod:`.trellis`): the
-        #: categories, groups and bins are theirs, so that the panes agree
-        self.whole: np.ndarray | None = None
-
-    @property
-    def sections(self) -> list[Section]:
-        """What a legend says of the colors and sizes drawn."""
-        return self._legend_sections
-
-    def clear(self) -> None:
-        for layer in self._layers:
-            self.plot.removeItem(layer)
-        self._layers = []
-        if self._overlay.scene() is not None:
-            self.plot.removeItem(self._overlay)
-        for line in self._fit_lines:
-            self.plot.removeItem(line)
-        self._fit_lines = []
-        for item in self._guide_items:
-            self.plot.removeItem(item)
-        self._guide_items = []
-        if self._legend is not None:
-            self._legend.detach()
-            self._legend = None
-
-    # -- drawing --------------------------------------------------------------------------------
-    def build(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> str:
-        """Draw; returns a status line."""
-        self.clear()
-        self.spec = spec
-        guide = GUIDES.get(spec.kind)
-        if not spec.x or not spec.y:
-            return "Choose a pActivity column." if guide else "Choose number columns for X and Y."
-        if guide is not None and not (spec.x in table and spec.y in table):
-            needed = " and ".join(c for c in (spec.x, spec.y) if c not in table)
-            return f"No {needed} column: use Plot ▸ MedChem ▸ {guide.title}…"
-        data = xy(table, spec.x, spec.y, oids, log_x=spec.log_x, log_y=spec.log_y)
-        self.oids, self.x, self.y = data.oids, data.x, data.y
-        self._draw_guide(guide)
-        self._draw_points(table, spec)
-        self.plot.setLabel("bottom", spec.x)
-        self.plot.setLabel("left", spec.y)
-        parts = [f"{len(self.oids):,} points"]
-        if data.missing:
-            parts.append(f"{data.missing:,} rows without both values")
-        parts += _below_zero(data.nonpositive)
-        if spec.fit:
-            parts.extend(self._draw_fits(spec))
-            parts += ["fitted to the log₁₀ values"] if spec.log_x or spec.log_y else []
-        return " · ".join(parts)
-
-    def _draw_points(self, table: Table, spec: PlotSpec) -> None:
-        """The points at :attr:`x`, :attr:`y` (of :attr:`oids`), colored and sized by *spec*,
-        then the selection overlay."""
-        n = len(self.oids)
-        self.sizes = (
-            marker_sizes(numbers(table, spec.size, self.oids), *spec.point_sizes, *spec.size_range)
-            if spec.size
-            else np.full(n, POINT_SIZE)
-        )
-        self._color_values = None
-        self._color_labels = None
-        self._color_codes = None
-        self._legend_sections = []
-        groups = self._groups(table, spec)
-        if spec.size:
-            values = numbers(table, spec.size, self.oids)
-            sizes = size_scale(spec.size, values, *spec.point_sizes, *spec.size_range)
-            self._legend_sections += [sizes] if sizes is not None else []
-        self.shapes = None
-        if spec.shape and spec.shape in table:
-            self.shapes, section = point_shapes(table, spec.shape, self.oids, self.whole)
-            self._legend_sections.append(section)
-        if self._legend_sections and spec.legend:
-            self._legend = PlotLegend(self._legend_sections)
-            self._legend.attach(self.plot)
-        split_scale = self.whole is not None and self._color_values is not None
-        if n and (split_scale or self.shapes is not None):
-            self._draw_as_one(groups, bool(spec.size))
-            groups = []
-        for mask, rgb, label in groups:
-            if not mask.any():
-                continue
-            layer = ScatterItem(
-                x=self.x[mask],
-                y=self.y[mask],
-                # one size for all points is much faster than an array of equal sizes
-                size=self.sizes[mask] if spec.size else POINT_SIZE,
-                pen=ink().outline,
-                brush=_brush(rgb),
-                pxMode=True,
-                name=label,
-            )
-            self.plot.addItem(layer)
-            self._layers.append(layer)
-        self.plot.addItem(self._overlay)
-
-    def _draw_as_one(self, groups: list, sized: bool) -> None:
-        """The points as one layer (or one per shape) with a brush each: a layer per color step
-        costs more to draw than the points do in a pane of few, or when each is cut by shape."""
-        brushes = np.empty(len(self.oids), dtype=object)
-        for mask, rgb, _label in groups:
-            brushes[mask] = _brush(rgb)
-        shapes = np.full(len(self.oids), CIRCLE) if self.shapes is None else self.shapes
-        for shape in dict.fromkeys(shapes.tolist()):
-            mask = shapes == shape
-            layer = ScatterItem(
-                x=self.x[mask],
-                y=self.y[mask],
-                size=self.sizes[mask] if sized else POINT_SIZE,
-                symbol=shape,
-                pen=ink().outline,
-                brush=brushes[mask],
-                pxMode=True,
-            )
-            self.plot.addItem(layer)
-            self._layers.append(layer)
-
-    def _draw_guide(self, guide: Guide | None) -> None:
-        """A MedChem plot's regions and reference lines behind the points, in data coordinates."""
-        if guide is None:
-            return
-        for region in guide.regions:
-            polygon = QPolygonF([QPointF(x, y) for x, y in region.polygon])
-            item = QGraphicsPolygonItem(polygon)
-            fill = QColor(*region.rgb, 70)
-            item.setBrush(fill)
-            pen = pg.mkPen(QColor(*region.rgb, 230), width=1.5)
-            pen.setCosmetic(True)
-            item.setPen(pen)
-            item.setZValue(-10)
-            item.setToolTip(region.label)
-            self.plot.addItem(item)
-            self._guide_items.append(item)
-        for slope, intercept, label in guide.lines:
-            x = np.array([-50.0, 50.0])
-            line = pg.PlotDataItem(
-                x,
-                slope * x + intercept,
-                pen=pg.mkPen((150, 150, 150), width=1, style=pg.QtCore.Qt.PenStyle.DashLine),
-            )
-            line.setZValue(-10)
-            self.plot.addItem(line, ignoreBounds=True)
-            self._guide_items.append(line)
-            # Label each line where it leaves the top of the data, clear of the points.
-            finite = self.y[np.isfinite(self.y)]
-            top = float(finite.max()) if len(finite) else intercept
-            text = pg.TextItem(label, color=(130, 130, 130), anchor=(1, 0))
-            text.setPos((top - intercept) / slope, top)
-            self.plot.addItem(text, ignoreBounds=True)
-            self._guide_items.append(text)
-
-    def _draw_fits(self, spec: PlotSpec) -> list[str]:
-        """One curve overall, or one per category when coloring by a text column."""
-        if self._color_labels is None or self._color_codes is None:
-            groups = [(np.ones(len(self.x), dtype=np.bool_), NEUTRAL, None)]
-        else:
-            groups = [
-                (self._color_codes == code, category_color(code, label, special=SPECIAL), label)
-                for code, label in enumerate(self._color_labels)
-            ]
-        lines, notes = draw_fits(self.plot, self.x, self.y, groups, spec.fit_model, spec.fit_degree)
-        self._fit_lines.extend(lines)
-        return notes
-
-    def _groups(self, table: Table, spec: PlotSpec):
-        n = len(self.oids)
-        if not spec.color or spec.color not in table:
-            return [(np.ones(n, dtype=np.bool_), DEFAULT_COLOR, None)]
-        if table.kind(spec.color) == NUMBER:
-            values = numbers(table, spec.color, self.oids)
-            self._color_values = values
-            bins, lo, hi = scale_bins(values, SCALE_STEPS, *spec.color_range)
-            colors = scale_colors(SCALE_STEPS, spec.cmap, spec.reverse)
-            blank = bins == -1
-            scale = ColorScale(spec.color, tuple(colors), lo, hi, blank=bool(blank.any()))
-            self._legend_sections.append(scale)
-            return [(blank, GRAY, BLANK_LABEL)] + [
-                (bins == step, colors[step], None) for step in range(SCALE_STEPS)
-            ]
-        cats = categories(table, spec.color, self.oids, among=self.whole)
-        self._color_labels = cats.labels
-        self._color_codes = cats.codes
-        groups = [
-            (
-                cats.codes == code,
-                category_color(code, label, special=SPECIAL),
-                f"{label} ({cats.counts[code]:,})",
-            )
-            for code, label in enumerate(cats.labels)
-        ]
-        items = tuple((rgb, label) for _mask, rgb, label in groups)
-        self._legend_sections.append(Categories(spec.color, items))
-        return groups
-
-    def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
-        chosen = (
-            np.fromiter(selected, dtype=np.int64) if isinstance(selected, frozenset) else selected
-        )
-        mask = (
-            np.isin(self.oids, chosen)
-            if len(chosen) and len(self.oids)
-            else np.zeros(len(self.oids), bool)
-        )
-        size = self.sizes[mask] + 2 if self.spec.size else POINT_SIZE + 2
-        shapes = CIRCLE if self.shapes is None else self.shapes[mask]
-        self._overlay.setData(x=self.x[mask], y=self.y[mask], size=size, symbol=shapes)
-        opacity = DIMMED if _any_chosen(chosen, self.oids, self.whole) else 1.0
-        for layer in self._layers:
-            layer.setOpacity(opacity)
-
-    # -- hits -----------------------------------------------------------------------------------
-    def hit_box(self, x0: float, y0: float, x1: float, y1: float) -> np.ndarray:
-        return self.oids[box_mask(self.x, self.y, x0, x1, y0, y1)]
-
-    def hit_lasso(self, polygon: np.ndarray) -> np.ndarray:
-        return self.oids[lasso_mask(self.x, self.y, polygon)]
-
-    def _nearest(self, x: float, y: float, sx: float, sy: float) -> int | None:
-        return nearest(self.x, self.y, x, y, sx, sy, HOVER_RADIUS)
-
-    def hit_point(self, x: float, y: float, sx: float, sy: float) -> np.ndarray:
-        i = self._nearest(x, y, sx, sy)
-        return self.oids[[i]] if i is not None else np.empty(0, dtype=np.int64)
-
-    def hover(self, table: Table, x: float, y: float, sx: float, sy: float) -> Hover | None:
-        i = self._nearest(x, y, sx, sy)
-        if i is None:
-            return None
-        oid = int(self.oids[i])
-        spec = self.spec
-        lines = [f"{spec.x}: {table.cell(spec.x, oid)}", f"{spec.y}: {table.cell(spec.y, oid)}"]
-        for extra in dict.fromkeys((spec.color, spec.size, spec.shape)):
-            if extra and extra in table and extra not in (spec.x, spec.y):
-                lines.append(f"{extra}: {table.cell(extra, oid)}")
-        return Hover(oid, "", tuple(lines))
 
 
 class HistogramRenderer:
@@ -426,7 +136,7 @@ class HistogramRenderer:
             x0=self.left,
             x1=self.right,
             height=self.counts,
-            brush=_brush(DEFAULT_COLOR, 190),
+            brush=brush(DEFAULT_COLOR, 190),
             pen=pg.mkPen(*ink().ground, 120),
         )
         self.plot.addItem(self._bars)
@@ -436,7 +146,7 @@ class HistogramRenderer:
         status = f"{int(self.counts.sum()):,} rows in {nbins} {unit}"
         if missing:
             status += f" · {missing:,} blank or not a number"
-        status += "".join(" · " + part for part in _below_zero(below))
+        status += "".join(" · " + part for part in below_zero(below))
         if fit is not None:
             xs, ys = fit.curve(edges)
             self._curve = self.plot.plot(xs, ys, pen=pg.mkPen(ink().text, width=2))
@@ -454,14 +164,14 @@ class HistogramRenderer:
             self.plot.removeItem(self._overlay)
             self._overlay = None
         if self._bars is not None:
-            dimmed = _any_chosen(chosen, self.oids, self.whole)
+            dimmed = any_chosen(chosen, self.oids, self.whole)
             self._bars.setOpacity(0.55 if dimmed else 1.0)
         if not len(chosen) or not len(self.oids):
             return
         mask = np.isin(self.oids, chosen) & (self.bins >= 0)
         heights = np.bincount(self.bins[mask], minlength=len(self.left)).astype(float)
         self._overlay = pg.BarGraphItem(
-            x0=self.left, x1=self.right, height=heights, brush=_brush(HIGHLIGHT, 220), pen=None
+            x0=self.left, x1=self.right, height=heights, brush=brush(HIGHLIGHT, 220), pen=None
         )
         self._overlay.setZValue(10)
         self.plot.addItem(self._overlay)
@@ -498,7 +208,7 @@ class HistogramRenderer:
             title = self.labels[i]
         else:
             log = self.spec.log_x
-            title = f"{_shown(self.left[i], log):.4g} to {_shown(self.right[i], log):.4g}"
+            title = f"{shown_value(self.left[i], log):.4g} to {shown_value(self.right[i], log):.4g}"
         return Hover(None, title, (f"{int(self.counts[i]):,} rows",))
 
 
@@ -549,7 +259,7 @@ class BoxRenderer(ScatterRenderer):
             y=self.y,
             size=POINT_SIZE - 2,
             pen=ink().outline,
-            brush=_brush(DEFAULT_COLOR, 110),
+            brush=brush(DEFAULT_COLOR, 110),
             pxMode=True,
         )
         self.plot.addItem(strip)
@@ -564,7 +274,7 @@ class BoxRenderer(ScatterRenderer):
         groups = len(self.labels)
         status = f"{len(self.oids):,} values in {groups} group{'s' if groups != 1 else ''}"
         status += f" · {missing:,} blank or not a number" if missing else ""
-        return status + "".join(" · " + part for part in _below_zero(below))
+        return status + "".join(" · " + part for part in below_zero(below))
 
     def _draw_boxes(self) -> None:
         half = self.BOX_HALF
@@ -577,7 +287,7 @@ class BoxRenderer(ScatterRenderer):
             x1=[i + half for i, _ in drawn],
             y0=[b.q1 for _, b in drawn],
             height=[b.q3 - b.q1 for _, b in drawn],
-            brush=_brush(DEFAULT_COLOR, 45),
+            brush=brush(DEFAULT_COLOR, 45),
             pen=pg.mkPen(DEFAULT_COLOR, width=1.5),
         )
         xs: list[float] = []
@@ -657,7 +367,7 @@ class BarRenderer(HistogramRenderer):
             x0=self.left,
             x1=self.right,
             height=self.counts,
-            brush=_brush(DEFAULT_COLOR, 190),
+            brush=brush(DEFAULT_COLOR, 190),
             pen=pg.mkPen(*ink().ground, 120),
         )
         self.plot.addItem(self._bars)
@@ -692,7 +402,7 @@ class BarRenderer(HistogramRenderer):
             self.plot.removeItem(self._overlay)
             self._overlay = None
         if self._bars is not None:
-            dimmed = _any_chosen(chosen, self.oids, self.whole)
+            dimmed = any_chosen(chosen, self.oids, self.whole)
             self._bars.setOpacity(0.55 if dimmed else 1.0)
         if not len(chosen) or not len(self.oids):
             return
@@ -703,7 +413,7 @@ class BarRenderer(HistogramRenderer):
             x0=self.left[groups],
             x1=self.right[groups],
             height=self.counts[groups],
-            brush=_brush(HIGHLIGHT, 200),
+            brush=brush(HIGHLIGHT, 200),
             pen=None,
         )
         self._overlay.setZValue(10)
@@ -730,44 +440,6 @@ class BarRenderer(HistogramRenderer):
         return Hover(None, self.labels[i], (value, f"{int(self.members[i]):,} of {rows:,} rows"))
 
 
-class LineRenderer(ScatterRenderer):
-    """Points joined in X order: one line, or one per category when colored by text. Rows
-    sharing an X value (replicates, a time point) are joined through their mean."""
-
-    def __init__(self, plot: pg.PlotItem) -> None:
-        super().__init__(plot)
-        self._lines: list[pg.PlotDataItem] = []
-
-    def clear(self) -> None:
-        super().clear()
-        for line in self._lines:
-            self.plot.removeItem(line)
-        self._lines = []
-
-    def build(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> str:
-        status = super().build(table, spec, oids)
-        if not len(self.oids):
-            return status
-        if self._color_codes is not None and self._color_labels is not None:
-            groups = [
-                (self._color_codes == code, category_color(code, label, special=SPECIAL))
-                for code, label in enumerate(self._color_labels)
-            ]
-        else:
-            groups = [(np.ones(len(self.oids), dtype=np.bool_), DEFAULT_COLOR)]
-        for mask, rgb in groups:
-            if mask.sum() < 2:
-                continue
-            xs, ys = mean_by_x(self.x[mask], self.y[mask])
-            if len(xs) < 2:
-                continue
-            line = pg.PlotDataItem(xs, ys, pen=pg.mkPen(rgb, width=2.5))
-            line.setZValue(8)  # over the points, as fitted lines are
-            self.plot.addItem(line)
-            self._lines.append(line)
-        return status
-
-
 class DensityRenderer:
     """Where the points are crowded: a 2D histogram of X and Y, shaded by count (log scale).
     The points are not drawn, but box, lasso and click select the rows beneath."""
@@ -781,7 +453,7 @@ class DensityRenderer:
         self.spec = PlotSpec(kind="density")
         self._image: pg.ImageItem | None = None
         self._overlay = ScatterItem(
-            pen=pg.mkPen(HIGHLIGHT, width=1.2), brush=_brush(HIGHLIGHT, 160), pxMode=True
+            pen=pg.mkPen(HIGHLIGHT, width=1.2), brush=brush(HIGHLIGHT, 160), pxMode=True
         )
         self._overlay.setZValue(10)
         self._bar: pg.ColorBarItem | None = None
@@ -830,7 +502,7 @@ class DensityRenderer:
         parts.append(f"densest cell {int(grid.counts.max()):,}")
         if data.missing:
             parts.append(f"{data.missing:,} rows without both values")
-        return " · ".join(parts + _below_zero(data.nonpositive))
+        return " · ".join(parts + below_zero(data.nonpositive))
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
         chosen = picked(selected)
@@ -863,8 +535,8 @@ class DensityRenderer:
             return None
         g, spec = self.grid, self.spec
         i, j = cell
-        x0, x1 = (_shown(v, spec.log_x) for v in g.x_edges[i : i + 2])
-        y0, y1 = (_shown(v, spec.log_y) for v in g.y_edges[j : j + 2])
+        x0, x1 = (shown_value(v, spec.log_x) for v in g.x_edges[i : i + 2])
+        y0, y1 = (shown_value(v, spec.log_y) for v in g.y_edges[j : j + 2])
         lines = (f"{spec.x}: {x0:.4g} to {x1:.4g}", f"{spec.y}: {y0:.4g} to {y1:.4g}")
         return Hover(None, f"{len(rows):,} rows", lines)
 

@@ -31,7 +31,8 @@ from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.stats import unit_scale
 from chemsuite.apps.table.plotdata.style import category_color
 
-from .renderers import HOVER_RADIUS, picked
+from .renderers import picked
+from .scatter import HOVER_RADIUS
 from .scatter_item import ScatterItem
 from .spec import Hover, PlotSpec
 

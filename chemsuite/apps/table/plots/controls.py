@@ -53,8 +53,8 @@ from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
 from .heatmap import MAX_ROW_LABELS
 from .scale_controls import RangeEdit, gradient_icon, side_by_side
-from .series_controls import make_series_controls
-from .spec import DOSE, HEATMAP, LOG_AXES, OBSPRED, SHAPED, SHARED_Y, PlotSpec
+from .series_controls import can_shape, make_series_controls
+from .spec import BARRED, DOSE, HEATMAP, LOG_AXES, OBSPRED, SHARED_Y, PlotSpec
 from .split_controls import can_split, make_split_controls
 
 NONE = "(none)"
@@ -150,6 +150,9 @@ STATE_KEYS = (
     "row_labels",
     "bands",
     "shape",
+    "error_bars",
+    "error_column",
+    "replicates",
     "split",
     "split_panes",
     "free_y",
@@ -244,6 +247,9 @@ class PlotControls(QObject):
             ("Color", self.color),
             ("Size", self.size),
             ("Shape", self.series.shape),
+            ("Error bars", self.series.error_bars),
+            ("± column", self.series.error_column),
+            ("Replicates", self.series.replicates),
             ("Bins", self.bins),
             ("Curve", self.curve),
             ("Summary", self.aggregate),
@@ -310,7 +316,7 @@ class PlotControls(QObject):
             combo.currentIndexChanged.connect(self.changed)
         self.row_labels.currentIndexChanged.connect(self.changed)
         self.heat_cluster.currentIndexChanged.connect(self._column_changed)  # Linkage shows
-        for combo in (self.color, self.size):
+        for combo in (self.color, self.size, *self.series.combos):
             combo.currentIndexChanged.connect(self._column_changed)
         for spin in (self.bins, self.small, self.large, self.min_compounds, self.core_percent):
             spin.valueChanged.connect(self.changed)
@@ -327,7 +333,6 @@ class PlotControls(QObject):
         self.split.panes.valueChanged.connect(self.changed)
         self.split.free_y.toggled.connect(self.changed)
         self.fits.changed.connect(self.changed)
-        self.series.shape.currentIndexChanged.connect(self.changed)
         for edit in (self.color_range, self.size_range, self.background):
             edit.changed.connect(self.changed)
 
@@ -511,7 +516,7 @@ class PlotControls(QObject):
             self.row_labels,
             self.axes_button,
             self.bands,
-            self.series.shape,
+            *self.series.combos,
             self.split.column,
             self.split.panes,
             self.split.free_y,
@@ -527,6 +532,9 @@ class PlotControls(QObject):
         log_x, log_y = self._log_axes(kind)
         log_x = (log_x and self.log_x.isChecked()) or kind == DOSE  # concentrations: always log
         log_y = log_y and self.log_y.isChecked()
+        errors = self.series.error_bars.currentData() if kind in BARRED else None
+        grouped = kind == "scatter" and errors not in (None, "column")
+        replicates = self.series.replicates.currentData() if grouped else None
         return PlotSpec(
             kind=kind,
             plot_title=self.plot_title.text().strip(),
@@ -580,7 +588,10 @@ class PlotControls(QObject):
             heat_linkage=self.heat_linkage.currentData(),
             row_labels=chosen(self.row_labels),
             bands=self.bands.isChecked(),
-            shape=chosen(self.series.shape) if kind in (*SHAPED, *MEDCHEM) else None,
+            shape=chosen(self.series.shape) if can_shape(kind) else None,
+            error_bars=errors,
+            error_column=chosen(self.series.error_column) if errors == "column" else None,
+            replicates=replicates,
             split=chosen(self.split.column) if can_split(kind) else None,
             split_panes=self.split.panes.value(),
             free_y=self.split.free_y.isChecked() and kind not in SHARED_Y,
@@ -655,6 +666,9 @@ class PlotControls(QObject):
             "row_labels": spec.row_labels,
             "bands": self.bands.isChecked(),
             "shape": chosen(self.series.shape),
+            "error_bars": self.series.error_bars.currentData(),
+            "error_column": chosen(self.series.error_column),
+            "replicates": self.series.replicates.currentData(),
             "split": chosen(self.split.column),
             "split_panes": spec.split_panes,
             "free_y": self.split.free_y.isChecked(),
@@ -672,8 +686,10 @@ class PlotControls(QObject):
             combos["size"], combos["structure"] = self.size, self.structure
             combos["edge_groups"], combos["row_labels"] = self.edge_groups, self.row_labels
             combos["split"], combos["shape"] = self.split.column, self.series.shape
+            combos["error_column"] = self.series.error_column
             pick = {"curve": self.curve, "aggregate": self.aggregate}
-            pick["fit_model"] = self.fit_model
+            pick["fit_model"], pick["error_bars"] = self.fit_model, self.series.error_bars
+            pick["replicates"] = self.series.replicates
             pick["summary"], pick["layout"] = self.core_summary, self.layout
             pick["edges"], pick["edge_color"] = self.edges, self.edge_color
             pick["fingerprint"], pick["gtm_map"] = self.fingerprint, self.gtm_map
@@ -779,7 +795,9 @@ class PlotControls(QObject):
             self.row_labels: [NONE, *texts],
             self.split.column: [NONE, *texts],
             self.series.shape: [NONE, *texts],
+            self.series.error_column: [NONE, *numbers],
         }
+        self.series.fill_replicates(texts)
         for combo, names in lists.items():
             current = combo.currentText()
             combo.blockSignals(True)
@@ -855,7 +873,7 @@ class PlotControls(QObject):
         shown += (self.z_label,) if kind in KINDS_3D else ()
         if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
             shown += (self.legend,)
-        shown += (self.series.shape,) if kind in (*SHAPED, *MEDCHEM) else ()
+        shown += self.series.rows(kind)
         shown += self.split.rows(kind, chosen(self.split.column) is not None)
         for widget in self.labels:
             self.form.setRowVisible(widget, widget in shown)
@@ -898,7 +916,8 @@ class PlotControls(QObject):
         """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""
         colored = kind in COLORED and kind != "line" and self.color.currentText() in self.table
         sized = kind in SIZED and self._is_number(self.size)
-        return colored or sized or kind in (DOSE, HEATMAP)
+        shaped = can_shape(kind) and chosen(self.series.shape) is not None
+        return colored or sized or shaped or kind in (DOSE, HEATMAP)
 
     def _is_number(self, combo: QComboBox) -> bool:
         name = combo.currentText()

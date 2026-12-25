@@ -1455,13 +1455,30 @@ Auto. These settings are saved with the plot.
 frequent values of a text column a marker shape each. The other values share a hexagon, and blank
 cells are drawn as ×. A selected point keeps its shape.
 
+**Error bars**, on Scatter and Line:
+
+| Setting | What it does |
+|---|---|
+| Error bars | **SD**, **SEM** or **95% CI** (from Student's t) draws the mean of each set of replicates with its bar, over the replicates themselves, small and faded. **From Column** averages nothing and gives each point a bar of its own. |
+| Replicates | Scatter, for SD, SEM and 95% CI. **Same X** averages the rows with the same X value. A text column, such as the compound's ID, averages the rows that share a value of it, and X has an error bar too. Rows with a blank cell there are not averaged. |
+| ± column | For **From Column**: the number column with each row's ± value. A blank, zero or negative value draws no bar. |
+
+- Points of different colors (when colored by a text column) or, on a Scatter, different shapes are
+  never averaged together. A mean colored by a number column takes the color of its rows' mean.
+- A mean of one row has no bar. The status line says how many there are.
+- Click a mean to select all its rows, or a faded point for that row alone. Hover over a mean for
+  its value, its bar and n. Box and Lasso select the rows whose own points are inside.
+- On a log axis the mean and its bar are those of the logged values (a geometric mean), and the
+  card shows where the bar ends. A From Column bar that would reach zero or below has no lower end.
+- A **Fit** is fitted to every row, not to the means.
+
 **Legend.** When a 2D plot is colored, sized or shaped by a column, a legend in its top right corner
 explains it, each part headed by the column's name. A number column's colors are shown as the
 whole color map, from its lowest value at the bottom to its highest at the top, with the middle
 value marked. Points with no value are drawn gray and listed as **No value**. A text column
 gets one dot per category, with how many points each has. Point sizes are shown as three
 circles, for the lowest, middle and highest values, and marker shapes are listed with their
-counts. On a Constellation Plot the colors are
+counts (in their colors, when one column gives both). On a Constellation Plot the colors are
 headed by the summary (such as "Mean pIC50") and the sizes by **Compounds**. The legend is
 saved with an exported picture. Clear **Legend**, at the bottom of the settings, to hide it;
 the choice is saved with the plot.

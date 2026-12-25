@@ -40,7 +40,7 @@ from chemsuite.apps.table.plotdata.data import categories, numbers
 from chemsuite.apps.table.plotdata.style import category_color, scale_colors
 from chemsuite.core.assets import Asset
 
-from .renderers import SPECIAL, ScatterRenderer
+from .scatter import SPECIAL, ScatterRenderer
 from .spec import Hover, PlotSpec
 
 GTM = "gtm"

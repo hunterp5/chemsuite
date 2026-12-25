@@ -354,7 +354,7 @@ class PlotPanel(ToolPanel):
     def _draw_one(self, spec: PlotSpec) -> None:
         """Draw *spec* as one 2D plot."""
         renderer_type = DRAWN_BY.get(spec.kind, RENDERERS["scatter"])
-        if not isinstance(self.renderer, renderer_type):
+        if type(self.renderer) is not renderer_type:  # a line plot's is a scatter's too
             if self.renderer is not None:
                 self.renderer.clear()
             self.renderer = renderer_type(self.plot)
@@ -714,7 +714,7 @@ class PlotPanel(ToolPanel):
         shown: list[str] = []
         if options.values:
             spec = self.spec()
-            plotted = (spec.x, spec.y, spec.z, spec.color, spec.size, spec.shape)
+            plotted = (spec.x, spec.y, spec.error_column, spec.z, spec.color, spec.size, spec.shape)
             shown = [n for n in plotted if n and n in table]
         for name in options.columns:
             if name in table and name not in shown and table.kind(name) != STRUCTURE:

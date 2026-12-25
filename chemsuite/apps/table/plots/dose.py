@@ -36,7 +36,7 @@ from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.style import category_color
 
 from .legend import Categories, PlotLegend
-from .renderers import DIMMED
+from .scatter import DIMMED
 from .scatter_item import ScatterItem
 from .spec import DOSE, Hover, PlotSpec
 

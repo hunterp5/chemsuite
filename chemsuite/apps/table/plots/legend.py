@@ -78,6 +78,7 @@ class Shapes:
 
     title: str
     items: tuple[tuple[str, str], ...]
+    colors: tuple[RGB, ...] = ()  # one each, when the same column colors the points
 
 
 Section = ColorScale | Categories | SizeScale | Shapes
@@ -235,7 +236,8 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
                 painter.translate(PAD + SWATCH / 2, y + row / 2)
                 painter.scale(SWATCH, SWATCH)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(*self._ink.text))
+                rgb = section.colors[i] if section.colors else self._ink.text
+                painter.setBrush(QColor(*rgb))
                 painter.drawPath(Symbols[shape])
                 painter.restore()
                 painter.setPen(QColor(*self._ink.text))

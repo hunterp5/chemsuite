@@ -101,5 +101,24 @@ def test_the_kinds_that_take_a_shape(data, kind) -> None:
     assert panel.controls.form.isRowVisible(shape) == takes
     assert panel.spec().shape == ("Series" if takes else None)
     assert panel.state()["shape"] == "Series"
+    assert panel.controls.form.isRowVisible(panel.controls.legend) == takes
     if takes:
         assert len(shapes_drawn(panel.renderer)) == 3
+
+
+def test_a_column_that_colors_and_shapes_is_explained_once(data) -> None:
+    panel = data.open_tool("scatter")
+    panel.set_spec(x="MW", y="pIC50", shape="Series", color="Series")
+    (section,) = panel.renderer.sections
+    assert [shape for shape, _label in section.items] == ["o", "s", "x"]
+    assert len(set(section.colors)) == 3
+    panel.grab()
+
+
+def test_a_scatter_after_a_line_is_not_joined(data) -> None:
+    panel = data.open_tool("scatter")
+    panel.set_spec(kind="line", x="MW", y="pIC50")
+    assert panel.renderer._lines
+    line = panel.renderer._lines[0]
+    panel.set_spec(kind="scatter")
+    assert line.scene() is None and not hasattr(panel.renderer, "_lines")
