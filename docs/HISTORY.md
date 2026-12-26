@@ -2741,9 +2741,54 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    drags in 39 ms a step and selects in 0.26 s when let go. Not built: colors or split groups within
    a Box Plot, half violins, significance brackets; log axes, fits and labels in the matrix;
    reversed or log axes, text columns, curved lines and panes in parallel coordinates.
-9. **The expected kinds**: waterfall; cumulative distribution and Q-Q; ROC, precision-recall
-   and enrichment curves; residuals and Bland-Altman; contour and 2D density surfaces; pie or
-   donut; stacked and grouped bars.
+9. ✅ **The expected kinds** (done 2026-12-26). Four new kinds and four settings of kinds that
+   already existed; what each one is for is in the user guide.
+   - **Waterfall** (`apps/table/plots/waterfall.py`, `apps/table/plotdata/waterfall.py`): a bar per
+     compound ranked by a column, colored by a text column, from any baseline, highest or lowest
+     first; equal values keep table order.
+   - **Distribution** (`distribution.py` in both): the cumulative curve (the share of rows at or
+     below each value, drawn as steps) or Q-Q against a Normal or Log-normal distribution, with the
+     line through the quartiles that the convention asks for, not a fit.
+   - **Ranking Curves** (`ranking.py` in both, `ranking_controls.py`): ROC, precision-recall and
+     enrichment, a curve per score column (up to eight), actives given as a text value or a cutoff,
+     scores best high or low. Tied scores move as one step, so row order never changes a curve. The
+     legend carries ROC-AUC, average precision, EF1%, EF5% and BEDROC, reusing
+     `chem/pharmacophore/score.py`; checked against scikit-learn's `roc_curve` and
+     `average_precision_score` to 1e-6.
+   - **Pie** (`plots/pie.py`, `plotdata/pie.py`): a slice per value, sized by rows or by a column's
+     sum, **Hole** for a donut, twelve slices and Other. A column summing to a negative value in a
+     group draws nothing and says why. Qt measures its arcs in a box whose y grows downward while
+     the plot's grows upward, so the first wedges came out mirrored under correct labels; a test
+     reads the painted pixels at each slice's own angle.
+   - **Bar Chart**: a text column as **Color** splits every bar, **Bars** grouped, stacked or
+     stacked to 100% (`colored_bars.py` in both). Stacking is offered for Count and Sum alone,
+     since a stack of means means nothing; error bars stay with grouped means.
+   - **Observed vs Predicted**: **View** draws the pair as predictions over y = x, as residuals
+     against the prediction, or as Bland-Altman — difference against mean, with the bias and the
+     95% limits of agreement (`apps/table/statistics/agreement.py`). Bland-Altman asks nothing of a
+     model, so the kind now needs two number columns, not a "… Predicted" one, which it still
+     picks first.
+   - **Density**: **Style** of cells, a Gaussian-smoothed surface, contours, or both
+     (`plotdata/contours.py`). A contour encloses 10, 25, 50, 75 or 90% of the compounds — the
+     smallest region holding that share — rather than a level part way up the color scale; against
+     a Gaussian cloud the 50% contour spans ±1.2 standard deviations, as it should. Hovering a cell
+     says which contour holds it, and panes of a split plot shade alike.
+   - The automatic title moved out of `panel.py` (963 lines of 1,000) into `plots/titles.py` as a
+     table of one namer per kind.
+   - **Two defects the work found.** The Waterfall painted a frame in 45 seconds at 50,000
+     compounds: filling a path of that many rectangles is work Qt cannot do at speed. Above 2,000
+     bars the bars in a pixel column are now one line from the lowest value in it to the highest,
+     gathered again whenever the view moves, so zooming in brings the single bars back — 45,405 ms
+     to 35 ms a pan step. And the Distribution's cumulative curve was never drawn at all:
+     "steps-post" is no step mode pyqtgraph knows, and what `paint()` raises becomes a warning
+     nobody reads. The new kinds are now painted for real in a test that fails on such a warning.
+   - **At 50,000 rows (Mac, offscreen), build then a pan step**: Waterfall 17 ms / 56 ms (colored
+     45 / 84), Distribution 26 / 46 (Q-Q 38 / 31), Ranking 735 / 23 (the build is the first read of
+     the score columns), stacked Bar 59 / 10, Pie 22 / 4 (donut by sum 33 / 3), Density cells
+     48 / 18 and smooth with contours 40 / 18, residuals 465 / 46, Bland-Altman 64 / 36. The
+     Scatter and Line that shipped before measure 111 / 43 and 43 / 56 on the same data.
+   - **Not built**: confidence bands on ROC curves, significance brackets, log axes on the
+     Waterfall, stacked error bars.
 10. **The distinctive ones**: plate maps (96/384/1536) and assay QC charts (Z′ per plate,
     Levey-Jennings); UpSet plots; dendrograms from Cluster…'s hierarchical clustering; a 2D
     property plot shaded by the MPO desirability.

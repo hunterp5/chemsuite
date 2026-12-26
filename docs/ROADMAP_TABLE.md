@@ -13,7 +13,7 @@ application's is in [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md).
 1. **CYP inhibition** (phase C below): a feature already half in the user's hands.
 2. **Report export**: slides and PDF of compound cards. High visibility, no new science.
 3. **Import from Database**, approved and unstarted, then ChEMBL and PubChem.
-4. **The rest of the plots** (items 7–10 below), a phase at a time.
+4. **The rest of the plots** (item 10 below), a phase at a time.
 5. **The polish list**, as a run of small changes.
 
 Packaging outranks all of them and is not this file's (see [ROADMAP.md](ROADMAP.md)).
@@ -64,13 +64,10 @@ Packaging outranks all of them and is not this file's (see [ROADMAP.md](ROADMAP.
   option (MIT, but Java, so an external interpreter as AiZynthFinder has, or a port). Structure to
   name is declined, below.
 
-## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–8 done)
+## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–9 done)
 
-In this order; each big phase starts in plan mode.
+Each big phase starts in plan mode.
 
-9. **The expected kinds**: waterfall; cumulative distribution and Q-Q; ROC, precision-recall and
-   enrichment curves; residuals and Bland-Altman; contour and 2D density surfaces; pie or donut;
-   stacked and grouped bars.
 10. **The distinctive ones**: plate maps (96/384/1536) and assay QC charts (Z′ per plate,
     Levey-Jennings); UpSet plots; dendrograms from Cluster…'s hierarchical clustering; a 2D property
     plot shaded by the MPO desirability.
