@@ -18,6 +18,7 @@
 
 from tests.gui import (  # noqa: F401 (fixtures pytest finds here)
     clear_clipboard,
+    collect_on_the_gui_thread,
     delete_leftover_windows,
     graphics_state,
     no_held_modifiers,

@@ -268,6 +268,9 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
 - **macOS, intermittent:** a test process dies with a segmentation fault in shiboken's
   `mainThreadDeletionHandler`, in a main window's event (seen twice on 2026-12-23, one of them in
   `commands/md/test_minimize_ui.py`). PySide deletes there what another thread let go of.
+  Since 2026-12-25 garbage is collected on the GUI thread only (`ui/shell/collector.py`), which ended
+  a freeze in the same code; it may have ended this too, and the crashes on Windows above. Take
+  them off this list if they stay away.
 - **macOS, `pytest -n 4`, seen once (2026-12-23):** the same crash as on Windows in `theme.py`
   `_set_style` (a segmentation fault in `QApplication::setStyle`), in `test_analysis_ui.py::test_menus`.
   The file passes on its own.

@@ -173,6 +173,19 @@ def delete_leftover_windows():
 
 
 @pytest.fixture(autouse=True)
+def collect_on_the_gui_thread(qapp):
+    """Garbage is collected on the GUI thread only, as in the programs: on a job's thread it can
+    freeze the run or crash it (:mod:`chemsuite.ui.shell.collector`). Many tests never run the
+    event loop, so what is due is also collected after each."""
+    from chemsuite.ui.shell.collector import Collector
+
+    collector = Collector()
+    yield
+    collector.collect_due()
+    collector.stop()
+
+
+@pytest.fixture(autouse=True)
 def no_programs(monkeypatch):
     """A test that starts another of the suite's programs says so (``test_meeting.py``)."""
     from chemsuite.core.jobs import children

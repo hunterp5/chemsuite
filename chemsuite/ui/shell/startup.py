@@ -18,9 +18,9 @@
 
 :func:`bootstrap` does everything before the first window: worker threads limited, logging (so
 start-up problems are logged too), the IT policy, the graphics chosen before the
-``QApplication``, the crash handlers, the audit log, the graphics check and the job runner. The
-suite's programs (:mod:`chemsuite.core.suite`) each make their window after it, and
-end with :func:`finish`.
+``QApplication``, garbage collection on the GUI thread only, the crash handlers, the audit log,
+the graphics check and the job runner. The suite's programs (:mod:`chemsuite.core.suite`) each
+make their window after it, and end with :func:`finish`.
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ def bootstrap(argv: list[str], origin: str = "table") -> tuple[QApplication, Job
     from PySide6.QtWidgets import QApplication
 
     from . import graphics
+    from .collector import Collector
     from .error_report import install_crash_handler
     from .jobs import JobRunner
     from .settings_hub import config_folder, settings_hub
@@ -64,6 +65,7 @@ def bootstrap(argv: list[str], origin: str = "table") -> tuple[QApplication, Job
     mode = SettingsStore(config_folder(), Policy.load()).effective().performance.graphics
     graphics.prepare(mode)  # before the QApplication: the graphics are chosen once
     app = QApplication(argv)
+    Collector(app)  # before any thread starts: garbage is collected on this one only
     settings_hub().watch()
     policy = settings_hub().store.policy
     log_file = logbook.setup_logging(level=logbook.level_from(policy.get("log_level")))
