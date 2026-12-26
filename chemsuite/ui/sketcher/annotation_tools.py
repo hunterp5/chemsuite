@@ -22,10 +22,11 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 
-from chemsuite.chem.sketch import attachments, outline
+from chemsuite.chem.sketch import attachments, edits, geometry, outline
 from chemsuite.chem.sketch.mechanisms import CurvedArrow, LonePair
+from chemsuite.chem.sketch.shapes import BRACKETS, LEAST, TITLES, Kind, Shape, round_box
 from chemsuite.ui.sketcher import handles, text_editor
-from chemsuite.ui.sketcher.tools import Tool
+from chemsuite.ui.sketcher.tools import Tool, free_angle
 
 
 class TextTool(Tool):
@@ -84,6 +85,36 @@ def _room(canvas, arrow: CurvedArrow) -> float:
     notes = canvas.sketch.annotations.items()
     spots += [n.center for nid, n in notes if isinstance(n, LonePair) and nid != arrow.pair]
     return round(min((math.dist((x, y), p) for p in spots), default=0.0), 3)
+
+
+class ShapeTool(Tool):
+    """Drag from corner to corner, or a line from end to end (15 degree steps; Ctrl (⌘) frees the
+    angle). Clicking a molecule puts a frame or brackets round it."""
+
+    def __init__(self, kind: Kind, dashed: bool = False):
+        super().__init__()
+        self.kind, self.dashed = kind, dashed
+        self.name = "bracket" if kind in BRACKETS else "shape"
+
+    def click(self, canvas, pos, hit, event) -> None:
+        if self.kind is Kind.LINE or hit.kind not in ("atom", "bond"):
+            return
+        sketch = canvas.sketch
+        first = hit.id if hit.kind == "atom" else sketch.bonds[hit.id].begin
+        molecule = sketch.fragment(first)
+        part = edits.subset(sketch, molecule, attachments.carried(sketch, molecule))
+        shape = round_box(part.bounds(), self.kind, self.dashed)
+        canvas.edit(f"Add {TITLES[self.kind]}", lambda ch: ch.add_annotation(shape))
+
+    def dragged(self, canvas, pos, event) -> None:
+        if self.kind is Kind.LINE and not free_angle(event):
+            angle = geometry.snap_angle(geometry.angle_of(self.start, pos))
+            pos = geometry.along(self.start, angle, math.dist(self.start, pos))
+        shape = Shape.between(self.start, pos, self.kind, self.dashed)
+        if shape.width < LEAST or (self.kind is not Kind.LINE and shape.height < LEAST):
+            canvas.cancel_preview()
+            return
+        canvas.preview(f"Add {TITLES[self.kind]}", lambda ch: ch.add_annotation(shape))
 
 
 class LonePairTool(Tool):

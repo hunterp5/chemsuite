@@ -143,6 +143,9 @@ class _Writer:
         arrows = [self._arrow(page, a) for a in self.sketch.arrows.values()]
         for nid, note in self.sketch.annotations.items():
             chemdraw_notes.write(page, nid, note, self.at, self.colors)
+        for element in page.iter("graphic"):
+            if not element.get("id"):  # the second of a pair of brackets
+                element.set("id", self.new())
         lost = self._brackets(page)
         if len(arrows) == 1:
             self._scheme(page, arrows, pluses)

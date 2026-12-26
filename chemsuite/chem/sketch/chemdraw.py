@@ -478,7 +478,7 @@ class _Reader:
         if arrow.get("NoGo") in ("Cross", "Hash"):
             kind = ArrowKind.FAILED
         elif at_head in none and at_tail in none:
-            self.lose("lines and shapes")
+            self._keep(chemdraw_notes.line(arrow, self._color(arrow), self.lose))
             return
         elif at_tail not in none and at_head not in none:
             kind = ArrowKind.EQUILIBRIUM
@@ -517,8 +517,12 @@ class _Reader:
             pass  # read by themselves: most are inside a molecule
         elif kind == "Symbol":
             self.lose("symbols such as lone pairs and charges drawn beside atoms")
+        elif kind == "Line":
+            self._keep(chemdraw_notes.line(graphic, self._color(graphic), self.lose))
+        elif kind in ("Rectangle", "Oval"):
+            self._keep(chemdraw_notes.frame(graphic, self._color(graphic), self.lose))
         else:
-            self.lose("lines and shapes")
+            self.lose("arcs and orbitals")
 
     def _lone_pairs(self) -> None:
         """Lone pairs, on the atom each names, or else on the one it is beside."""
@@ -545,10 +549,12 @@ class _Reader:
         kinds = {usage: kind for kind, usage in _USAGES.items()}
         subtypes = {usage: name for name, usage in _COPOLYMERS.items()}
         connects = {name: short for short, name in _PATTERNS.items()}
-        found = False
+        used: set[str] = set()  # the brackets of polymers
         for group in self.root.iter("bracketedgroup"):
-            found = True
             usage = group.get("BracketUsage", "Unspecified")
+            if usage == "Unspecified":
+                continue  # brackets that only are drawn
+            used |= {a.get("GraphicID", "") for a in group.iter("bracketattachment")}
             kind = "COP" if usage in subtypes else kinds.get(usage)
             held = (group.get("BracketedObjectIDs") or "").split()
             atoms = frozenset(self.ids[i] for i in held if i in self.ids)
@@ -568,8 +574,12 @@ class _Reader:
             self.sketch.sgroups[self.sketch.new_id()] = SGroup(
                 kind, atoms, repeat=repeat, props=tuple((k, v) for k, v in props.items() if v)
             )
-        if not found and any(g.get("GraphicType") == "Bracket" for g in self.root.iter("graphic")):
-            self.lose("brackets")
+        drawn = [
+            g for g in self.root.iter("graphic")
+            if g.get("GraphicType") == "Bracket" and g.get("id") not in used
+        ]  # fmt: skip
+        for pair in chemdraw_notes.bracket_pairs(drawn, self._color, self.lose):
+            self._keep(pair)
 
     def _maps(self) -> None:
         n = 0

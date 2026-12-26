@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""What the right-click menu has for text, curved arrows and lone pairs."""
+"""What the right-click menu has for text, curved arrows, lone pairs, brackets and shapes."""
 
 from __future__ import annotations
 
@@ -25,7 +25,11 @@ from PySide6.QtWidgets import QMenu
 from chemsuite.chem.sketch import edits
 from chemsuite.chem.sketch.annotations import CENTER, LEFT, SIZES, Annotation, Text
 from chemsuite.chem.sketch.mechanisms import CurvedArrow
+from chemsuite.chem.sketch.shapes import BRACKETS, TITLES, Kind, Shape
 from chemsuite.ui.sketcher import object_menu, text_editor
+
+FRAMES = (Kind.RECTANGLE, Kind.ROUNDED, Kind.ELLIPSE)
+LINES = (Kind.LINE,)
 
 if TYPE_CHECKING:
     from chemsuite.ui.sketcher.canvas import SketchCanvas
@@ -36,7 +40,7 @@ def fill(canvas: SketchCanvas, menu: QMenu, nid: int) -> None:
     it."""
     store, note = canvas.sketch.annotations, canvas.sketch.annotations[nid]
     chosen = canvas.selected_objects if nid in canvas.selected_objects else {nid}
-    alike = {n: store[n] for n in sorted(chosen & set(store)) if type(store[n]) is type(note)}
+    alike = {n: store[n] for n in sorted(chosen & set(store)) if _like(store[n], note)}
     if isinstance(note, Text):
         menu.addAction("Edit Text…", lambda: text_editor.open_editor(canvas, (0.0, 0.0), nid))
         _choices(canvas, menu, "Size", alike, {f"{size:g}": {"size": size} for size in SIZES})
@@ -47,6 +51,13 @@ def fill(canvas: SketchCanvas, menu: QMenu, nid: int) -> None:
         _choices(canvas, menu, "Arrow", alike, heads)
         flipped = {n: a.flipped() for n, a in alike.items() if isinstance(a, CurvedArrow)}
         menu.addAction("Flip Curve", lambda: _set(canvas, "Flip Curve", flipped))
+    if isinstance(note, Shape):
+        kinds = BRACKETS if note.kind in BRACKETS else FRAMES if note.kind in FRAMES else ()
+        if kinds:
+            _choices(canvas, menu, "Shape", alike, {TITLES[k]: {"kind": k} for k in kinds})
+        if note.kind not in BRACKETS:
+            _choices(canvas, menu, "Line", alike, {"Solid": {"dashed": False},
+                                                   "Dashed": {"dashed": True}})  # fmt: skip
     more = len(chosen) > 1
     object_menu.color(
         canvas, menu, canvas.selected_atoms if more else (),
@@ -55,6 +66,13 @@ def fill(canvas: SketchCanvas, menu: QMenu, nid: int) -> None:
     menu.addAction(
         "Delete", lambda: canvas.edit("Erase", lambda ch: edits.erase(ch, objects=chosen))
     )
+
+
+def _like(other: Annotation, note: Annotation) -> bool:
+    """Whether what can be chosen for *note* can be for *other*."""
+    if isinstance(note, Shape) and isinstance(other, Shape):
+        return any({note.kind, other.kind} <= set(kinds) for kinds in (BRACKETS, FRAMES, LINES))
+    return type(other) is type(note)
 
 
 def _set(canvas: SketchCanvas, name: str, new: dict[int, Annotation]) -> None:

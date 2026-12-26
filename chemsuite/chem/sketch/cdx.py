@@ -129,7 +129,12 @@ _PROPERTIES: dict[int, tuple[str, str, int, dict[int, str]]] = {
               6: "Best"}),
     0x0823: ("LabelJustification", "int", 1,
              {-1: "Right", 0: "Left", 1: "Center", 2: "Full", 3: "Above", 4: "Below", 5: "Auto"}),
-    0x0A01: ("LineType", "bits", 2, {1: "Dashed", 2: "Bold", 4: "Wavy"}),
+    0x0A01: ("LineType", "bits", 2, {0: "Solid", 1: "Dashed", 2: "Bold", 4: "Wavy"}),
+    0x0A03: ("RectangleType", "bits", 2,
+             {0: "Plain", 1: "RoundEdge", 2: "Shadow", 4: "Shaded", 8: "Filled", 16: "Dashed",
+              32: "Bold"}),
+    0x0A04: ("OvalType", "bits", 2,
+             {1: "Circle", 2: "Shaded", 4: "Filled", 8: "Dashed", 16: "Bold", 32: "Shadowed"}),
     0x0A08: ("CurveType", "int", 2, {}),
     0x0A23: ("CurvePoints", "points", 0, {}),
     0x020D: ("Center3D", "point3", 12, {}),
@@ -311,7 +316,7 @@ def _value(kind: str, raw: bytes, names: dict[int, str]) -> str | None:  # noqa:
     if kind == "ids":
         return " ".join(map(str, struct.unpack_from(f"<{len(raw) // 4}I", raw)))
     if kind == "bits":
-        return " ".join(name for bit, name in names.items() if number & bit) or "Solid"
+        return " ".join(name for bit, name in names.items() if number & bit) or names.get(0, "")
     if kind == "points":  # a count, then y and x of each
         (count,) = struct.unpack_from("<H", raw)
         flat = struct.unpack_from(f"<{2 * count}i", raw, 2)

@@ -41,6 +41,7 @@ from chemsuite.chem.sketch.model import (
     Sketch,
     Stereo,
 )
+from chemsuite.chem.sketch.shapes import Kind, Shape
 from chemsuite.core.mols import mol_from_text
 from chemsuite.core.reactions import reaction_from_text
 
@@ -74,6 +75,7 @@ def everything() -> Sketch:
         31: LonePair(sketch.atoms[1].x, sketch.atoms[1].y, 1, 0.5, "#d00000"),
         32: CurvedArrow(1, 2, 3, 4, pair=31, end=(2, 3), via=((0.3, 0.2), (0.6, 0.1)), half=True),
         33: CurvedArrow(1, 2, 3, 4, start=(2,), color="#d00000"),
+        34: Shape(1.0, 2.0, 3.0, 1.5, Kind.ELLIPSE, 0.25, True, "#d00000"),
     }
     attachments.settle(Change(sketch, ""))
     return sketch
@@ -127,6 +129,9 @@ BAD = {
     "a pair on no atom": lambda d: d["annotations"][1][2].update(atom=999),
     "an arrow of odd points": lambda d: d["annotations"][2][2].update(via=[[0.5, 0.5]]),
     "an arrow from no pair": lambda d: d["annotations"][2][2].update(pair=30),
+    "a shape of no width": lambda d: d["annotations"][4][2].update(width=0),
+    "brackets with dashes": lambda d: d["annotations"][4][2].update(kind="curly"),
+    "a shape of no kind": lambda d: d["annotations"][4][2].update(kind="star"),
     "text of no size": lambda d: d["annotations"][0][2].update(size=0),
     "text that says nothing": lambda d: d["annotations"][0][2].update(runs=[[" ", ""]]),
     "a store of numbers": lambda d: d.update(atoms=3),

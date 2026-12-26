@@ -28,6 +28,7 @@ from chemsuite.chem.sketch.annotations import Text
 from chemsuite.chem.sketch.edits import Change
 from chemsuite.chem.sketch.mechanisms import CurvedArrow, LonePair
 from chemsuite.chem.sketch.model import Look, Order, Sketch, Stereo
+from chemsuite.chem.sketch.shapes import Shape
 
 POINTS_PER_CM = 72 / 2.54
 
@@ -152,4 +153,6 @@ def lost(sketch: Sketch) -> list[str]:
         out.append("text")
     if any(isinstance(n, CurvedArrow | LonePair) for n in notes):
         out.append("curved arrows and lone pairs")
+    if any(isinstance(n, Shape) for n in notes):
+        out.append("brackets, lines and shapes")
     return out

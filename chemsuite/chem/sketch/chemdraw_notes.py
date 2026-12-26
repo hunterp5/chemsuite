@@ -13,12 +13,13 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Annotations as ChemDraw keeps them, both ways: captions, curves and lone pairs.
+"""Annotations as ChemDraw keeps them, both ways: captions, curves, lone pairs and shapes.
 
 Checked against files ChemDraw 19 to 26 wrote, for what the format's pages leave open: a curve
 has three points for each node (the control point before it, the node, the one after it), a lone
 pair's box runs from one side of its two dots to the other, and mechanism arrows are arcs as often
-as curves.
+as curves; a line is an arrow without heads; and each bracket is a line, up on the left and down on
+the right.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from chemsuite.chem.sketch.annotations import (
 )
 from chemsuite.chem.sketch.mechanisms import CurvedArrow, LonePair
 from chemsuite.chem.sketch.outline import Point
+from chemsuite.chem.sketch.shapes import BRACKETS, Kind, Shape
 
 ChemDrawError = cdx.CdxError
 
@@ -60,6 +62,7 @@ _ASCENT, _DESCENT = 0.845, 0.21  # of ChemDraw's own boxes round text
 
 LONE_PAIRS = ("LonePair", "LonePairBar")
 _PAIR_LENGTH = 3.75 / BOND  # what ChemDraw 20 and 22 write
+BRACKET_NAMES = {Kind.SQUARE: "Square", Kind.ROUND: "Round", Kind.CURLY: "Curly"}
 _CLOSED, _DASHED, _BOLD, _AT_END, _AT_START, _HALF_END, _HALF_START = 1, 2, 4, 8, 16, 32, 64
 _HEAD = {"ArrowheadType": "Solid", "HeadSize": "1000", "ArrowheadCenterSize": "875",
          "ArrowheadWidth": "250"}  # fmt: skip
@@ -108,6 +111,9 @@ def write(
             page, "curve", id=str(nid), CurveType=str(_HALF_END if note.half else _AT_END),
             ArrowheadHead=head, CurvePoints=" ".join(at(*p) for p in nodes), **_HEAD,
         )  # fmt: skip
+    elif isinstance(note, Shape):
+        _write_shape(page, nid, note, at, colors)
+        return
     else:
         (x0, y0), (x1, y1) = _pair_ends(note)
         element = ET.SubElement(page, "graphic", id=str(nid), GraphicType="Symbol",
@@ -123,6 +129,48 @@ def _pair_ends(note: LonePair) -> tuple[Point, Point]:
     wide = _PAIR_LENGTH / (math.dist(a, b) or 1.0)
     middle = note.center
     return outline.mix(middle, a, wide), outline.mix(middle, b, wide)
+
+
+def _write_shape(
+    page: ET.Element,
+    nid: int,
+    note: Shape,
+    at: Callable[[float, float], str],
+    colors: dict[str, str],
+) -> None:
+    painted = {"color": colors[note.color]} if note.color else {}
+    w, h = note.width / 2, note.height / 2
+    middle, one, other = at(note.x, note.y), at(*note.at(w, 0)), at(*note.at(0, -h))
+    axes = {"Center3D": f"{middle} 0", "MajorAxisEnd3D": f"{one} 0",
+            "MinorAxisEnd3D": f"{other} 0"}  # fmt: skip
+    if note.kind is Kind.LINE:
+        ET.SubElement(
+            page, "arrow", id=str(nid), LineType="Dashed" if note.dashed else "Solid",
+            FillType="None", Head3D=f"{one} 0", Tail3D=f"{at(*note.at(-w, 0))} 0",
+            **_HEAD, **painted,
+        )  # fmt: skip
+    elif note.kind in BRACKETS:
+        name = BRACKET_NAMES[note.kind]
+        for side, new in ((-1, str(nid)), (1, "")):
+            foot, top = at(*note.at(side * w, -h)), at(*note.at(side * w, h))
+            ET.SubElement(
+                page, "graphic", id=new, GraphicType="Bracket", BracketType=name, LipSize="60",
+                BoundingBox=f"{foot} {top}" if side < 0 else f"{top} {foot}", **painted,
+            )  # fmt: skip
+    elif note.kind is Kind.ELLIPSE:
+        ET.SubElement(
+            page, "graphic", id=str(nid), GraphicType="Oval", BoundingBox=f"{one} {middle}",
+            OvalType="Dashed" if note.dashed else "", **axes, **painted,
+        )  # fmt: skip
+    else:
+        kinds = ["RoundEdge"] * (note.kind is Kind.ROUNDED) + ["Dashed"] * note.dashed
+        x0, y0, x1, y1 = note.box()
+        rounded = {"CornerRadius": "1000"} if note.kind is Kind.ROUNDED else {}
+        ET.SubElement(
+            page, "graphic", id=str(nid), GraphicType="Rectangle",
+            BoundingBox=f"{at(x1, y0)} {at(x0, y1)}", RectangleType=" ".join(kinds) or "Plain",
+            **rounded, **axes, **painted,
+        )  # fmt: skip
 
 
 def _write_text(
@@ -245,3 +293,83 @@ def arc_arrow(element: ET.Element, color: str, lose: Lose) -> CurvedArrow | None
     if styled or (head and tail) or element.get("ArrowheadType", "Solid") != "Solid":
         lose("the style of some curved arrows")
     return CurvedArrow.along(path if head else path[::-1], "Half" in at, color)
+
+
+def line(element: ET.Element, color: str, lose: Lose) -> Shape | None:
+    """An arrow without heads, or the line of a file from before ChemDraw 8."""
+    box = numbers(element.get("BoundingBox"))
+    head, tail = (numbers(element.get(end)) or None for end in ("Head3D", "Tail3D"))
+    if head is None and tail is None and len(box) >= 4:  # it runs from its head to its tail
+        head, tail = box[:2], box[2:4]
+    kinds = element.get("LineType", "Solid").split()
+    if head is None or tail is None or len(head) < 2 or len(tail) < 2 or head[:2] == tail[:2]:
+        lose("lines and shapes")
+        return None
+    if {"Bold", "Wavy"} & set(kinds):
+        lose("bold and wavy lines")
+    made = Shape.between((tail[0], -tail[1]), (head[0], -head[1]), dashed="Dashed" in kinds)
+    return replace(made, color=color)
+
+
+def frame(element: ET.Element, color: str, lose: Lose) -> Shape | None:
+    """A rectangle or an oval, by its center and half axes, or by its box in older files."""
+    oval = element.get("GraphicType") == "Oval"
+    kinds = set((element.get("OvalType" if oval else "RectangleType") or "").split())
+    kind = Kind.ELLIPSE if oval else Kind.ROUNDED if "RoundEdge" in kinds else Kind.RECTANGLE
+    names = ("Center3D", "MajorAxisEnd3D", "MinorAxisEnd3D")
+    spots = [numbers(element.get(name))[:2] for name in names]
+    box = numbers(element.get("BoundingBox"))
+    if all(len(p) == 2 for p in spots):
+        center, one, other = ((p[0], -p[1]) for p in spots)
+        made = Shape(*center, 2 * math.dist(center, one), 2 * math.dist(center, other), kind,
+                     math.atan2(one[1] - center[1], one[0] - center[0]))  # fmt: skip
+    elif len(box) >= 4 and not oval:
+        made = Shape.between((box[0], -box[1]), (box[2], -box[3]), kind)
+    elif len(box) >= 4 and "Circle" in kinds:  # from its edge to its center
+        across = 2 * math.dist(box[:2], box[2:4])
+        made = Shape(box[2], -box[3], across, across, kind)
+    else:
+        lose("lines and shapes")
+        return None
+    if min(made.width, made.height) <= 0:
+        lose("lines and shapes")
+        return None
+    if kinds & {"Shadow", "Shadowed", "Shaded", "Filled", "Bold"}:
+        lose("fills, shadows and bold lines of shapes")
+    return replace(made, dashed="Dashed" in kinds, color=color)
+
+
+def bracket_pairs(graphics: list[ET.Element], color: Callable[..., str], lose: Lose) -> list[Shape]:
+    """Brackets drawn round something: a left one, which runs up, with the nearest right one
+    like it across from it."""
+    kinds = {name: kind for kind, name in BRACKET_NAMES.items()}
+    out, lefts, rights = [], [], []
+    for element in graphics:
+        name = element.get("BracketType") or "RoundPair"  # what the format takes it for
+        box = numbers(element.get("BoundingBox"))
+        kind = kinds.get(name.removesuffix("Pair"))
+        if len(box) < 4 or kind is None:
+            lose("brackets")
+        elif name.endswith("Pair"):
+            pair = Shape.between((box[0], -box[1]), (box[2], -box[3]), kind)
+            if pair.holds():
+                out.append(replace(pair, color=color(element)))
+        elif abs(box[0] - box[2]) > 0.5 or box[1] == box[3]:
+            lose("turned brackets")
+        else:
+            (lefts if box[1] > box[3] else rights).append((box, kind, element))
+    for (x, foot, _x, top), kind, element in sorted(lefts, key=lambda left: -left[0][0]):
+        across = [
+            r for r in rights
+            if r[1] is kind and r[0][0] > x and abs(r[0][1] - top) + abs(r[0][3] - foot) < 2
+        ]  # fmt: skip
+        if not across:
+            lose("single brackets")
+            continue
+        right = min(across, key=lambda r: r[0][0])
+        rights.remove(right)
+        made = Shape.between((x, -foot), (right[0][0], -top), kind)
+        out.append(replace(made, color=color(element)))
+    if rights:
+        lose("single brackets")
+    return out

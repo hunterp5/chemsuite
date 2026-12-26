@@ -236,6 +236,7 @@ def test_brackets_survive_and_attached_data_is_said_to_be_lost():
     for mol, kind in ((polymer(), "SRU"), (copolymer(), "COP")):
         before = [g for g in convert.from_mol(mol).sgroups.values() if g.kind == kind]
         for read in both(convert.from_mol(mol)):
+            assert not read.sketch.annotations  # a polymer's brackets are not drawn twice
             after = [g for g in read.sketch.sgroups.values() if g.kind == kind]
             assert [len(g.atoms) for g in after] == [len(g.atoms) for g in before]
             assert [g.prop("CONNECT") for g in after] == [g.prop("CONNECT") for g in before]
@@ -332,7 +333,7 @@ def test_what_the_page_has_besides_structures_is_named():
     )
     data = node("O").replace(b"</page>", page.encode() + b"</page>")
     lost = chemdraw.read(data).lost
-    assert {"curves without an arrowhead", "TLC plates", "lines and shapes"} <= set(lost)
+    assert {"curves without an arrowhead", "TLC plates"} <= set(lost)
 
 
 @pytest.mark.parametrize(("text", "smiles"), [("O-", "C[O-]"), ("N+", "C[NH3+]")])

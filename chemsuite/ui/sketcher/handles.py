@@ -14,7 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The handles of the one annotation selected: a curved arrow's ends and its middle, which bends
-it. An end dropped on an atom, a bond or a lone pair is attached to it."""
+it, or the corners of a shape. An arrow's end dropped on an atom, a bond or a lone pair is attached
+to it."""
 
 from __future__ import annotations
 

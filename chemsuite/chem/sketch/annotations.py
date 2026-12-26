@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """What a drawing says beside the chemistry: text, such as a reaction's conditions, and the kinds
-that ``mechanisms.py`` holds.
+that ``mechanisms.py`` and ``shapes.py`` hold.
 
 An annotation is an immutable value kept under an id in ``Sketch.annotations``, like an atom. It
 never changes the molecule or the reaction: molfiles, RXN files and SMILES leave it out, while
@@ -29,6 +29,7 @@ from dataclasses import dataclass, replace
 
 from chemsuite.chem.sketch.mechanisms import CurvedArrow, LonePair
 from chemsuite.chem.sketch.outline import Box, Point
+from chemsuite.chem.sketch.shapes import Shape
 
 Run = tuple[str, str]  # text and its faces
 
@@ -119,9 +120,14 @@ class Text:
         )
 
 
-Annotation = Text | CurvedArrow | LonePair
+Annotation = Text | CurvedArrow | LonePair | Shape
 #: What a kind is called in a saved drawing.
-KINDS: dict[str, type[Annotation]] = {"text": Text, "arrow": CurvedArrow, "pair": LonePair}
+KINDS: dict[str, type[Annotation]] = {
+    "text": Text,
+    "arrow": CurvedArrow,
+    "pair": LonePair,
+    "shape": Shape,
+}
 
 
 # -- runs -----------------------------------------------------------------------------------------

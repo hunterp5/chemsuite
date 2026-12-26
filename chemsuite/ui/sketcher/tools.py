@@ -46,7 +46,7 @@ Point = tuple[float, float]
 OBJECT_KINDS = frozenset({"arrow", "plus", "annotation"})
 
 
-def _free_angle(event) -> bool:
+def free_angle(event) -> bool:
     """Ctrl (⌘ on macOS) frees the angle from the 15 degree steps."""
     return bool(
         event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier)
@@ -192,7 +192,7 @@ class SelectTool(Tool):
         _, center = self.rotating
         start = geometry.angle_of(center, self.start)
         angle = geometry.angle_of(center, pos) - start
-        return angle if _free_angle(event) else geometry.snap_angle(angle)
+        return angle if free_angle(event) else geometry.snap_angle(angle)
 
     def dragged(self, canvas, pos, event) -> None:
         if self.pulling is not None:
@@ -333,7 +333,7 @@ class BondTool(Tool):
         start_atom = self.start_hit.id if self.start_hit.kind == "atom" else None
         origin = canvas.sketch.atoms[start_atom].pos if start_atom is not None else self.start
         angle = geometry.angle_of(origin, pos)
-        if not _free_angle(event):
+        if not free_angle(event):
             angle = geometry.snap_angle(angle)
         end = geometry.along(origin, angle)
         exclude = frozenset({start_atom}) if start_atom is not None else frozenset()
@@ -369,7 +369,7 @@ class ChainTool(Tool):
         start_atom = self.start_hit.id if self.start_hit.kind == "atom" else None
         origin = canvas.sketch.atoms[start_atom].pos if start_atom is not None else self.start
         angle = geometry.angle_of(origin, pos)
-        if not _free_angle(event):
+        if not free_angle(event):
             angle = geometry.snap_angle(angle)
         self.count = geometry.chain_length(math.dist(origin, pos))
         start = start_atom if start_atom is not None else origin
@@ -423,7 +423,7 @@ class AtomTool(Tool):
         start = self.start_hit.id
         origin = canvas.sketch.atoms[start].pos
         angle = geometry.angle_of(origin, pos)
-        if not _free_angle(event):
+        if not free_angle(event):
             angle = geometry.snap_angle(angle)
         end = geometry.along(origin, angle)
         label = self.resolved(canvas)
@@ -524,7 +524,7 @@ class TemplateTool(Tool):
             return
         origin = canvas.sketch.atoms[hit.id].pos if hit.kind == "atom" else self.start
         angle = geometry.angle_of(origin, pos)
-        if not _free_angle(event):
+        if not free_angle(event):
             angle = geometry.snap_angle(angle)
         if hit.kind == "atom":
             extra = math.dist(origin, pos) > 1.0
@@ -554,7 +554,7 @@ class ArrowTool(Tool):
 
     def _arrow(self, pos: Point, event) -> Arrow:
         angle = geometry.angle_of(self.start, pos)
-        if not _free_angle(event):
+        if not free_angle(event):
             angle = geometry.snap_angle(angle)
         length = max(0.5, math.dist(self.start, pos))
         x0, y0 = self.start

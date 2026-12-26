@@ -284,7 +284,11 @@ one store of the drawing.
 - *Checked against files ChemDraw 19 to 26 wrote* (public ones, looked at and not kept): the width we
   give text is that of ChemDraw's boxes (300 captions, median 1.00); a curve has three points per node;
   arrows in mechanisms are arcs as often as curves; a lone pair is 7.9 points from its atom.
-- *Not built yet:* brackets and shapes, multi-step schemes.
+- *Brackets, lines and shapes* (`shapes.py`, built 2026-12-26) are one kind with a width, a height and
+  an angle. ChemDraw keeps each bracket by itself: a left one is paired with the nearest right one
+  like it at its height.
+- *Not built yet:* multi-step schemes, which wait until files written here have been opened in a real
+  ChemDraw.
 
 Not planned: structure to name, NMR prediction, OLE embedding. Later: HELM, R-group logic,
 name to structure (OPSIN needs Java).

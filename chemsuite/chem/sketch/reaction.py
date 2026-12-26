@@ -177,7 +177,7 @@ def seat(sketch: Sketch, note: Text, at: Point) -> Text:
         middle = replace(note, x=arrow.center[0], y=arrow.y0, align=CENTER)
         x0, y0, x1, y1 = middle.box()
         taken = [_extent(sketch, part) for part in fragments(sketch)]
-        taken += [other.box() for other in sketch.annotations.values()]
+        taken += [n.box() for n in sketch.annotations.values() if isinstance(n, Text)]
         lift = CONDITIONS_GAP
         for a, b, c, d in sorted(taken, key=lambda box: abs(box[1] + box[3] - 2 * arrow.y0)):
             near, far = sorted((up * (b - arrow.y0), up * (d - arrow.y0)))
@@ -325,7 +325,8 @@ def from_reaction(rxn: rdChemReactions.ChemicalReaction) -> Sketch:
 
 
 def _captions(sketch: Sketch, sides: Iterable[list[list[int]]], notes: set[int]):
-    """The text beside each component, under the component's first atom: it moves with it."""
+    """The text and shapes beside each component, under the component's first atom: they move
+    with it."""
     boxes = [(part[0], _extent(sketch, part)) for parts in sides for part in parts]
     out: dict[int, list[int]] = {}
     attached = attachments.carried(sketch, sketch.atoms)
@@ -335,6 +336,8 @@ def _captions(sketch: Sketch, sides: Iterable[list[list[int]]], notes: set[int])
             (math.hypot(max(x0 - c, a - x1, 0.0), max(y0 - d, b - y1, 0.0)), first)
             for first, (x0, y0, x1, y1) in boxes
         ]
+        if sum(gap == 0 for gap, _first in gaps) > 1:
+            continue  # a frame round several
         if gaps and min(gaps)[0] <= CAPTION_WITHIN:
             out.setdefault(min(gaps)[1], []).append(nid)
     return out

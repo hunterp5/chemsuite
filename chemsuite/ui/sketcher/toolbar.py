@@ -39,11 +39,20 @@ from PySide6.QtGui import (
     QPixmap,
     QPolygonF,
 )
-from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QHBoxLayout,
+    QMenu,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from chemsuite.chem.sketch.model import Order, Stereo
+from chemsuite.chem.sketch.shapes import BRACKETS, TITLES, Kind, Shape
 from chemsuite.chem.sketch.templates import RING_BAR
 from chemsuite.ui.sketcher import annotation_tools, tools
+from chemsuite.ui.sketcher.drawing import outline_path
 
 GRID = 20.0
 STROKE = 1.6
@@ -53,6 +62,7 @@ BUTTON_STYLE = (
     "QToolButton { border: 1px solid transparent; border-radius: 6px; padding: 0; }"
     " QToolButton:hover { background: palette(midlight); }"
     " QToolButton:checked { background: palette(highlight); border-color: palette(highlight); }"
+    " QToolButton::menu-indicator { image: none; }"
 )
 
 
@@ -165,6 +175,25 @@ def _lone_pair(p: QPainter) -> None:
     p.setBrush(p.pen().color())
     for spot in (QPointF(10, 6.5), QPointF(14, 10.5)):
         p.drawEllipse(spot, 1.1, 1.1)
+
+
+def _shape(kind: Kind, dashed: bool = False) -> Callable[[QPainter], None]:
+    """The shape itself, as the tool draws it."""
+    ends = ((0.35, 0.35), (1.65, 1.65)) if kind is Kind.LINE else ((0.3, 0.45), (1.7, 1.55))
+    if kind in BRACKETS:
+        ends = ((0.4, 0.3), (1.6, 1.7))
+    outlines = Shape.between(*ends, kind, dashed).outlines()
+
+    def draw(p: QPainter) -> None:
+        if dashed:
+            pen = QPen(p.pen())
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            pen.setDashPattern([1.6, 1.4])
+            p.setPen(pen)
+        for line in outlines:
+            p.drawPath(outline_path(lambda q: QPointF(10 * q[0], 20 - 10 * q[1]), line))
+
+    return draw
 
 
 def label_font() -> QFont:
@@ -285,6 +314,14 @@ ATOM_KEYS = {"C": "c", "N": "n", "O": "o", "S": "s", "P": "p", "F": "f", "Cl": "
              "I": "i", "H": "h"}  # fmt: skip
 
 
+#: Buttons that open a menu: key -> (tooltip, the kinds in it)
+SHAPE_MENUS = {
+    "bracket": ("Brackets: drag from corner to corner, or click a molecule", BRACKETS),
+    "shape": ("Lines and shapes: drag from corner to corner, or click a molecule for a frame",
+              (Kind.LINE, Kind.RECTANGLE, Kind.ROUNDED, Kind.ELLIPSE)),
+}  # fmt: skip
+
+
 #: R-group and wildcard buttons under the elements (label, tooltip)
 QUERY_TOOLS = (
     ("R", "R-group: each new one takes the next number (R1, R2, …)"),
@@ -313,7 +350,7 @@ def tool_key(tool: tools.Tool) -> str:
         return f"template:{tool.template.name}"
     if isinstance(tool, tools.ChargeTool):
         return "plus" if tool.delta > 0 else "minus"
-    if isinstance(tool, annotation_tools.CurvedArrowTool):
+    if isinstance(tool, annotation_tools.CurvedArrowTool | annotation_tools.ShapeTool):
         return tool.name
     if isinstance(tool, tools.SelectTool):
         return "lasso" if tool.lasso else "select"
@@ -354,6 +391,9 @@ class SketchToolBar(QWidget):
             self._add(top, key, tip, draw, factory)
             if key in ("erase", "dative", "wavy", "chain", "minus", "map"):
                 top.addSpacing(10)
+        for key, (tip, kinds) in SHAPE_MENUS.items():
+            self._add(top, key, tip, _shape(kinds[-1]), None)
+            self._shape_menu(self.buttons[key], kinds)
         top.addStretch(1)
         for template in RING_BAR:
             self._add(
@@ -417,6 +457,23 @@ class SketchToolBar(QWidget):
         self._draws[key] = draw
         self._paint_icons_for(button, key)
 
+    def _shape_menu(self, button: QToolButton, kinds: tuple[Kind, ...]) -> None:
+        menu = QMenu(button)
+        for dashed in (False, True):
+            for kind in kinds:
+                if dashed and kind in BRACKETS:
+                    continue
+                title = f"Dashed {TITLES[kind]}" if dashed else TITLES[kind]
+                act = menu.addAction(title)
+                act.setIcon(icon(_shape(kind, dashed), self.palette().text().color()))
+                act.triggered.connect(
+                    lambda _c=False, k=kind, d=dashed: self.picked.emit(
+                        annotation_tools.ShapeTool(k, d)
+                    )
+                )
+        button.setMenu(menu)
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+
     def _paint_icons_for(self, button: QToolButton, key: str) -> None:
         palette = self.palette()
         normal = _pixmap(self._draws[key], palette.buttonText().color())
@@ -433,6 +490,9 @@ class SketchToolBar(QWidget):
             button = self.buttons["library"]  # a library template, or one of the user's own
         if button is None and isinstance(tool, tools.AtomTool):  # an element without a button
             button = self.buttons["elements"]
+        if isinstance(tool, annotation_tools.ShapeTool):  # its button shows the one in use
+            self._draws[tool.name] = _shape(tool.kind, tool.dashed)
+            self._paint_icons_for(self.buttons[tool.name], tool.name)
         if button is not None:
             button.setChecked(True)
 
