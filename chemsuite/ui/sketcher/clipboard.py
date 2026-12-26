@@ -140,10 +140,10 @@ def paste(canvas: SketchCanvas) -> bool:
         at = (x1 + 1.5 + (px1 - px0) / 2, (y0 + y1) / 2)
     placed = convert.placed(incoming, at)
     added: list[int] = []
-    before = set(canvas.sketch.arrows) | set(canvas.sketch.pluses)
+    before = canvas.sketch.objects
     canvas.edit("Paste", lambda ch: added.extend(edits.insert(ch, placed)))
     canvas.select_atoms(added)
-    canvas.select_objects((set(canvas.sketch.arrows) | set(canvas.sketch.pluses)) - before)
+    canvas.select_objects(canvas.sketch.objects - before)
     if lost:
         canvas.notify(f"Pasted without what the sketcher cannot hold: {', '.join(lost)}.")
     return True

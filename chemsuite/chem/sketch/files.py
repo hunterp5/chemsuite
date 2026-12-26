@@ -41,6 +41,8 @@ def is_reaction(sketch: Sketch) -> bool:
 
 def file_types(sketch: Sketch) -> dict[str, str]:
     """The file types this drawing can be saved as, by suffix."""
+    if not sketch.atoms:
+        return CHEMDRAW_FILES
     return REACTION_FILES if is_reaction(sketch) else STRUCTURE_FILES
 
 

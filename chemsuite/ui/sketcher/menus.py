@@ -38,10 +38,10 @@ from chemsuite.ui.sketcher.library import save_template
 
 
 def invert_selection(canvas: SketchCanvas) -> None:
-    """Select every atom, arrow and plus sign that was not selected, and nothing else."""
+    """Select every atom and object that was not selected, and nothing else."""
     sketch = canvas.sketch
     atoms = set(sketch.atoms) - canvas.selected_atoms
-    objects = (set(sketch.arrows) | set(sketch.pluses)) - canvas.selected_objects
+    objects = sketch.objects - canvas.selected_objects
     canvas.select_atoms(atoms)
     canvas.select_objects(objects)
 
@@ -71,6 +71,7 @@ def ask_path(parent: QWidget, canvas: SketchCanvas) -> str:
 
 def save_drawing(parent: QWidget, canvas: SketchCanvas, path: str = "") -> bool:
     """Write the drawing to *path* (asked for when not given); False if it was not saved."""
+    canvas.finish_text()
     path = path or ask_path(parent, canvas)
     if not path:
         return False
@@ -111,6 +112,7 @@ def export_image(parent: QWidget, canvas: SketchCanvas):
     """The Export Image dialog, for the selection or the whole drawing."""
     from chemsuite.ui.sketcher.image_dialog import ImageDialog
 
+    canvas.finish_text()
     if canvas.sketch.is_empty():
         return None
     canvas.cancel_preview()
@@ -164,8 +166,7 @@ def build(
     action(edit, "Copy as &Image", lambda: clipboard.copy_image(canvas))
     action(edit, "&Paste", canvas.paste, key.Paste, shown_only=True)
     edit.addSeparator()
-    select_all = lambda: canvas.select_atoms(canvas.sketch.atoms)  # noqa: E731
-    action(edit, "Select &All", select_all, key.SelectAll, shown_only=True)
+    action(edit, "Select &All", canvas.select_all, key.SelectAll, shown_only=True)
     action(edit, "Invert Selection", lambda: invert_selection(canvas), "Ctrl+I")
     action(edit, "Clear Selection", canvas.clear_selection, "Ctrl+Shift+A", shown_only=True)
     action(edit, "&Delete Selection", canvas.erase_selection, key.Delete, shown_only=True)

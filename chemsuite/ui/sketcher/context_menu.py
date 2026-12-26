@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QKeySequence
 
 from chemsuite.chem.sketch import edits, sgroups, stereo
+from chemsuite.chem.sketch.annotations import CENTER, LEFT, SIZES
 from chemsuite.chem.sketch.model import (
     ARROW_TITLES,
     ATTACH_POINTS,
@@ -39,7 +40,7 @@ from chemsuite.chem.sketch.model import (
     next_rgroup,
     parse_enhanced,
 )
-from chemsuite.ui.sketcher import object_menu
+from chemsuite.ui.sketcher import object_menu, text_editor
 
 if TYPE_CHECKING:
     from chemsuite.ui.sketcher.canvas import Hit, SketchCanvas
@@ -77,6 +78,8 @@ def build(canvas: SketchCanvas, hit: Hit):
         object_menu.color(canvas, menu, canvas.selected_atoms if chosen else (), bonds)
     if hit.kind == "arrow":
         _arrow_menu(canvas, menu, hit.id)
+    if canvas.text_at(hit) is not None:
+        _text_menu(canvas, menu, hit.id)
     if hit.kind == "atom" and canvas.sketch.atoms[hit.id].mapping:
         menu.addAction(
             "Clear Map Number",
@@ -115,12 +118,12 @@ def build(canvas: SketchCanvas, hit: Hit):
     menu.addAction("Redo", canvas.redo).setEnabled(history.can_redo)
     menu.addSeparator()
     has_atoms = not canvas.sketch.is_empty()
-    menu.addAction("Cut", canvas.cut).setEnabled(bool(canvas.selected_atoms))
+    menu.addAction("Cut", canvas.cut).setEnabled(
+        bool(canvas.selected_atoms or canvas.selected_objects)
+    )
     menu.addAction("Copy", canvas.copy).setEnabled(has_atoms)
     menu.addAction("Paste", canvas.paste)
-    menu.addAction("Select All", lambda: canvas.select_atoms(canvas.sketch.atoms)).setEnabled(
-        has_atoms
-    )
+    menu.addAction("Select All", canvas.select_all).setEnabled(has_atoms)
     menu.addSeparator()
     _salts_menu(canvas, menu.addMenu("Add Salt or Solvent"))
     menu.addSeparator()
@@ -145,6 +148,35 @@ def _save_template(canvas: SketchCanvas, atom: int) -> None:
     from chemsuite.ui.sketcher.library import save_template
 
     save_template(canvas.window(), canvas, atom)
+
+
+def _text_menu(canvas: SketchCanvas, menu, nid: int) -> None:
+    """For the text under the pointer, and the rest of the selection when it is part of it."""
+    from dataclasses import replace
+
+    menu.addAction("Edit Text…", lambda: text_editor.open_editor(canvas, (0.0, 0.0), nid))
+    chosen = canvas.selected_objects if nid in canvas.selected_objects else {nid}
+    notes = {n: canvas.sketch.annotations[n] for n in chosen if n in canvas.sketch.annotations}
+
+    def choices(title: str, options: dict[str, dict]) -> None:
+        sub = menu.addMenu(title)
+        for name, values in options.items():
+            new = {n: replace(note, **values) for n, note in notes.items()}
+            act = sub.addAction(
+                name,
+                lambda v=new, t=title: canvas.edit(
+                    t, lambda ch: [ch.set_annotation(n, note) for n, note in v.items()]
+                ),
+            )
+            act.setCheckable(True)
+            act.setChecked(new == notes)
+
+    choices("Size", {f"{size:g}": {"size": size} for size in SIZES})
+    choices("Alignment", {"Left": {"align": LEFT}, "Center": {"align": CENTER}})
+    object_menu.color(
+        canvas, menu, canvas.selected_atoms if len(chosen) > 1 else (),
+        canvas.selected_bonds if len(chosen) > 1 else (), notes,
+    )  # fmt: skip
 
 
 def _arrow_menu(canvas: SketchCanvas, menu, rid: int) -> None:

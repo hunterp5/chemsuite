@@ -25,6 +25,7 @@ from xml.etree import ElementTree as ET
 from rdkit import Chem
 
 from chemsuite.chem.sketch import cdx, render, valence
+from chemsuite.chem.sketch.annotations import BOLD, CENTER, ITALIC, SUB, SUPER, Text
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     Arrow,
@@ -50,6 +51,9 @@ STYLE = {
     "CaptionFace": "0",
 }  # fmt: skip
 MARGIN = 54.0  # points from the page's corner to the drawing
+ASCENT = 0.93  # from the top of a line of text to its baseline, in text sizes
+#: ChemDraw's text faces for those of a run
+FACE_BITS = {BOLD: 1, ITALIC: 2, SUB: 32, SUPER: 64}
 _FORMULA = "96"  # a ChemDraw text face: digits in an atom label go below the line
 _DOCTYPE = (
     '<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM '
@@ -122,7 +126,8 @@ class _Writer:
         self.report = valence.check(sketch)
         self.fragment_of: dict[int, str] = {}
         self.table = Chem.GetPeriodicTable()
-        used = [a.color for a in sketch.atoms.values()] + [b.color for b in sketch.bonds.values()]
+        painted = (*sketch.atoms.values(), *sketch.bonds.values(), *sketch.annotations.values())
+        used = [item.color for item in painted]
         colors = ["#ffffff", "#000000", *(c for c in dict.fromkeys(used) if c)]
         #: "#rrggbb" -> its number: the table starts at 2, after the usual color and the paper
         self.colors = {color: str(i + 2) for i, color in reversed(list(enumerate(colors)))}
@@ -158,6 +163,8 @@ class _Writer:
             self.fragment_of.update(dict.fromkeys(members, element.get("id", "")))
         pluses = [self._plus(page, p) for p in self.sketch.pluses.values()]
         arrows = [self._arrow(page, a) for a in self.sketch.arrows.values()]
+        for nid, note in self.sketch.annotations.items():
+            self._caption(page, nid, note)
         lost = self._brackets(page)
         if len(arrows) == 1:
             self._scheme(page, arrows, pluses)
@@ -285,6 +292,22 @@ class _Writer:
         return ET.SubElement(page, "graphic", id=self.new(), BoundingBox=box,
                              GraphicType="Symbol", SymbolType="Plus").get("id", "")  # fmt: skip
 
+    def _caption(self, page: ET.Element, nid: int, note: Text) -> None:
+        """Text, placed by the baseline of its first line (CDX reference, 2D Position)."""
+        x0, y0, x1, y1 = note.box()
+        (left, top), (right, foot) = _numbers(self.at(x0, y1)), _numbers(self.at(x1, y0))
+        centered = note.align == CENTER
+        at = ((left + right) / 2 if centered else left, top + ASCENT * note.size)
+        caption = ET.SubElement(
+            page, "t", id=str(nid), p=" ".join(map(_number, at)),
+            BoundingBox=" ".join(map(_number, (left, top, right, foot))),
+            CaptionJustification="Center" if centered else "Left",
+        )  # fmt: skip
+        for text, faces in note.runs:
+            face = sum(bit for letter, bit in FACE_BITS.items() if letter in faces)
+            ET.SubElement(caption, "s", font="3", size=_number(note.size), face=str(face),
+                          color=self.colors.get(note.color, "0")).text = text  # fmt: skip
+
     def _arrow(self, page: ET.Element, arrow: Arrow) -> str:
         heads = {
             ArrowKind.PLAIN: {"ArrowheadHead": "Full", "ArrowheadType": "Solid"},
@@ -354,11 +377,14 @@ class _Writer:
         def ids(components) -> str:
             return " ".join(dict.fromkeys(self.fragment_of[a] for c in components for a in c))
 
+        written, under = reaction.conditions(self.sketch)
+        over = [ids(parts.agents), *map(str, written)]
         scheme = ET.SubElement(page, "scheme", id=self.new())
         step = ET.SubElement(scheme, "step", id=self.new())
         for name, value in (("Reactants", ids(parts.reactants)), ("Products", ids(parts.products)),
                             ("Plusses", " ".join(pluses)), ("Arrows", " ".join(arrows)),
-                            ("ObjectsAboveArrow", ids(parts.agents))):  # fmt: skip
+                            ("ObjectsAboveArrow", " ".join(filter(None, over))),
+                            ("ObjectsBelowArrow", " ".join(map(str, under)))):  # fmt: skip
             if value:
                 step.set(f"ReactionStep{name}", value)
         before = {a for c in parts.reactants for a in c}

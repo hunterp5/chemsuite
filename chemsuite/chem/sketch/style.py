@@ -105,12 +105,20 @@ def is_color(text: object) -> bool:
 # -- edits --------------------------------------------------------------------------------------
 
 
-def set_color(change: Change, atoms: Iterable[int], bonds: Iterable[int], color: str) -> None:
-    """Give atoms and bonds a color ("" for the usual ones)."""
+def set_color(
+    change: Change,
+    atoms: Iterable[int],
+    bonds: Iterable[int],
+    color: str,
+    annotations: Iterable[int] = (),
+) -> None:
+    """Give atoms, bonds and annotations a color ("" for the usual ones)."""
     for aid in sorted(atoms):
         change.set_atom(aid, replace(change.sketch.atoms[aid], color=color))
     for bid in sorted(bonds):
         change.set_bond(bid, replace(change.sketch.bonds[bid], color=color))
+    for nid in sorted(annotations):
+        change.set_annotation(nid, replace(change.sketch.annotations[nid], color=color))
 
 
 def takes(order: Order, look: Look) -> bool:
@@ -137,4 +145,6 @@ def lost(sketch: Sketch) -> list[str]:
         out.append("colors")
     if any(b.look is not Look.PLAIN for b in sketch.bonds.values()):
         out.append("bold, dashed and hashed bonds")
+    if sketch.annotations:
+        out.append("text")
     return out

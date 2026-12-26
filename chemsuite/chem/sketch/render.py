@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from chemsuite.chem.sketch import geometry, sgroups
+from chemsuite.chem.sketch.annotations import Text
 from chemsuite.chem.sketch.model import Arrow, ArrowKind, Group, Look, Order, Sketch, Stereo
 from chemsuite.chem.sketch.valence import Report
 
@@ -133,6 +134,8 @@ class Scene:
     maps: list[tuple[int, Point, str]] = field(default_factory=list)
     #: polymer brackets as plain strokes
     brackets: list[tuple[Point, Point]] = field(default_factory=list)
+    #: text written on the page: (object id, text)
+    texts: list[tuple[int, Text]] = field(default_factory=list)
     #: bonds the user gave a color: bond -> "#rrggbb"
     colors: dict[int, str] = field(default_factory=dict)
 
@@ -339,6 +342,7 @@ def build(  # noqa: C901 - one branch per drawn element
         h = PLUS_HALF
         scene.strokes.append((pid, (plus.x - h, plus.y), (plus.x + h, plus.y)))
         scene.strokes.append((pid, (plus.x, plus.y - h), (plus.x, plus.y + h)))
+    scene.texts = [(nid, n) for nid, n in sketch.annotations.items() if isinstance(n, Text)]
     return scene
 
 

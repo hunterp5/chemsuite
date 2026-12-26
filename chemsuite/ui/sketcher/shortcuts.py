@@ -83,6 +83,13 @@ def sheet() -> dict[str, list[Row]]:
             (f"{_native('Alt+H')}, {_native('Alt+V')}", "Flip"),
             ("Delete", "Erase"),
         ],
+        "While Writing Text": [
+            (_native("Ctrl+Return"), "Finish"),
+            ("Esc", "Leave it as it was"),
+            (f"{_native('Ctrl+B')}, {_native('Ctrl+I')}", "Bold, italic"),
+            (f"{_native('Ctrl+=')}, {_native('Ctrl++')}", "Subscript, superscript"),
+            (_native("Ctrl+Shift+F"), "Subscript the numbers in formulas"),
+        ],
         "Tools, Over Nothing": [
             ("Space or Esc", "Select"),
             ("X, 1, 2, 3", "Single, single, double and triple bond"),

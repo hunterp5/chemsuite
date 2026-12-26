@@ -38,9 +38,10 @@ def fill(canvas: SketchCanvas, menu: QMenu) -> None:
     sketch = canvas.sketch
     bond_style(canvas, menu, canvas.selected_bonds)
     atoms, bonds = set(canvas.selected_atoms), set(canvas.selected_bonds)
-    if not atoms and not bonds:
-        atoms, bonds = set(sketch.atoms), set(sketch.bonds)
-    color(canvas, menu, atoms, bonds)
+    notes = canvas.selected_objects & set(sketch.annotations)
+    if not atoms and not bonds and not notes:
+        atoms, bonds, notes = set(sketch.atoms), set(sketch.bonds), set(sketch.annotations)
+    color(canvas, menu, atoms, bonds, notes)
     menu.addSeparator()
     atoms, objects = set(canvas.selected_atoms), set(canvas.selected_objects)
     count = len(edits.pieces(sketch, atoms, objects))
@@ -83,13 +84,20 @@ def bond_style(canvas: SketchCanvas, menu: QMenu, bonds: Iterable[int]) -> None:
         action.setEnabled(any(style.takes(bond.order, look) for bond in chosen.values()))
 
 
-def color(canvas: SketchCanvas, menu: QMenu, atoms: Iterable[int], bonds: Iterable[int]) -> None:
-    atoms, bonds = canvas.with_groups(atoms), set(bonds)
+def color(
+    canvas: SketchCanvas,
+    menu: QMenu,
+    atoms: Iterable[int],
+    bonds: Iterable[int],
+    notes: Iterable[int] = (),
+) -> None:
+    atoms, bonds, notes = canvas.with_groups(atoms), set(bonds), set(notes)
     sketch = canvas.sketch
     now = {sketch.atoms[a].color for a in atoms} | {sketch.bonds[b].color for b in bonds}
+    now |= {sketch.annotations[n].color for n in notes}
 
     def give(value: str) -> None:
-        canvas.edit("Color", lambda ch: style.set_color(ch, atoms, bonds, value))
+        canvas.edit("Color", lambda ch: style.set_color(ch, atoms, bonds, value, notes))
 
     def pick() -> None:
         start = QColor(next(iter(now))) if len(now) == 1 and now != {""} else QColor()
@@ -98,7 +106,7 @@ def color(canvas: SketchCanvas, menu: QMenu, atoms: Iterable[int], bonds: Iterab
             give(chosen.name().lower())
 
     sub = menu.addMenu("&Color")
-    sub.setEnabled(bool(atoms or bonds))
+    sub.setEnabled(bool(atoms or bonds or notes))
     for title, value in (("Default", ""), *style.COLORS.items()):
         action = sub.addAction(title, lambda v=value: give(v))
         action.setCheckable(True)

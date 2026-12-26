@@ -270,5 +270,15 @@ asked (both decided by the user, 2026-12-26).
 - *User templates* (`user_templates.py`): one JSON file of molfiles in the settings folder. A template
   that attaches by a heteroatom keeps it on a plain carbon.
 
+**K6 in detail.** Everything beside the chemistry is an annotation (`chem/sketch/annotations.py`), in
+one store of the drawing.
+
+- *Text and conditions* are built (2026-12-26). Text's size is in points, where atom labels are 10,
+  and its box comes from Helvetica's published widths, so the Qt-free code can lay it out. Text is
+  conditions by where it is, along the arrow, as agents are; nothing marks it.
+- *ChemDraw:* a caption is placed by its bounding box, or by its first baseline without one. ChemDraw
+  keeps one size and color per run and we keep one per text; what differs is named.
+- *Not built yet:* curved arrows and lone pairs, brackets and shapes, multi-step schemes.
+
 Not planned: structure to name, NMR prediction, OLE embedding. Later: HELM, R-group logic,
 name to structure (OPSIN needs Java).

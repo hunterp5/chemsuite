@@ -35,6 +35,17 @@ from PySide6.QtGui import (
 )
 
 from chemsuite.chem.sketch import render
+from chemsuite.chem.sketch.annotations import (
+    BOLD,
+    CENTER,
+    ITALIC,
+    LABEL,
+    LINE,
+    SMALL,
+    SUB,
+    SUPER,
+    Text,
+)
 from chemsuite.chem.sketch.model import Sketch, enhanced_text
 from chemsuite.chem.sketch.stereo import StereoLabels
 
@@ -52,16 +63,18 @@ class Lettering:
         self.font = font
         self.outlines = outlines
 
-    def _at(self, size: float, italic: bool) -> tuple[QFont, float]:
+    def _at(self, size: float, italic: bool, bold: bool = False) -> tuple[QFont, float]:
         """The font to use, and what its lengths are multiplied by."""
         font = QFont(self.font)
         font.setItalic(italic)
+        if bold:
+            font.setBold(True)
         pixels = self.MASTER if self.outlines else max(5, round(size))
         font.setPixelSize(pixels)
         return font, size / pixels if self.outlines else 1.0
 
-    def width(self, text: str, size: float, italic: bool = False) -> float:
-        font, by = self._at(size, italic)
+    def width(self, text: str, size: float, italic: bool = False, bold: bool = False) -> float:
+        font, by = self._at(size, italic, bold)
         return QFontMetricsF(font).horizontalAdvance(text) * by
 
     def cap(self, size: float) -> float:
@@ -77,10 +90,17 @@ class Lettering:
         return QFontMetricsF(font).height() * by
 
     def write(
-        self, p: QPainter, at: QPointF, text: str, size: float, color: QColor, italic: bool = False
+        self,
+        p: QPainter,
+        at: QPointF,
+        text: str,
+        size: float,
+        color: QColor,
+        italic: bool = False,
+        bold: bool = False,
     ) -> None:
         """*text* with the left end of its baseline at *at*."""
-        font, by = self._at(size, italic)
+        font, by = self._at(size, italic, bold)
         if not self.outlines:
             p.setFont(font)
             p.setPen(color)
@@ -164,6 +184,8 @@ def draw(p: QPainter, page: Page) -> None:
         _centered(p, page, at, text, page.map, page.accent, None)
     for label in scene.labels.values():
         _label(p, page, label)
+    for _nid, note in scene.texts:
+        _text(p, page, note)
     faint = QColor(page.ink)
     if page.paper is not None:
         faint.setAlphaF(0.75)
@@ -269,6 +291,43 @@ def _label(p: QPainter, page: Page, label: render.Label) -> None:
         high = letters.cap(size)  # a little below the baseline too: y, Q, brackets
         box = QRectF(center.x() + x, center.y() + base - high * 1.05, wide, high * 1.35)
         page.extent = page.extent.united(box)
+
+
+def _text_runs(letters: Lettering, note: Text, label: float):
+    """Each run of *note* as (text, faces, size, left, baseline, width), from its position with
+    y down; *label* is the size atom labels are drawn at."""
+    size = label * note.size / LABEL
+    lines = note.lines
+    high, cap = LINE * size, letters.cap(size)
+    for k, line in enumerate(lines):
+        sizes = [size * (SMALL if {SUB, SUPER} & set(faces) else 1) for _t, faces in line]
+        widths = [
+            letters.width(text, at, ITALIC in faces, BOLD in faces)
+            for (text, faces), at in zip(line, sizes, strict=True)
+        ]
+        x = -sum(widths) / 2 if note.align == CENTER else 0.0
+        base = (k - (len(lines) - 1) / 2) * high + cap / 2
+        for (text, faces), at, width in zip(line, sizes, widths, strict=True):
+            shift = (0.35 if SUB in faces else -0.55 if SUPER in faces else 0.0) * cap
+            yield text, faces, at, x, base + shift, width
+            x += width
+
+
+def text_rect(letters: Lettering, note: Text, label: float) -> QRectF:
+    """The room text takes round its position."""
+    runs = list(_text_runs(letters, note, label))
+    left = min((run[3] for run in runs), default=0.0)
+    right = max((run[3] + run[5] for run in runs), default=0.0)
+    high = len(note.lines) * LINE * label * note.size / LABEL
+    return QRectF(left, -high / 2, right - left, high)
+
+
+def _text(p: QPainter, page: Page, note: Text) -> None:
+    color, at = QColor(note.color) if note.color else page.ink, page.at((note.x, note.y))
+    for text, faces, size, x, base, _width in _text_runs(page.letters, note, page.label):
+        spot = at + QPointF(x, base)
+        page.letters.write(p, spot, text, size, color, ITALIC in faces, BOLD in faces)
+    page.extent = page.extent.united(text_rect(page.letters, note, page.label).translated(at))
 
 
 # -- R/S and E/Z labels ---------------------------------------------------------------------------

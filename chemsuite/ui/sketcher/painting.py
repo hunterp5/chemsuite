@@ -22,7 +22,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QPainter,
@@ -36,6 +36,7 @@ from chemsuite.chem.sketch.model import ATOM_LIST, QUERY_ATOMS, RGROUP
 from chemsuite.ui.shell.look import error_color, warning_color
 from chemsuite.ui.shell.theme import is_dark
 from chemsuite.ui.sketcher import drawing
+from chemsuite.ui.sketcher.tools import OBJECT_KINDS
 
 if TYPE_CHECKING:
     from chemsuite.ui.sketcher.canvas import SketchCanvas
@@ -75,9 +76,9 @@ def paint(canvas: SketchCanvas) -> None:
         canvas.origin,
         line=max(1.2, 0.04 * s),
         bold=max(2.4, render.BOLD_WIDTH * s),
-        label=max(6, round(0.42 * s)),
+        label=canvas.label_px(),
         small=0.3 * s,
-        stereo_size=0.72 * max(6, round(0.42 * s)),
+        stereo_size=0.72 * canvas.label_px(),
         tag=0.26 * s,
         map=0.28 * s,
         ink=ink,
@@ -139,7 +140,7 @@ def _paint_highlights(canvas: SketchCanvas, p: QPainter, highlight: QColor) -> N
     selected.setAlpha(110)
     hovered = QColor(highlight)
     hovered.setAlpha(70)
-    hover_object = {canvas.hover.id} if canvas.hover.kind in ("arrow", "plus") else set()
+    hover_object = {canvas.hover.id} if canvas.hover.kind in OBJECT_KINDS else set()
     for color, atoms, bonds, objects in (
         (selected, canvas.selected_atoms, canvas.selected_bonds, canvas.selected_objects),
         (
@@ -164,6 +165,10 @@ def _paint_highlights(canvas: SketchCanvas, p: QPainter, highlight: QColor) -> N
                 p.drawLine(canvas.to_screen(a), canvas.to_screen(b))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(color)
+        for nid in objects & set(canvas.sketch.annotations):
+            x0, y0, x1, y1 = canvas.annotation_box(nid)
+            around = QRectF(canvas.to_screen((x0, y1)), canvas.to_screen((x1, y0)))
+            p.drawRoundedRect(around.adjusted(-3, -1, 3, 1), 4, 4)
         for aid in atoms:
             atom = canvas.sketch.atoms.get(aid)
             if atom is not None:

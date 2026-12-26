@@ -332,7 +332,7 @@ def test_what_the_page_has_besides_structures_is_named():
     )
     data = node("O").replace(b"</page>", page.encode() + b"</page>")
     lost = chemdraw.read(data).lost
-    assert {"curves and curved arrows", "TLC plates", "text", "lines and shapes"} <= set(lost)
+    assert {"curves and curved arrows", "TLC plates", "lines and shapes"} <= set(lost)
 
 
 @pytest.mark.parametrize(("text", "smiles"), [("O-", "C[O-]"), ("N+", "C[NH3+]")])

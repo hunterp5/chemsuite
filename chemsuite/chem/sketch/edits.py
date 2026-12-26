@@ -31,6 +31,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 
 from chemsuite.chem.sketch import geometry
+from chemsuite.chem.sketch.annotations import Annotation
 from chemsuite.chem.sketch.model import (
     ELEMENT_FIELDS,
     Arrow,
@@ -47,12 +48,12 @@ from chemsuite.chem.sketch.model import (
 )
 
 Point = tuple[float, float]
-Item = Atom | Bond | Group | SGroup | Arrow | Plus
+Item = Atom | Bond | Group | SGroup | Arrow | Plus | Annotation
 
 
 @dataclass(frozen=True)
 class Step:
-    kind: str  # "atom", "bond", "group", "sgroup", "arrow" or "plus"
+    kind: str  # "atom", "bond", "group", "sgroup", "arrow", "plus" or "annotation"
     id: int
     old: Item | None
     new: Item | None
@@ -89,6 +90,7 @@ def _store(sketch: Sketch, kind: str) -> dict:
         "sgroup": sketch.sgroups,
         "arrow": sketch.arrows,
         "plus": sketch.pluses,
+        "annotation": sketch.annotations,
     }[kind]
 
 
@@ -131,6 +133,14 @@ class Change:
 
     def set_plus(self, pid: int, plus: Plus | None) -> None:
         self._step("plus", pid, plus)
+
+    def add_annotation(self, note: Annotation) -> int:
+        nid = self.sketch.new_id()
+        self._step("annotation", nid, note)
+        return nid
+
+    def set_annotation(self, nid: int, note: Annotation | None) -> None:
+        self._step("annotation", nid, note)
 
     def add_group(self, group: Group) -> int:
         gid = self.sketch.new_id()
@@ -340,10 +350,7 @@ class History:
         change = self.change(name)
         for aid in list(self.sketch.atoms):
             change.remove_atom(aid)
-        for rid in list(self.sketch.arrows):
-            change.set_arrow(rid, None)
-        for pid in list(self.sketch.pluses):
-            change.set_plus(pid, None)
+        erase(change, objects=self.sketch.objects)
         insert(change, sketch)
         change.edit.whole = True
         self.commit(change)
@@ -474,7 +481,7 @@ def erase(
     bonds: Iterable[int] = (),
     objects: Iterable[int] = (),
 ) -> None:
-    """Delete atoms (with their bonds), bonds, and reaction arrows and plus signs (*objects*).
+    """Delete atoms (with their bonds), bonds, and *objects*: arrows, plus signs, annotations.
 
     Deleting a bond also deletes an end atom left with no bonds (Ketcher ``fromBondDeletion``);
     deleting an atom leaves its neighbors in place.
@@ -484,6 +491,8 @@ def erase(
             change.set_arrow(oid, None)
         elif oid in change.sketch.pluses:
             change.set_plus(oid, None)
+        elif oid in change.sketch.annotations:
+            change.set_annotation(oid, None)
     for aid in list(atoms):
         if aid in change.sketch.atoms:
             change.remove_atom(aid)
@@ -509,6 +518,8 @@ def insert(change: Change, other: Sketch) -> list[int]:
         change.add_arrow(arrow)
     for plus in other.pluses.values():
         change.add_plus(plus)
+    for note in other.annotations.values():
+        change.add_annotation(note)
     for group in other.groups.values():
         change.add_group(
             replace(
@@ -528,8 +539,8 @@ def insert(change: Change, other: Sketch) -> list[int]:
 
 
 def subset(sketch: Sketch, atoms: Iterable[int], objects: Iterable[int] = ()) -> Sketch:
-    """The atoms given, the bonds between them, and the reaction arrows and plus signs among
-    *objects*, as a new sketch (a copy)."""
+    """The atoms given, the bonds between them, and the arrows, plus signs and annotations
+    among *objects*, as a new sketch (a copy)."""
     keep = set(atoms)
     chosen = set(objects)
     out = Sketch(next_id=sketch.next_id)
@@ -539,6 +550,7 @@ def subset(sketch: Sketch, atoms: Iterable[int], objects: Iterable[int] = ()) ->
     out.sgroups = {gid: g for gid, g in sketch.sgroups.items() if g.atoms <= keep}
     out.arrows = {rid: a for rid, a in sketch.arrows.items() if rid in chosen}
     out.pluses = {pid: p for pid, p in sketch.pluses.items() if pid in chosen}
+    out.annotations = {nid: n for nid, n in sketch.annotations.items() if nid in chosen}
     return out
 
 
@@ -596,12 +608,26 @@ def move(
 
 
 def move_objects(change: Change, objects: Iterable[int], dx: float, dy: float) -> None:
-    """Move reaction arrows and plus signs."""
+    """Move arrows, plus signs and annotations."""
     for oid in objects:
         if oid in change.sketch.arrows:
             change.set_arrow(oid, change.sketch.arrows[oid].moved(dx, dy))
         elif oid in change.sketch.pluses:
             change.set_plus(oid, change.sketch.pluses[oid].moved(dx, dy))
+        elif oid in change.sketch.annotations:
+            change.set_annotation(oid, change.sketch.annotations[oid].moved(dx, dy))
+
+
+def _map_objects(change: Change, objects: Iterable[int], place: Callable[[Point], Point]) -> None:
+    for oid in objects:
+        if oid in change.sketch.arrows:
+            arrow = change.sketch.arrows[oid]
+            (x0, y0), (x1, y1) = place(arrow.tail), place(arrow.head)
+            change.set_arrow(oid, replace(arrow, x0=x0, y0=y0, x1=x1, y1=y1))
+        elif oid in change.sketch.pluses:
+            change.set_plus(oid, Plus(*place(change.sketch.pluses[oid].pos)))
+        elif oid in change.sketch.annotations:
+            change.set_annotation(oid, change.sketch.annotations[oid].mapped(place))
 
 
 def rotate(
@@ -609,36 +635,32 @@ def rotate(
 ) -> None:
     c, s = math.cos(angle), math.sin(angle)
 
-    def turn(x: float, y: float) -> Point:
-        x, y = x - center[0], y - center[1]
+    def turn(p: Point) -> Point:
+        x, y = p[0] - center[0], p[1] - center[1]
         return center[0] + x * c - y * s, center[1] + x * s + y * c
 
     for aid in atoms:
         atom = change.sketch.atoms[aid]
-        change.move_atom(aid, *turn(atom.x, atom.y))
-    for oid in objects:
-        if oid in change.sketch.arrows:
-            arrow = change.sketch.arrows[oid]
-            (x0, y0), (x1, y1) = turn(arrow.x0, arrow.y0), turn(arrow.x1, arrow.y1)
-            change.set_arrow(oid, replace(arrow, x0=x0, y0=y0, x1=x1, y1=y1))
-        elif oid in change.sketch.pluses:
-            change.set_plus(oid, Plus(*turn(*change.sketch.pluses[oid].pos)))
+        change.move_atom(aid, *turn(atom.pos))
+    _map_objects(change, objects, turn)
 
 
-def flip(change: Change, atoms: Iterable[int], horizontal: bool) -> None:
-    """Mirror atoms about the center of their box (Ketcher Alt+H, Alt+V)."""
-    ids = list(atoms)
-    if not ids:
+def flip(
+    change: Change, atoms: Iterable[int], horizontal: bool, objects: Iterable[int] = ()
+) -> None:
+    """Mirror atoms and *objects* about the center of the atoms' box (Ketcher Alt+H, Alt+V), or
+    of the objects' when there are no atoms."""
+    ids, others = list(atoms), list(objects)
+    if not ids and not others:
         return
-    xs = [change.sketch.atoms[a].x for a in ids]
-    ys = [change.sketch.atoms[a].y for a in ids]
-    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    x0, y0, x1, y1 = subset(change.sketch, ids, () if ids else others).bounds()
+
+    def mirror(p: Point) -> Point:
+        return (x0 + x1 - p[0], p[1]) if horizontal else (p[0], y0 + y1 - p[1])
+
     for aid in ids:
-        atom = change.sketch.atoms[aid]
-        if horizontal:
-            change.move_atom(aid, 2 * cx - atom.x, atom.y)
-        else:
-            change.move_atom(aid, atom.x, 2 * cy - atom.y)
+        change.move_atom(aid, *mirror(change.sketch.atoms[aid].pos))
+    _map_objects(change, others, mirror)
 
 
 def show_hydrogens(change: Change, atoms: Iterable[int], counts: dict[int, int]) -> int:
@@ -737,7 +759,7 @@ def pieces(
     sketch: Sketch, atoms: Iterable[int], objects: Iterable[int] = ()
 ) -> list[tuple[set[int], set[int], Box]]:
     """What Align and Distribute move: each molecule with an atom among *atoms*, whole, and each
-    arrow and plus sign, as (atoms, objects, box)."""
+    object beside them, as (atoms, objects, box)."""
     out: list[tuple[set[int], set[int], Box]] = []
     left = set(atoms)
     while left:
@@ -758,7 +780,7 @@ ALIGN = {
 def align(
     change: Change, atoms: Iterable[int], objects: Iterable[int], axis: int, part: float
 ) -> None:
-    """Line molecules, arrows and plus signs up: the edges with the outermost of them, middles
+    """Line molecules and objects up: the edges with the outermost of them, middles
     with the middle of them all."""
     found = pieces(change.sketch, atoms, objects)
     if len(found) < 2:

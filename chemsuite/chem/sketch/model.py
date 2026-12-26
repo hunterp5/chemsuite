@@ -32,6 +32,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
+from chemsuite.chem.sketch.annotations import Annotation
+
 
 class Order(Enum):
     """Bond order as drawn; the value is the CTfile bond type.
@@ -372,12 +374,18 @@ class Sketch:
     arrows: dict[int, Arrow] = field(default_factory=dict)
     pluses: dict[int, Plus] = field(default_factory=dict)
     sgroups: dict[int, SGroup] = field(default_factory=dict)
+    annotations: dict[int, Annotation] = field(default_factory=dict)
 
     # -- queries ------------------------------------------------------------------------------
 
     def is_empty(self) -> bool:
-        """Nothing drawn: no atoms, arrows or plus signs."""
-        return not self.atoms and not self.arrows and not self.pluses
+        """Nothing drawn: no atoms, arrows, plus signs or annotations."""
+        return not self.atoms and not self.objects
+
+    @property
+    def objects(self) -> set[int]:
+        """The ids of what is drawn beside atoms and bonds: arrows, plus signs, annotations."""
+        return {*self.arrows, *self.pluses, *self.annotations}
 
     @property
     def is_reaction(self) -> bool:
@@ -451,12 +459,16 @@ class Sketch:
         return seen
 
     def bounds(self) -> tuple[float, float, float, float]:
-        """(min x, min y, max x, max y) of atoms, arrows and plus signs; zeros when empty."""
+        """(min x, min y, max x, max y) of everything drawn; zeros when empty."""
         xs = [a.x for a in self.atoms.values()] + [p.x for p in self.pluses.values()]
         ys = [a.y for a in self.atoms.values()] + [p.y for p in self.pluses.values()]
         for arrow in self.arrows.values():
             xs += [arrow.x0, arrow.x1]
             ys += [arrow.y0, arrow.y1]
+        for note in self.annotations.values():
+            x0, y0, x1, y1 = note.box()
+            xs += [x0, x1]
+            ys += [y0, y1]
         if not xs:
             return (0.0, 0.0, 0.0, 0.0)
         return (min(xs), min(ys), max(xs), max(ys))
@@ -470,6 +482,7 @@ class Sketch:
             dict(self.arrows),
             dict(self.pluses),
             dict(self.sgroups),
+            dict(self.annotations),
         )
 
     def group_of(self, atom: int) -> tuple[int, Group] | None:

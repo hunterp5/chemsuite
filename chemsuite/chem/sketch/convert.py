@@ -632,6 +632,7 @@ def placed(sketch: Sketch, at: tuple[float, float]) -> Sketch:
     out.atoms = {aid: a.moved(a.x + dx, a.y + dy) for aid, a in sketch.atoms.items()}
     out.arrows = {rid: r.moved(dx, dy) for rid, r in sketch.arrows.items()}
     out.pluses = {pid: p.moved(dx, dy) for pid, p in sketch.pluses.items()}
+    out.annotations = {nid: n.moved(dx, dy) for nid, n in sketch.annotations.items()}
     return out
 
 

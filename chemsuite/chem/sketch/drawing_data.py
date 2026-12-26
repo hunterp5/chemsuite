@@ -34,7 +34,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 from rdkit import Chem
 
-from chemsuite.chem.sketch import convert, periodic_table, reaction, style
+from chemsuite.chem.sketch import annotations, convert, periodic_table, reaction, style
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     QUERY_ATOMS,
@@ -53,7 +53,7 @@ from chemsuite.core.reactions import reaction_from_text, reaction_smiles
 VERSION = 1
 MAX_BYTES = 20_000_000
 MAX_COORDINATE = 1e6  # bond lengths; past this a drawing cannot be shown or measured
-#: the model's stores and what each holds
+#: the model's stores and what each holds (:data:`annotations.KINDS` says what annotations are)
 STORES = MappingProxyType({
     "atoms": Atom, "bonds": Bond, "groups": Group, "arrows": Arrow, "pluses": Plus,
     "sgroups": SGroup,
@@ -73,6 +73,11 @@ def write(sketch: Sketch) -> bytes:
     for name, store in _stores(sketch).items():
         if store:
             out[name] = [[id_, _plain(item)] for id_, item in store.items()]
+    if sketch.annotations:
+        names = {kind: name for name, kind in annotations.KINDS.items()}
+        out["annotations"] = [
+            [id_, names[type(note)], _plain(note)] for id_, note in sketch.annotations.items()
+        ]
     return json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -117,7 +122,9 @@ def read(data: bytes) -> Sketch:
         for name, store in _stores(sketch).items():
             for id_, values in found.get(name, []):
                 store[_whole(id_)] = _item(STORES[name], values)
-    except (TypeError, ValueError) as err:
+        for id_, kind, values in found.get("annotations", []):
+            sketch.annotations[_whole(id_)] = _item(annotations.KINDS[kind], values)
+    except (KeyError, TypeError, ValueError) as err:
         raise DrawingError("The drawing is damaged.") from err
     if not _holds_together(sketch):
         raise DrawingError("The drawing is damaged.")
@@ -184,7 +191,7 @@ def _item(kind: type, values: Any) -> Any:
 
 def _holds_together(sketch: Sketch) -> bool:
     """Whether ids are used once and point at what exists, and symbols and colors are real."""
-    ids = [id_ for store in _stores(sketch).values() for id_ in store]
+    ids = [id_ for store in (*_stores(sketch).values(), sketch.annotations) for id_ in store]
     if len(set(ids)) != len(ids) or any(not 0 < id_ < sketch.next_id for id_ in ids):
         return False
     atoms, pairs = set(sketch.atoms), set()
@@ -199,7 +206,9 @@ def _holds_together(sketch: Sketch) -> bool:
         if len(pair) != 2 or not pair <= atoms or pair in pairs:
             return False
         pairs.add(pair)
-    painted = [*sketch.atoms.values(), *sketch.bonds.values()]
+    if not all(note.holds() for note in sketch.annotations.values()):
+        return False
+    painted = [*sketch.atoms.values(), *sketch.bonds.values(), *sketch.annotations.values()]
     if any(item.color and not style.is_color(item.color) for item in painted):
         return False
     return all(

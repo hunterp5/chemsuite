@@ -26,7 +26,8 @@ from PySide6.QtGui import QGuiApplication, QKeyEvent, QKeySequence
 
 from chemsuite.chem.sketch import convert, edits, hotkeys
 from chemsuite.chem.sketch.model import Order
-from chemsuite.ui.sketcher import hotspot
+from chemsuite.ui.sketcher import hotspot, text_editor
+from chemsuite.ui.sketcher.tools import OBJECT_KINDS
 
 if TYPE_CHECKING:
     from chemsuite.ui.sketcher.canvas import SketchCanvas
@@ -95,13 +96,15 @@ def _command(canvas: SketchCanvas, event: QKeyEvent) -> bool:
     elif mod and shift and key == Qt.Key.Key_A:
         canvas.clear_selection()
     elif event.matches(QKeySequence.StandardKey.SelectAll):
-        canvas.select_atoms(canvas.sketch.atoms)
+        canvas.select_all()
     elif alt and key == Qt.Key.Key_E:
         canvas.popup_enhanced()
     elif alt and key in (Qt.Key.Key_H, Qt.Key.Key_V):
-        atoms = canvas.selected_atoms or set(canvas.sketch.atoms)
+        atoms, objects = set(canvas.selected_atoms), set(canvas.selected_objects)
+        if not atoms and not objects:
+            atoms, objects = set(canvas.sketch.atoms), canvas.sketch.objects
         horizontal = key == Qt.Key.Key_H
-        canvas.edit("Flip", lambda ch: edits.flip(ch, atoms, horizontal))
+        canvas.edit("Flip", lambda ch: edits.flip(ch, atoms, horizontal, objects))
     elif key == Qt.Key.Key_Escape or (key == Qt.Key.Key_Backtab):
         from chemsuite.ui.sketcher.tools import SelectTool
 
@@ -127,6 +130,8 @@ def _hover_key(canvas: SketchCanvas, event: QKeyEvent) -> bool:
         return enter and hotspot.restore(canvas)
     if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
         _erase(canvas, hit)
+    elif enter and canvas.text_at(hit) is not None:
+        text_editor.open_editor(canvas, (0.0, 0.0), hit.id)
     elif hit.kind == "atom" and (enter or text == "="):
         canvas.edit_label(hit.id, "" if text == "=" else None)
     elif hit.kind == "atom" and text in hotkeys.ATOM_KEYS:
@@ -144,7 +149,7 @@ def _hover_key(canvas: SketchCanvas, event: QKeyEvent) -> bool:
 
 
 def _erase(canvas: SketchCanvas, hit) -> None:
-    if hit.kind in ("arrow", "plus"):
+    if hit.kind in OBJECT_KINDS:
         canvas.edit("Erase", lambda ch: edits.erase(ch, objects=[hit.id]))
     elif hit.kind == "atom":
         atoms = canvas.with_groups([hit.id])

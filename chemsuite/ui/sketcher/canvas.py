@@ -34,7 +34,16 @@ from PySide6.QtWidgets import QLineEdit, QToolTip, QWidget
 from chemsuite.chem.sketch import edits, render, stereo, valence
 from chemsuite.chem.sketch.edits import Change, History
 from chemsuite.chem.sketch.model import Sketch
-from chemsuite.ui.sketcher import clipboard, context_menu, hotspot, keys, painting
+from chemsuite.ui.sketcher import (
+    clipboard,
+    context_menu,
+    drawing,
+    hotspot,
+    keys,
+    painting,
+    text_editor,
+)
+from chemsuite.ui.sketcher.tools import OBJECT_KINDS
 
 Point = tuple[float, float]
 
@@ -50,7 +59,7 @@ CLICK_SLOP = 4.0
 
 @dataclass(frozen=True)
 class Hit:
-    kind: str  # "atom", "bond", "arrow", "plus" or "" for empty canvas
+    kind: str  # "atom", "bond", one of OBJECT_KINDS, or "" for empty canvas
     id: int = 0
 
     def __bool__(self) -> bool:
@@ -113,10 +122,11 @@ class SketchCanvas(QWidget):
         self.mouse: QPointF | None = None
         self.selected_atoms: set[int] = set()
         self.selected_bonds: set[int] = set()
-        #: selected reaction arrows and plus signs
+        #: selected arrows, plus signs and annotations
         self.selected_objects: set[int] = set()
         self._preview: Change | None = None
         self._label_editor = None
+        self.text_editor: text_editor.TextEditor | None = None
         self.tool = SelectTool()
         self.report = valence.Report()
         self.scene = render.Scene()
@@ -140,6 +150,7 @@ class SketchCanvas(QWidget):
 
     def set_tool(self, tool) -> None:
         self.cancel_preview()
+        self.finish_text()
         self.tool = tool
         self.setCursor(tool.cursor)
         self.tool_changed.emit(tool.name)
@@ -185,6 +196,8 @@ class SketchCanvas(QWidget):
         """Start on another drawing: the last one's undo steps go with it."""
         if self._label_editor is not None:
             self._cancel_label()
+        if self.text_editor is not None:
+            self.text_editor.close_editor(keep=False)
         self.cancel_preview()
         self.history = History(sketch)
         self.history.listeners.append(self._history_changed)
@@ -201,7 +214,7 @@ class SketchCanvas(QWidget):
     def _history_changed(self) -> None:
         self.selected_atoms &= set(self.sketch.atoms)
         self.selected_bonds &= set(self.sketch.bonds)
-        self.selected_objects &= set(self.sketch.arrows) | set(self.sketch.pluses)
+        self.selected_objects &= self.sketch.objects
         self.recompute()
         self.edited.emit()
 
@@ -213,7 +226,11 @@ class SketchCanvas(QWidget):
         self.stereo = stereo.labels(self.sketch) if show else stereo.StereoLabels()
         checks = not big and self.report.valid
         self.wedge_problems = stereo.wedge_problems(self.sketch) if checks else {}
-        there = {"atom": self.sketch.atoms, "bond": self.sketch.bonds}.get(self.hover.kind)
+        there = {
+            "atom": self.sketch.atoms,
+            "bond": self.sketch.bonds,
+            "annotation": self.sketch.annotations,
+        }.get(self.hover.kind)
         if there is not None and self.hover.id not in there:
             self.hover = NOTHING
             if self.pinned:
@@ -252,7 +269,32 @@ class SketchCanvas(QWidget):
         arrow = self.sketch.arrow_at(*p, within=OBJECT_PICK)
         if arrow is not None:
             return Hit("arrow", arrow)
+        for nid in reversed(self.sketch.annotations):  # the last drawn is on top
+            x0, y0, x1, y1 = self.annotation_box(nid)
+            if x0 <= p[0] <= x1 and y0 <= p[1] <= y1:
+                return Hit("annotation", nid)
         return NOTHING
+
+    def label_px(self) -> int:
+        """The size atom labels are drawn at."""
+        return max(6, round(0.42 * self.scale))
+
+    def annotation_box(self, nid: int) -> render.Rect:
+        """Where an annotation is on the canvas, whose letters are smaller beside the bonds than
+        printed ones; in the drawing's lengths."""
+        note = self.sketch.annotations[nid]
+        box = drawing.text_rect(drawing.Lettering(self.font()), note, self.label_px())
+        x0, y0 = note.x + box.left() / self.scale, note.y - box.bottom() / self.scale
+        return x0, y0, x0 + box.width() / self.scale, y0 + box.height() / self.scale
+
+    def text_at(self, hit: Hit) -> int | None:
+        """The text a hit is on, if it is on one."""
+        return hit.id if hit.kind == "annotation" else None
+
+    def finish_text(self) -> None:
+        """Keep the text being typed, if any."""
+        if self.text_editor is not None:
+            self.text_editor.close_editor()
 
     def with_groups(self, atoms) -> set[int]:
         """``atoms`` plus every atom of a contracted abbreviation whose label is among them."""
@@ -301,7 +343,7 @@ class SketchCanvas(QWidget):
         self.update()
 
     def select_objects(self, objects, add: bool = True) -> None:
-        """Select reaction arrows and plus signs (added to the selection by default)."""
+        """Select arrows, plus signs and annotations (added to the selection by default)."""
         hotspot.release(self)
         if not add:
             self.clear_selection()
@@ -310,12 +352,17 @@ class SketchCanvas(QWidget):
         self.update()
 
     def objects_in(self, inside) -> set[int]:
-        """Arrows (both ends) and plus signs for which ``inside(point)`` holds."""
+        """Arrows (both ends), plus signs and annotations (all corners) for which
+        ``inside(point)`` holds."""
         found = {pid for pid, plus in self.sketch.pluses.items() if inside(plus.pos)}
         found |= {
             rid for rid, arrow in self.sketch.arrows.items()
             if inside(arrow.tail) and inside(arrow.head)
         }  # fmt: skip
+        for nid in self.sketch.annotations:
+            x0, y0, x1, y1 = self.annotation_box(nid)
+            if all(inside(corner) for corner in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))):
+                found.add(nid)
         return found
 
     def select_atoms(self, atoms, add: bool = False) -> None:
@@ -340,8 +387,12 @@ class SketchCanvas(QWidget):
             bond = self.sketch.bonds[hit.id]
             self.select_atoms([bond.begin, bond.end], add)
             self.selected_bonds.add(hit.id)
-        elif hit.kind in ("arrow", "plus"):
+        elif hit.kind in OBJECT_KINDS:
             self.select_objects([hit.id], add)
+
+    def select_all(self) -> None:
+        self.select_atoms(self.sketch.atoms)
+        self.select_objects(self.sketch.objects)
 
     # -- clipboard ---------------------------------------------------------------------------
 

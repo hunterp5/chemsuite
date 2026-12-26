@@ -37,12 +37,22 @@ from xml.etree import ElementTree as ET
 from rdkit import Chem
 
 from chemsuite.chem.sketch import abbrev, cdx, layout, style, valence
+from chemsuite.chem.sketch.annotations import (
+    CENTER,
+    LEFT,
+    SIZE_LIMITS,
+    Text,
+    as_formula,
+    joined,
+)
 from chemsuite.chem.sketch.chemdraw_write import (
     _COPOLYMERS,
     _ORDERS,
     _PATTERNS,
     _USAGES,
+    ASCENT,
     BOND,
+    FACE_BITS,
     LOOK_NAMES,
     ChemDrawError,
     Written,
@@ -88,6 +98,8 @@ _OTHER_OBJECTS = {
     "bioshape": "biology drawings", "plasmidmap": "plasmid maps", "sequence": "sequences",
     "altgroup": "R-group definitions",
 }  # fmt: skip
+_FORMULA_FACE = 96  # sub- and superscript together: ChemDraw's Formula style
+_OTHER_FACES = 4 | 8 | 16  # underline, outline, shadow
 _QUERY_LIMITS = (
     "FreeSites", "SubstituentsUpTo", "SubstituentsExactly", "RingBondCount", "UnsaturatedBonds",
     "ImplicitHydrogens", "RxnStereo",
@@ -455,7 +467,52 @@ class _Reader:
             if words == "+" and len(at) >= 2:
                 self.sketch.pluses[self.sketch.new_id()] = Plus(at[0] + 2.9, 3.6 - at[1])
             elif words:
-                self.lose("text")
+                self._caption(caption)
+
+    def _caption(self, caption: ET.Element) -> None:
+        runs = []
+        for part in caption.findall("s"):
+            face = _integer(part, "face")
+            faces = "".join(letter for letter, bit in FACE_BITS.items() if face & bit)
+            if face & _FORMULA_FACE == _FORMULA_FACE:  # counts below the line, by themselves
+                runs += as_formula([(part.text or "", faces.strip("du"))])
+            else:
+                runs.append((part.text or "", faces))
+            if face & _OTHER_FACES:
+                self.lose("underlined, outlined and shadowed text")
+        sizes = [max(_numbers(s.get("size")), default=10.0) for s in caption.findall("s")]
+        if len(set(sizes)) > 1:
+            self.lose("text of several sizes in one place")
+        if len({self._color(s, caption) for s in caption.findall("s")}) > 1:
+            self.lose("text of several colors in one place")
+        if any(_numbers(caption.get("RotationAngle"))):
+            self.lose("the turn of some text")
+        if any(_numbers(caption.get("WordWrapWidth"))):
+            self.lose("the line breaks of wrapped text")
+        side = caption.get("CaptionJustification") or caption.get("Justification") or "Left"
+        if side in ("Right", "Full") and any("\n" in text for text, _faces in runs):
+            self.lose("the alignment of some text")
+        low, high = SIZE_LIMITS
+        note = Text(
+            0.0,
+            0.0,
+            joined(runs),
+            min(high, max(low, sizes[0])),
+            CENTER if side == "Center" else LEFT,
+            self._color(caption.find("s"), caption),
+        )
+        x0, y0, x1, y1 = (v * BOND for v in note.box())  # as large as it prints there
+        box, at = _numbers(caption.get("BoundingBox")), _numbers(caption.get("p"))
+        if len(box) >= 4 and box[2] > box[0] and box[3] > box[1]:
+            x = (box[0] + box[2]) / 2 if note.align == CENTER else box[0]
+            y = (box[1] + box[3]) / 2
+        elif len(at) >= 2:
+            x = at[0] - (x1 - x0 if side == "Right" else 0.0)
+            y = at[1] - ASCENT * note.size + (y1 - y0) / 2
+        else:
+            self.lose("text")
+            return
+        self.sketch.annotations[self.sketch.new_id()] = replace(note, x=x, y=-y)
 
     def _arrow(self, arrow: ET.Element) -> None:
         head, tail = _numbers(arrow.get("Head3D")), _numbers(arrow.get("Tail3D"))
@@ -571,6 +628,10 @@ class _Reader:
                                          y1=r.y1 / unit)  # fmt: skip
         for pid, p in sketch.pluses.items():
             sketch.pluses[pid] = Plus(p.x / unit, p.y / unit)
+        low, high = SIZE_LIMITS
+        for nid, n in sketch.annotations.items():  # as large beside the bonds as it was
+            size = min(high, max(low, round(n.size * BOND / unit, 1)))
+            sketch.annotations[nid] = replace(n, x=n.x / unit, y=n.y / unit, size=size)
 
     def _abbreviate(self) -> None:
         """Atoms that only had a label (F3C, tBu) become the abbreviation it names."""

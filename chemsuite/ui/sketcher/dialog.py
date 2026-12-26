@@ -243,6 +243,7 @@ class SketcherDialog(QDialog):
     def _take(self) -> bool:
         """Set :attr:`molblock` (or :attr:`rxn`) from the drawing; False, with a message,
         if it cannot be given back."""
+        self.canvas.finish_text()
         self.canvas.cancel_preview()
         if not self.canvas.report.valid:
             return False
@@ -265,6 +266,9 @@ class SketcherDialog(QDialog):
             self._show_message(
                 "This holds a reaction: draw an arrow from the reactants to the products."
             )
+            return False
+        if not sketch.atoms and not sketch.is_empty():
+            self._show_message("This holds a structure: text alone cannot go here.")
             return False
         self.rxn = ""
         self.molblock = "" if sketch.is_empty() else convert.to_molblock(sketch)

@@ -76,7 +76,7 @@ def save_template(parent: QWidget, canvas: SketchCanvas, atom: int | None = None
     if atom is not None and atom not in chosen:
         chosen = canvas.sketch.fragment(atom)
     whole = not chosen
-    objects = [*canvas.sketch.arrows, *canvas.sketch.pluses] if whole else []
+    objects = canvas.sketch.objects if whole else ()
     part = subset(canvas.sketch, chosen or canvas.sketch.atoms, objects)
     try:
         user_templates.of_drawing(part, title, atom)  # before a name is asked for

@@ -58,7 +58,7 @@ class Finding:
 def find(sketch: Sketch, report: Report, wedges: dict[int, str]) -> list[Finding]:
     """Everything found, most serious first. *report* and *wedges* are the valences and wedge
     problems (``valence.check``, ``stereo.wedge_problems``) of the drawing as it is now."""
-    if sketch.is_empty() and not sketch.arrows and not sketch.pluses:
+    if not sketch.atoms and not sketch.arrows and not sketch.pluses:
         return []
     names = {aid: f"{sketch.atoms[aid].label}{i}" for i, aid in enumerate(atom_order(sketch))}
     parts = reaction.fragments(sketch)

@@ -47,15 +47,22 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
 from chemsuite.chem.sketch import convert, edits
+from chemsuite.chem.sketch.annotations import CENTER, Text
 from chemsuite.chem.sketch.edits import Change
 from chemsuite.chem.sketch.model import Arrow, ArrowKind, Atom, Group, Plus, Sketch
-from chemsuite.chem.sketch.reaction_layout import Box, arrange
+from chemsuite.chem.sketch.reaction_layout import Box, Point, arrange
 from chemsuite.core.reactions import kekule_reaction as _kekule
 from chemsuite.core.reactions import looks_like_reaction, needs_v3000
 from chemsuite.core.reactions import read_reaction as reaction_from_text
 
 #: How far off the arrow's line (in bond lengths) a fragment's center must be to be an agent.
 AGENT_OFFSET = 0.5
+NEAR_ARROW = 1.2  # text put this near the arrow becomes its conditions
+CONDITIONS_GAP = 0.25
+#: How far from the arrow text still belongs to it.
+CONDITIONS_WITHIN = 6.0
+#: How far from a component text still moves with it, such as its number written under it.
+CAPTION_WITHIN = 2.5
 
 
 class ReactionError(ValueError):
@@ -135,6 +142,47 @@ def components(sketch: Sketch) -> Components:
         side.append(part)
     out.agents.sort(key=lambda part: along(_center(sketch, part)))
     return out
+
+
+def conditions(sketch: Sketch) -> tuple[list[int], list[int]]:
+    """The text written along the arrow, over it and under it (as seen from its tail, left and
+    right of it), nearest first. Raises ReactionError without exactly one arrow."""
+    arrow = the_arrow(sketch)
+    (x0, y0), (x1, y1), length = arrow.tail, arrow.head, math.dist(arrow.tail, arrow.head)
+    if length < 1e-6:
+        raise ReactionError("The reaction arrow has no length.")
+    sides: tuple[list[tuple[float, int]], list[tuple[float, int]]] = ([], [])
+    for nid, note in sketch.annotations.items():
+        a, b, c, d = note.box()
+        x, y = (a + c) / 2 - x0, (b + d) / 2 - y0
+        along = (x * (x1 - x0) + y * (y1 - y0)) / length
+        across = (y * (x1 - x0) - x * (y1 - y0)) / length
+        if 0 <= along <= length and abs(across) <= CONDITIONS_WITHIN:
+            sides[across < 0].append((abs(across), nid))
+    over, under = ([nid for _far, nid in sorted(side)] for side in sides)
+    return over, under
+
+
+def seat(sketch: Sketch, note: Text, at: Point) -> Text:
+    """*note* as conditions, when *at* is just over or under a level reaction arrow: centered on
+    it, clear of the arrow and of what is there already. Anywhere else it stays as it is."""
+    for arrow in sketch.arrows.values():
+        left, right = sorted((arrow.x0, arrow.x1))
+        off = at[1] - arrow.y0
+        if abs(arrow.y1 - arrow.y0) > 0.1 or not left <= at[0] <= right or abs(off) > NEAR_ARROW:
+            continue
+        up = 1 if off >= 0 else -1
+        middle = replace(note, x=arrow.center[0], y=arrow.y0, align=CENTER)
+        x0, y0, x1, y1 = middle.box()
+        taken = [_extent(sketch, part) for part in fragments(sketch)]
+        taken += [other.box() for other in sketch.annotations.values()]
+        lift = CONDITIONS_GAP
+        for a, b, c, d in sorted(taken, key=lambda box: abs(box[1] + box[3] - 2 * arrow.y0)):
+            near, far = sorted((up * (b - arrow.y0), up * (d - arrow.y0)))
+            if a < x1 and c > x0 and far > 0 and near < lift + (y1 - y0):
+                lift = max(lift, far + CONDITIONS_GAP)
+        return replace(middle, y=arrow.y0 + up * (lift + (y1 - y0) / 2))
+    return note
 
 
 # -- to RDKit, RXN and reaction SMILES --------------------------------------------------------
@@ -274,6 +322,21 @@ def from_reaction(rxn: rdChemReactions.ChemicalReaction) -> Sketch:
     return out
 
 
+def _captions(sketch: Sketch, sides: Iterable[list[list[int]]], notes: set[int]):
+    """The text beside each component, under the component's first atom: it moves with it."""
+    boxes = [(part[0], _extent(sketch, part)) for parts in sides for part in parts]
+    out: dict[int, list[int]] = {}
+    for nid in sorted(notes):
+        a, b, c, d = sketch.annotations[nid].box()
+        gaps = [
+            (math.hypot(max(x0 - c, a - x1, 0.0), max(y0 - d, b - y1, 0.0)), first)
+            for first, (x0, y0, x1, y1) in boxes
+        ]
+        if gaps and min(gaps)[0] <= CAPTION_WITHIN:
+            out.setdefault(min(gaps)[1], []).append(nid)
+    return out
+
+
 # -- Clean ------------------------------------------------------------------------------------
 STRAY_PLUS = "The reaction was not lined up: a plus sign has nothing on one side of it."
 
@@ -314,17 +377,26 @@ def line_up(change: Change) -> str:
     above = [part for part in agents if across(_center(sketch, part)) > 0]
     below = [part for part in agents if part not in above]
     sides = (left, right, above, below)
+    over, under = conditions(sketch)
+    notes = sketch.annotations
+    captions = _captions(sketch, sides, {*notes} - {*over, *under})
     line = arrange(
         [_extent(sketch, part) for part in left],
         [_extent(sketch, part) for part in right],
-        [_agent_extent(sketch, part) for part in above],
-        [_agent_extent(sketch, part) for part in below],
+        [_agent_extent(sketch, part) for part in above] + [notes[n].box() for n in over],
+        [_agent_extent(sketch, part) for part in below] + [notes[n].box() for n in under],
     )
     for parts, moves in zip(sides, (line.left, line.right, line.above, line.below), strict=True):
-        for part, (dx, dy) in zip(parts, moves, strict=True):
+        for part, (dx, dy) in zip(parts, moves, strict=False):  # the agents' end before the text
             for aid in part:
                 atom = sketch.atoms[aid]
                 change.move_atom(aid, atom.x + cx + dx, atom.y + cy + dy)
+            for nid in captions.get(part[0], ()):
+                change.set_annotation(nid, notes[nid].moved(cx + dx, cy + dy))
+    written = [*zip(over, line.above[len(above) :], strict=True),
+               *zip(under, line.below[len(below) :], strict=True)]  # fmt: skip
+    for nid, (dx, dy) in written:
+        change.set_annotation(nid, notes[nid].moved(cx + dx, cy + dy))
     for pid, (x, y) in zip(pluses, line.pluses, strict=True):
         change.set_plus(pid, Plus(cx + x, cy + y))
     change.set_arrow(rid, replace(arrow, x0=cx - line.half, y0=cy, x1=cx + line.half, y1=cy))

@@ -774,7 +774,7 @@ Every sketcher window has four menus instead of buttons:
   documents, at 300 dpi and in the style last used in Export Image.
 - **Structure:** **Check Structure…** and Clean Structure (below), and **Save as Template…**.
 - **Object:** how what is selected is drawn: **Bond Style** (plain, bold, dashed or hashed),
-  **Color** (of everything when nothing is selected), **Align** and **Distribute**. The last two
+  **Color** (of everything when nothing is selected, text included), **Align** and **Distribute**. The last two
   move whole molecules, arrows and plus signs: Align needs two of them, Distribute three.
 - **Help:** **Shortcuts and Hotkeys** lists every key.
 
@@ -809,6 +809,7 @@ C, V, A) and on the drawing's right-click menu.
 | Reaction arrow | A plain arrow, 2.5 bond lengths long, starting where you click | Draw the arrow from tail to head (15° steps; hold Ctrl (⌘) for any angle) |
 | Reaction plus | Place a plus sign between two components | — |
 | Atom map | On a mapped atom: clear its map number | From an atom to the same atom on the other side of the arrow: both get the next free map number |
+| Text | Write there, or change the text you click (see below) | — |
 
 **Keys over an atom or bond.** Point at an atom or bond and press a key. The keys are ChemDraw's
 (version 21). **Help ▸ Shortcuts and Hotkeys** (F1 on Windows, or `?` with nothing under the
@@ -865,8 +866,21 @@ well as in the Object menu. They say nothing about the chemistry: a dashed bond 
 bond (an any-bond query is tagged *Any*), and Bond Style leaves wedges and wavy bonds alone.
 Pictures, ChemDraw files and copies within the sketcher keep them; molfiles and SMILES do not.
 
+**Text.** With the Text tool, click and type: a compound's number, a yield, a note. Enter starts a
+new line; click elsewhere or press Ctrl/⌘+Enter to finish, Esc to leave the drawing as it was. The
+buttons above the field, and their keys, set bold, italic, subscript and superscript, and **H₂O**
+puts the numbers of chemical formulas below the line (`K2CO3, 2 h` becomes K₂CO₃, 2 h). To change
+text, double-click it with Select, or point at it and press Enter; empty text is removed. Its
+right-click menu has **Edit Text…**, **Size** (10 is the size of atom labels), **Alignment** and
+**Color**. Text is selected, moved, copied and erased like the rest of the drawing, and stays upright
+when it is turned or flipped. All text is in one font. It never changes the structure.
+
+*Conditions:* click just over or under a level reaction arrow, and the text is centered on it, clear
+of the arrow and of what is already there. Clean Structure makes the arrow long enough for it, and
+moves a number written beside a molecule along with the molecule.
+
 **What a table cell keeps.** A cell shows and exports only the structure or reaction. What you drew
-beyond it, such as colors, bond styles, and a reaction's layout and kind of arrow, is saved in the
+beyond it, such as text, colors, bond styles, and a reaction's layout and kind of arrow, is saved in the
 document beside the cell and is there when you open the cell in the sketcher again. It goes when the
 cell is changed any other way, and pasting the cell elsewhere copies the structure alone. Where a
 drawing cannot be kept, as in a search query, the line under the drawing says so.
@@ -918,7 +932,7 @@ the page; it is never mirrored. Stereocenters and double bonds keep their config
 wedges stay where they still mean the same thing, and are re-placed where they would not. If
 a clean would change the stereochemistry, the drawing is left alone and a line says why.
 A reaction is also put on one line, read from left to right: components with the plus signs centered
-between them, an arrow as long as its agents need, and the agents over or under it as you drew them.
+between them, an arrow as long as its agents and conditions need, and these over or under it as you drew them.
 Clean Selection, and a drawing with several arrows, only clean the molecules where they are.
 
 **Check Structure.** Structure ▸ **Check Structure…** lists what is probably not meant, beside the
@@ -1002,10 +1016,11 @@ ChemDraw pastes into the sketcher, or into a structure or reaction cell, and the
 round. On macOS use files: ChemDraw's clipboard is not read there.
 
 - *Kept both ways:* atoms, charges, isotopes, stereo with its and/or groups, bond orders and
-  bond queries, atom lists, R-groups, abbreviations as labels, arrows, plus signs, atom maps and
-  polymer brackets. Saved drawings use the ACS Document 1996 sizes.
-- *Not kept, and named by the sketcher when it happens:* text, curved arrows, shapes,
-  pictures, bold and dashed bonds, attached data and repeat counts on brackets.
+  bond queries, atom lists, R-groups, abbreviations as labels, arrows, plus signs, atom maps,
+  polymer brackets, colors, bold, dashed and hashed bonds, and text with its size, color and faces.
+  Text over or under a reaction arrow is saved as that step's conditions. Saved drawings use the ACS Document 1996 sizes.
+- *Not kept, and named by the sketcher when it happens:* curved arrows, shapes,
+  pictures, underlined or turned text, attached data and repeat counts on brackets.
 - Stereocenters that ChemDraw shows without a wedge, in a ring in perspective or with a hydrogen
   dot, get a wedge that means the same.
 - A label neither program knows, such as `Gln` or `(CH2)n`, becomes "any atom", and is named so

@@ -43,7 +43,7 @@ from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QToolButton, QVBoxLayou
 
 from chemsuite.chem.sketch.model import Order, Stereo
 from chemsuite.chem.sketch.templates import RING_BAR
-from chemsuite.ui.sketcher import tools
+from chemsuite.ui.sketcher import annotation_tools, tools
 
 GRID = 20.0
 STROKE = 1.6
@@ -142,6 +142,12 @@ def _map(p: QPainter) -> None:
     p.drawLine(QPointF(7, 12), QPointF(13, 8))
 
 
+def _text_tool(p: QPainter) -> None:
+    for a, b in (((4.5, 4), (15.5, 4)), ((4.5, 4), (4.5, 6)), ((15.5, 4), (15.5, 6)),
+                 ((10, 4), (10, 16)), ((8, 16), (12, 16))):  # fmt: skip
+        p.drawLine(QPointF(*a), QPointF(*b))
+
+
 def label_font() -> QFont:
     font = QFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont))
     font.setPixelSize(LABEL_PX)
@@ -230,6 +236,8 @@ TOOLS: list[tuple[str, str, Callable[[QPainter], None], Callable[[], tools.Tool]
     ("rxn-plus", "Reaction plus sign", _rxn_plus, tools.PlusTool),
     ("map", "Map atoms: drag from an atom to the same atom on the other side", _map,
      tools.MapTool),
+    ("text", "Text: click to write; over or under a reaction arrow, its conditions", _text_tool,
+     annotation_tools.TextTool),
 ]  # fmt: skip
 
 
@@ -289,6 +297,7 @@ def tool_key(tool: tools.Tool) -> str:
         tools.ArrowTool: "arrow",
         tools.PlusTool: "rxn-plus",
         tools.MapTool: "map",
+        annotation_tools.TextTool: "text",
     }.get(type(tool), "")
 
 
@@ -316,7 +325,7 @@ class SketchToolBar(QWidget):
         top, bottom, side = strips
         for key, tip, draw, factory in TOOLS:
             self._add(top, key, tip, draw, factory)
-            if key in ("erase", "dative", "wavy", "chain", "minus"):
+            if key in ("erase", "dative", "wavy", "chain", "minus", "map"):
                 top.addSpacing(10)
         top.addStretch(1)
         for template in RING_BAR:

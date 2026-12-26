@@ -23,7 +23,8 @@ from enum import Enum
 
 import pytest
 
-from chemsuite.chem.sketch import convert, drawing_data, reaction
+from chemsuite.chem.sketch import annotations, convert, drawing_data, reaction
+from chemsuite.chem.sketch.annotations import Text
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     Arrow,
@@ -66,6 +67,9 @@ def everything() -> Sketch:
                    (("LABEL", "n"), ("CONNECT", "HT")), "µ", 24),
         24: SGroup("SRU", frozenset({3, 4, 5})),
     }  # fmt: skip
+    sketch.annotations = {
+        30: Text(1.5, -2.0, (("H", ""), ("2", "d"), ("O\nµ", "bi")), 12.0, "center", "#0040d0"),
+    }
     return sketch
 
 
@@ -76,8 +80,12 @@ def test_every_field_of_the_model_comes_back():
         assert items and all(type(i) is kind for i in items)
         for field in fields(kind):  # one added later must be set above, and so be kept
             assert any(vars(i)[field.name] != field.default for i in items), (name, field.name)
+    for name, kind in annotations.KINDS.items():
+        items = [n for n in sketch.annotations.values() if type(n) is kind]
+        for field in fields(kind):
+            assert any(vars(i)[field.name] != field.default for i in items), (name, field.name)
     # a store added to the drawing later must be written too
-    assert {f.name for f in fields(Sketch)} == {*drawing_data.STORES, "next_id"}
+    assert {f.name for f in fields(Sketch)} == {*drawing_data.STORES, "next_id", "annotations"}
     back = drawing_data.read(drawing_data.write(sketch))
     assert back == sketch
     assert [list(s) for s in (back.atoms, back.bonds)] == [[1, 2, 3, 4, 5], [11, 10, 12, 13]]
@@ -108,6 +116,10 @@ BAD = {
     "a missing field": lambda d: d["atoms"][0][1].pop("x"),
     "an unknown style": lambda d: d["bonds"][0][1].update(look="zigzag"),
     "a group of nothing": lambda d: d["groups"][0][1].update(atoms=[]),
+    "an unknown annotation": lambda d: d["annotations"][0].__setitem__(1, "poem"),
+    "an unknown face": lambda d: d["annotations"][0][2].update(runs=[["x", "q"]]),
+    "text of no size": lambda d: d["annotations"][0][2].update(size=0),
+    "text that says nothing": lambda d: d["annotations"][0][2].update(runs=[[" ", ""]]),
     "a store of numbers": lambda d: d.update(atoms=3),
 }
 

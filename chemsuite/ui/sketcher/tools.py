@@ -39,8 +39,11 @@ from chemsuite.chem.sketch.model import (
     Stereo,
     next_rgroup,
 )
+from chemsuite.ui.sketcher import text_editor
 
 Point = tuple[float, float]
+#: the kinds of hit that are neither an atom nor a bond
+OBJECT_KINDS = frozenset({"arrow", "plus", "annotation"})
 
 
 def _free_angle(event) -> bool:
@@ -169,7 +172,7 @@ class SelectTool(Tool):
         already = (
             (hit.kind == "atom" and hit.id in canvas.selected_atoms)
             or (hit.kind == "bond" and hit.id in canvas.selected_bonds)
-            or (hit.kind in ("arrow", "plus") and hit.id in canvas.selected_objects)
+            or (hit.kind in OBJECT_KINDS and hit.id in canvas.selected_objects)
         )
         if not already and hit:
             canvas.select_hit(hit, add)
@@ -257,6 +260,8 @@ class SelectTool(Tool):
             canvas.edit_label(hit.id)
         elif hit.kind == "bond":
             canvas.select_atoms(canvas.sketch.fragment(canvas.sketch.bonds[hit.id].begin))
+        elif canvas.text_at(hit) is not None:
+            text_editor.open_editor(canvas, pos, hit.id)
 
     def paint(self, canvas, painter) -> None:
         color = QColor(canvas.palette().highlight().color())
@@ -455,7 +460,7 @@ class EraseTool(Tool):
             self.atoms |= canvas.with_groups([hit.id])
         elif hit.kind == "bond":
             self.bonds.add(hit.id)
-        elif hit.kind in ("arrow", "plus"):
+        elif hit.kind in OBJECT_KINDS:
             self.objects.add(hit.id)
         else:
             return

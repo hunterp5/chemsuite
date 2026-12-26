@@ -188,6 +188,8 @@ to look at by hand is under "Owed by hand".
   undo, WARP over RDP.
 - **Sketcher, K5:** the formula line, Clean on a reaction, the periodic table, Check Structure, and a
   template saved from an atom, renamed and used after a restart.
+- **Sketcher, K6:** a cell's drawing after save and reopen; writing text and conditions with a real
+  keyboard (⌘B, ⌘Return, an input method), and Clean on a reaction that has them.
 - **ChemDraw:** open what K2 writes (`samples/chemdraw-check`, on the PC) in a real ChemDraw.
 
 ## The two machines
