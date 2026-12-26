@@ -46,14 +46,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.selection import Selection
 from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table.columns import STRUCTURE, TEXT
 from chemsuite.apps.table.model.table.scopes import shown_oids
 from chemsuite.apps.table.plotdata.ink import ink
-from chemsuite.apps.table.plotdata.stats import AGGREGATES
-from chemsuite.apps.table.sar.constellation import SUMMARIES
 from chemsuite.ui.shell import graphics
 from chemsuite.ui.shell.glyphs import glyph
 from chemsuite.ui.widgets.export_image import save_image
@@ -77,7 +74,7 @@ from .dose import DoseRenderer
 from .export import Output, export_plot, picture
 from .export_dialog import PlotExportDialog
 from .finder import Finder, Runner
-from .graph import GRAPH_KINDS, NETWORK, TMAP, GraphFinder, GraphRenderer
+from .graph import NETWORK, TMAP, GraphFinder, GraphRenderer
 from .gtm import GTM, GtmRenderer
 from .heatmap import HeatmapRenderer
 from .kind_rows import CONSTELLATION, KINDS, KINDS_3D
@@ -95,6 +92,7 @@ from .right_axis import RightAxis
 from .spec import DOSE, HEATMAP, MATRIX, OBSPRED, PARALLEL, Hover, PlotSpec
 from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
 from .theme_ink import paint_axes, plot_ink, saved_on_paper
+from .titles import automatic_title
 from .trellis import Trellis
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
 
@@ -573,37 +571,7 @@ class PlotPanel(ToolPanel):
 
     def automatic_title(self) -> str:
         """The title from the plotted columns: "pIC50 vs MW", "Histogram: MW"."""
-        spec = self.spec()
-        if spec.kind in GUIDES:
-            return GUIDES[spec.kind].title
-        if spec.kind == "scatter" and spec.x and spec.y:
-            return f"{', '.join(spec.ys)} vs {spec.x}"
-        if spec.kind == "scatter3d" and spec.x and spec.y and spec.z:
-            return f"3D: {spec.x}, {spec.y}, {spec.z}"
-        if spec.kind == "landscape" and spec.x and spec.y and spec.z:
-            return f"Landscape: {spec.z} over {spec.x}, {spec.y}"
-        if spec.kind == "box" and spec.y:
-            return f"{spec.y} by {spec.x}" if spec.x else f"Box Plot: {spec.y}"
-        if spec.kind == "histogram" and spec.x:
-            return f"Histogram: {spec.x}"
-        if spec.kind == "line" and spec.x and spec.y:
-            return f"{', '.join(spec.ys)} by {spec.x}"
-        if spec.kind == "density" and spec.x and spec.y:
-            return f"Density: {spec.y} vs {spec.x}"
-        if spec.kind == "bar" and spec.x:
-            if spec.y:
-                return f"{AGGREGATES[spec.aggregate]} {spec.y} by {spec.x}"
-            return f"Rows by {spec.x}"
-        if spec.kind in GRAPH_KINDS and spec.structure:
-            what = "TMAP" if spec.kind == TMAP else "Network"
-            return f"{what}: {spec.color}" if spec.color else f"{what}: {spec.structure}"
-        if spec.kind == GTM:
-            return f"GTM: {spec.gtm_value}" if spec.gtm_value else "GTM: Density"
-        if spec.kind == CONSTELLATION and spec.structure:
-            if spec.color:
-                return f"Constellation: {SUMMARIES[spec.summary]} {spec.color}"
-            return f"Constellation: {spec.structure}"
-        return KINDS[spec.kind]
+        return automatic_title(self.spec())
 
     def reset_view(self) -> None:
         """Fit the plot to the data (3D: look from the start position). A 2D view keeps fitting
