@@ -51,6 +51,7 @@ from .fit_controls import FitControls
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, gtm_maps
 from .kind_controls import (
+    make_agreement,
     make_bar_stack,
     make_box_controls,
     make_constellation_controls,
@@ -163,6 +164,7 @@ STATE_KEYS = (
     "heat_scaling",
     "heat_linkage",
     "row_labels",
+    "agreement",
     "bands",
     "box_shape",
     "box_points",
@@ -278,6 +280,7 @@ class PlotControls(QObject):
             ("Points", self.boxes.box_points),
             ("Summary", self.aggregate),
             ("Bars", self.stack),
+            ("View", self.agreement),
             ("Curve", self.ranks.ranking),
             ("Actives", self.ranks.actives),
             ("Active value", self.ranks.active_value),
@@ -351,6 +354,7 @@ class PlotControls(QObject):
         self.ranks.active_value.currentTextChanged.connect(self.changed)
         self.ranks.active_cutoff.valueChanged.connect(self.changed)
         self.reference.currentIndexChanged.connect(self.changed)
+        self.agreement.currentIndexChanged.connect(self.changed)
         self.baseline.valueChanged.connect(self.changed)
         # a histogram's X decides whether it can be logarithmic; log X hides its Curve
         self.x.currentIndexChanged.connect(self._column_changed)
@@ -448,6 +452,7 @@ class PlotControls(QObject):
         self.gtm_map, self.gtm_value = gtm.gtm_map, gtm.gtm_value
         self.boxes, self.correlation = make_box_controls(), make_correlation()
         self.stack = make_bar_stack()
+        self.agreement = make_agreement()
         self.ranks = make_ranking_controls()
         spread = make_distribution_controls()
         self.view, self.reference = spread.view, spread.reference
@@ -510,6 +515,7 @@ class PlotControls(QObject):
             self.curve,
             self.aggregate,
             self.stack,
+            self.agreement,
             *self.ranks.combos,
             self.ranks.active_cutoff,
             self.view,
@@ -649,6 +655,7 @@ class PlotControls(QObject):
             heat_scaling=self.heat_scaling.currentData(),
             heat_linkage=self.heat_linkage.currentData(),
             row_labels=chosen(self.row_labels),
+            agreement=self.agreement.currentData(),
             bands=self.bands.isChecked(),
             box_shape=self.boxes.box_shape.currentData(),
             box_points=self.boxes.box_points.currentData(),
@@ -748,6 +755,7 @@ class PlotControls(QObject):
             "heat_scaling": spec.heat_scaling,
             "heat_linkage": spec.heat_linkage,
             "row_labels": spec.row_labels,
+            "agreement": self.agreement.currentData(),
             "bands": self.bands.isChecked(),
             "box_shape": spec.box_shape,
             "box_points": spec.box_points,
@@ -792,6 +800,7 @@ class PlotControls(QObject):
             pick["view"], pick["reference"] = self.view, self.reference
             pick["ranking"], pick["active_test"] = self.ranks.ranking, self.ranks.active_test
             pick["best_scores"] = self.ranks.best_scores
+            pick["agreement"] = self.agreement
             combos["actives"] = self.ranks.actives
             checks = {"fit_band": self.fits.band}
             checks["labels_selected"] = self.series.selected_only

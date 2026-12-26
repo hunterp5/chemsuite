@@ -27,6 +27,7 @@ from chemsuite.apps.table.plotdata.distribution import REFERENCES, VIEWS
 from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.plotdata.waterfall import ORDERS
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
+from chemsuite.apps.table.statistics.agreement import AGREEMENT_VIEWS
 from chemsuite.apps.table.statistics.columns import CORRELATION_METHODS
 from chemsuite.ui.widgets.flow_layout import compact
 
@@ -190,6 +191,22 @@ def make_distribution_controls() -> DistributionControls:
     )
     compact(view, reference, chars=16)
     return DistributionControls(view, reference)
+
+
+def make_agreement() -> QComboBox:
+    """What an Observed vs Predicted plot draws: the predictions, their residuals, or the
+    difference against the mean of the two (Bland-Altman)."""
+    combo = QComboBox()
+    for key, title in AGREEMENT_VIEWS.items():
+        combo.addItem(title, key)
+    combo.setToolTip(
+        "Predicted: the predictions against the measured values, over y = x. Residuals: the error "
+        "against the prediction, which shows where a model is biased. Bland-Altman: the difference "
+        "against the mean of the two, with the bias and the limits 95% of differences fall in, "
+        "which also compares two assays"
+    )
+    compact(combo, chars=16)
+    return combo
 
 
 def make_correlation() -> QComboBox:

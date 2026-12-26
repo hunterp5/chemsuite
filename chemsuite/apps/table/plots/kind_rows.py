@@ -234,7 +234,14 @@ def show_rows(controls: PlotControls) -> None:
         MATRIX: (controls.axes_button, controls.correlation, controls.color),
         PARALLEL: (controls.axes_button, controls.color),
         HEATMAP: _heat_rows(controls),
-        OBSPRED: (controls.x, controls.y, controls.color, controls.size, controls.bands),
+        OBSPRED: (
+            controls.agreement,
+            controls.x,
+            controls.y,
+            controls.color,
+            controls.size,
+            controls.bands,
+        ),
         "scatter3d": (
             controls.x,
             controls.y,

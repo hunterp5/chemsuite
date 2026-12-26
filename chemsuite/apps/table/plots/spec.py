@@ -133,6 +133,7 @@ class PlotSpec:
     box_points: str = "strip"  # box: a key of box.POINTS
     correlation: str = "pearson"  # matrix: a key of statistics.columns.CORRELATION_METHODS
     brushes: tuple[Brush, ...] = ()  # parallel: the ranges brushed on its axes
+    agreement: str = "predicted"  # obspred: a key of statistics.agreement.AGREEMENT_VIEWS
     bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
     z: str | None = None  # 3D: the third axis (the landscape's height)
     drop: bool = False  # 3D scatter: lines from each point down to the floor

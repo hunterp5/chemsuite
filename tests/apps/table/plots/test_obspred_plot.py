@@ -118,11 +118,58 @@ def test_it_reopens_with_its_document(data, qtbot, tmp_path) -> None:
     assert spec.y == "pIC50 Predicted"
 
 
-def test_it_needs_a_predicted_column(window) -> None:
+def test_it_needs_two_number_columns(window) -> None:
+    """A Bland-Altman plot compares any two columns, so the kind no longer asks for a
+    “… Predicted” one; it still picks that pair first when there is one."""
     from chemsuite.apps.table.document.main_window import Workspace
     from chemsuite.apps.table.model.table import Table
 
     table = Table()
-    table.add_rows({"ID": ["A"], "pIC50": ["5"], "MW": ["300"]}, undoable=False)
+    table.add_rows({"ID": ["A"], "pIC50": ["5"]}, undoable=False)
     window._install(Workspace(table))
     assert not window._tool_actions["obspred"].isEnabled()
+    table.add_column("MW", ["300"])
+    assert window._tool_actions["obspred"].isEnabled()
+
+
+def test_residuals_put_the_error_against_the_prediction(data) -> None:
+    panel = data.open_tool("obspred")
+    panel.set_spec(agreement="residuals")
+    renderer = panel.renderer
+    assert renderer.x.tolist() == PREDICTED  # the prediction, across
+    expected = [round(p - o, 6) for o, p in zip(OBSERVED, PREDICTED, strict=True)]
+    assert [round(v, 6) for v in renderer.y.tolist()] == expected
+    assert panel.plot.getAxis("left").labelText == "pIC50 Predicted − observed pIC50"
+    assert "bias" in panel.summary.text()
+    # the zero line and the two bands stand behind the points, not a y = x line
+    assert len(renderer._reference) == 3
+    assert names(data, renderer.hit_box(5.0, -1.0, 6.0, 0.0)) == ["B"]
+
+
+def test_bland_altman_draws_the_bias_and_the_limits_of_agreement(data) -> None:
+    panel = data.open_tool("obspred")
+    panel.set_spec(agreement="bland")
+    renderer = panel.renderer
+    middles = [(o + p) / 2 for o, p in zip(OBSERVED, PREDICTED, strict=True)]
+    assert [round(v, 6) for v in renderer.x.tolist()] == [round(v, 6) for v in middles]
+    gap = renderer.difference
+    differences = np.array(PREDICTED) - np.array(OBSERVED)
+    assert gap.bias == pytest.approx(differences.mean())
+    assert gap.spread == pytest.approx(differences.std(ddof=1))
+    assert gap.low == pytest.approx(gap.bias - 1.96 * gap.spread)
+    assert gap.high == pytest.approx(gap.bias + 1.96 * gap.spread)
+    assert "95% of differences within" in panel.summary.text()
+    assert panel.plot.getAxis("bottom").labelText == "Mean of pIC50 and pIC50 Predicted"
+    panel.set_spec(bands=False)
+    assert len(panel.renderer._reference) == 3  # the bias and its two limits, without the band
+
+
+def test_bland_altman_compares_two_assays_and_keeps_its_view(data, qtbot, tmp_path) -> None:
+    from tests.apps.table.document.test_session import reopen
+
+    panel = data.open_tool("obspred")
+    panel.set_spec(agreement="bland", x="MW", y="pIC50")
+    assert panel.renderer.difference.n == 6  # nothing of a model is needed
+    reopen(data, qtbot, tmp_path / "assays.csd")
+    panel = next(p for p in data.panels if p.__class__.__name__ == "PlotPanel")
+    assert panel.spec().agreement == "bland" and panel.spec().x == "MW"

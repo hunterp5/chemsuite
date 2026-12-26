@@ -518,6 +518,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "heat_scaling": "none",
         "heat_linkage": "average",
         "row_labels": "ID",
+        "agreement": "predicted",
         "bands": True,
         "box_shape": "box",
         "box_points": "strip",

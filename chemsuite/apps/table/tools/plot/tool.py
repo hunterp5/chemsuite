@@ -23,7 +23,6 @@ from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 from chemsuite.apps.table.doseresponse.columns import NEEDS_POINTS, points_column
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.plotdata.data import number_columns
-from chemsuite.apps.table.statistics.agreement import NEEDS_PREDICTED, predicted_columns
 from chemsuite.ui.shell.jobs import QUICK, Job
 
 if TYPE_CHECKING:
@@ -108,10 +107,6 @@ def _needs_number(table: Table) -> str:
 
 def _needs_numbers(table: Table) -> str:
     return "" if len(number_columns(table)) >= 2 else "Needs at least two number columns"
-
-
-def _needs_predicted(table: Table) -> str:
-    return "" if predicted_columns(table) else NEEDS_PREDICTED
 
 
 def _restore(ctx: ToolContext, state: dict):
@@ -245,9 +240,9 @@ TOOLS = [
         title="Observed vs Predicted",
         menu=("Plot",),
         open=lambda ctx: _open(ctx, "obspred"),
-        needs=_needs_predicted,
-        tip="A model's predictions against the measured values, with the y = x line, ±0.5 "
-        "and ±1 bands, R² and RMSE, colored by the applicability domain.",
+        needs=_needs_numbers,
+        tip="A model's predictions against the measured values, their residuals, or two "
+        "columns as a Bland-Altman plot; with R², RMSE and the applicability domain.",
     ),
     Tool(
         id="scatter3d",

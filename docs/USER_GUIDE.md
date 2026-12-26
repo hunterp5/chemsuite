@@ -1369,7 +1369,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the table's current row (the first 12 plotted when there is none). Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
 | **Heatmap** | The plotted rows × the chosen number columns (**Columns**; Plot ▸ Heatmap starts with the first 12) as colored cells: an assay panel or a selectivity profile at a glance. Blank cells are light gray, and rows with no value in any chosen column are left out. **Cluster** orders the rows, the columns or both by hierarchical clustering (Euclidean distance; **Linkage** Average, Complete or Ward) and draws the trees beside them; blank cells take their column's mean for clustering only, and more than 5,000 rows keep the table's order. **Scaling** puts each column on its own scale before it is colored (None, the default, for columns in the same units; Z-score, Min-max or Robust otherwise). **Row labels** names the rows (up to 60 rows), and the color bar beside the plot gives the scale. Click, box and lasso select rows, which are marked at the left edge; hovering a cell shows its value. Grayed out with fewer than two number columns. |
 | **Ranking Curves** | How well a score ranks the actives first: ROC, precision-recall or enrichment, one curve per score column, with ROC-AUC, EF1% and BEDROC (see below). |
-| **Observed vs Predicted** | A model's predictions (Y) against the measured values (X), on one range so the y = x line runs at 45°. Opened from Plot ▸ Observed vs Predicted, it picks the first **… Predicted** column, its target and its **… In Domain** column; the QSAR Models panel's **Plot** opens it on the current model. **Bands** shades ±0.5 and ±1 about y = x (log units, for a pActivity). The plot's corner gives n, R², RMSE and MAE. With an **In Domain** column as Color, the points are blue inside the applicability domain and orange outside it. Click, box and lasso select rows as on a Scatter. Grayed out without a **… Predicted** column. |
+| **Observed vs Predicted** | A model's predictions (Y) against the measured values (X), on one range so the y = x line runs at 45°; or their residuals, or the two columns as a Bland-Altman plot (**View**, see below). Opened from Plot ▸ Observed vs Predicted, it picks the first **… Predicted** column, its target and its **… In Domain** column; the QSAR Models panel's **Plot** opens it on the current model. **Bands** shades ±0.5 and ±1 about y = x (log units, for a pActivity). The plot's corner gives n, R², RMSE and MAE. With an **In Domain** column as Color, the points are blue inside the applicability domain and orange outside it. Click, box and lasso select rows as on a Scatter. Grayed out with fewer than two number columns. |
 | **3D Scatter** | Three number columns in a cube you can turn, colored and sized by others (see below). |
 | **Constellation Plot** | The cores that analog series share, placed in chemical space: each circle is a core, sized by its compounds and colored by their activity (see below). |
 | **Chemical Space Network** | Compounds joined to those they resemble, or form a matched pair with; each cluster laid out by force (see below). For hundreds to a few thousand compounds. |
@@ -1409,6 +1409,22 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
   Log-normal leaves out values at or below zero and counts them.
 - **Color** (a text column) draws a curve per category, which is how two series' distributions compare.
 - Click to select the compound nearest the mouse; a box or a lasso takes the compounds inside it.
+
+**Observed vs Predicted: the three views.** **View** changes what the pair of columns is drawn as; the
+colors, sizes, labels and the selection work the same in all three.
+
+- **Predicted** (the default) draws them against each other over the y = x line, with the ±0.5 and ±1
+  **Bands**, and n, R², RMSE and MAE in the corner.
+- **Residuals** draws the error (predicted − observed) against the prediction, so a model that is
+  biased high at one end shows it as a slope or a curve rather than a thickening along y = x. The
+  bands become ±0.5 and ±1 about no error at all, and the status line adds the bias.
+- **Bland-Altman** draws the difference against the mean of the two, with the bias as a solid line and
+  the **limits of agreement** (bias ± 1.96 SD, within which 95% of differences fall) as dashed ones.
+  This one asks nothing of a model, so it is how **two assays or two methods** are compared: choose
+  any two number columns as X and Y.
+
+Opened from the menu, the plot still picks a model's columns first when the table has a
+**… Predicted** column; it needs only two number columns otherwise.
 
 **Ranking Curves.** For virtual screening and classifiers: how well each score puts the actives at the
 top of the list.
