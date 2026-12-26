@@ -36,8 +36,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.model.table.columns import NUMBER, STRUCTURE, TEXT
-from chemsuite.apps.table.plotdata.data import colorable_columns, number_columns
+from chemsuite.apps.table.plotdata.data import number_columns
 from chemsuite.apps.table.plotdata.stats import AGGREGATES, CURVES
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP
 from chemsuite.apps.table.statistics.agreement import default_columns
@@ -47,56 +46,36 @@ from .axes_dialog import AxesButton
 from .background import BackgroundPicker
 from .columns_picker import ColumnsPicker
 from .fit_controls import FitControls
-from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
-from .gtm import DENSITY, GTM, gtm_maps
-from .kind_controls import make_constellation_controls, make_gtm_controls, make_heat_controls
-from .references_dialog import ReferencesButton, can_reference
+from .gtm import DENSITY, gtm_maps
+from .kind_controls import (
+    make_box_controls,
+    make_constellation_controls,
+    make_gtm_controls,
+    make_heat_controls,
+)
+from .kind_rows import (
+    COLORED,
+    CONSTELLATION,
+    KINDS,
+    KINDS_3D,
+    MEDCHEM,
+    NONE,
+    SIZED,
+    STRUCTURED,
+    XY_KINDS,
+    chosen,
+    fill_columns,
+    log_axes,
+    show_rows,
+)
+from .references_dialog import ReferencesButton
 from .scale_controls import RangeEdit, gradient_icon, side_by_side
 from .series_controls import can_shape, make_series_controls
-from .spec import BARRED, DOSE, HEATMAP, LOG_AXES, OBSPRED, SET_AXES, SHARED_Y, PlotSpec
+from .spec import BARRED, DOSE, HEATMAP, OBSPRED, SHARED_Y, PlotSpec
 from .split_controls import can_split, make_split_controls
 from .template_button import TemplateButton
 
-NONE = "(none)"
-KINDS = {
-    "scatter": "Scatter",
-    "line": "Line",
-    "histogram": "Histogram",
-    "bar": "Bar Chart",
-    "box": "Box Plot",
-    "density": "Density",
-    "radar": "Radar",
-    DOSE: "Dose-Response",
-    HEATMAP: "Heatmap",
-    OBSPRED: "Observed vs Predicted",
-    **{key: guide.title for key, guide in GUIDES.items()},
-    "constellation": "Constellation",
-    "tmap": "TMAP",
-    "network": "Chemical Space Network",
-    GTM: "GTM Landscape",
-    "scatter3d": "3D Scatter",
-    "landscape": "3D Landscape",
-}
-#: drawn by ``scene3d`` on the GPU, imported only when one is first shown
-KINDS_3D = ("scatter3d", "landscape")
-#: scatter plots with fixed axes and their regions or lines behind the points
-MEDCHEM = tuple(GUIDES)
-#: kinds plotting one number column against another
-XY_KINDS = ("scatter", "line", "density", OBSPRED, *KINDS_3D)
-CONSTELLATION = "constellation"
-#: kinds coloring their points by a column
-COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
-#: kinds sizing their points by a column
-SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
-#: kinds drawn from a structure column
-STRUCTURED = (CONSTELLATION, *GRAPH_KINDS)
-#: kinds always colored along a color map (counts, heights)
-MAPPED = ("density", "landscape", GTM, HEATMAP)
-#: the most columns a new heatmap starts with
-HEATMAP_COLUMNS = 12
-#: the row names a new heatmap picks, if the table has one of them
-ROW_LABELS = ("ID", "Name", "Compound")
 POINT_SIZES = (4, 18)
 #: every setting saved with the document, besides the camera, the pane's title and cards
 STATE_KEYS = (
@@ -156,6 +135,8 @@ STATE_KEYS = (
     "heat_linkage",
     "row_labels",
     "bands",
+    "box_shape",
+    "box_points",
     "shape",
     "label_column",
     "labels_selected",
@@ -166,12 +147,6 @@ STATE_KEYS = (
     "split_panes",
     "free_y",
 )
-
-
-def chosen(combo: QComboBox) -> str | None:
-    """The column picked in *combo* (None: nothing, or "(none)")."""
-    text = combo.currentText()
-    return text if text and text != NONE else None
 
 
 class PlotControls(QObject):
@@ -267,6 +242,8 @@ class PlotControls(QObject):
             ("Replicates", self.series.replicates),
             ("Bins", self.bins),
             ("Curve", self.curve),
+            ("Shape", self.boxes.box_shape),
+            ("Points", self.boxes.box_points),
             ("Summary", self.aggregate),
             ("Axes", self.axes_button),
             ("Cluster", self.heat_cluster),
@@ -328,7 +305,8 @@ class PlotControls(QObject):
         for spin in (self.neighbors, self.threshold, self.network_neighbors):
             spin.valueChanged.connect(self.changed)
         self.singletons.toggled.connect(self.changed)
-        for combo in (self.gtm_map, self.gtm_value, self.heat_linkage, self.heat_scaling):
+        named = (self.gtm_map, self.gtm_value, self.heat_linkage, self.heat_scaling)
+        for combo in (*named, self.boxes.box_shape, self.boxes.box_points):
             combo.currentIndexChanged.connect(self.changed)
         self.row_labels.currentIndexChanged.connect(self.changed)
         self.heat_cluster.currentIndexChanged.connect(self._column_changed)  # Linkage shows
@@ -408,8 +386,9 @@ class PlotControls(QObject):
         self.heat_cluster, self.heat_linkage = heat.heat_cluster, heat.heat_linkage
         self.heat_scaling, self.row_labels = heat.heat_scaling, heat.row_labels
         self.gtm_map, self.gtm_value = gtm.gtm_map, gtm.gtm_value
+        self.boxes = make_box_controls()
 
-    def _fill_maps(self) -> None:
+    def fill_maps(self) -> None:
         """The document's maps, the newest chosen when the current one is gone."""
         combo = self.gtm_map
         current = combo.currentData()
@@ -484,6 +463,8 @@ class PlotControls(QObject):
             self.heat_scaling,
             self.row_labels,
             self.axes_button,
+            self.boxes.box_shape,
+            self.boxes.box_points,
             self.bands,
             *self.series.combos,
             self.series.more_y,
@@ -501,7 +482,7 @@ class PlotControls(QObject):
         x, y = chosen(self.x), chosen(self.y)
         if guide is not None:  # fixed axes, named after their columns
             x, y = guide.x_column, guide.y_column or y
-        log_x, log_y = self._log_axes(kind)
+        log_x, log_y = log_axes(self, kind)
         log_x = (log_x and self.log_x.isChecked()) or kind == DOSE  # concentrations: always log
         log_y = log_y and self.log_y.isChecked()
         several = self.series.several(kind)
@@ -570,6 +551,8 @@ class PlotControls(QObject):
             heat_linkage=self.heat_linkage.currentData(),
             row_labels=chosen(self.row_labels),
             bands=self.bands.isChecked(),
+            box_shape=self.boxes.box_shape.currentData(),
+            box_points=self.boxes.box_points.currentData(),
             shape=chosen(self.series.shape) if can_shape(kind) else None,
             label_column=chosen(self.series.label) if can_shape(kind) else None,
             labels_selected=self.series.selected_only.isChecked(),
@@ -580,11 +563,6 @@ class PlotControls(QObject):
             split_panes=self.split.panes.value(),
             free_y=self.split.free_y.isChecked() and kind not in SHARED_Y,
         )
-
-    def _log_axes(self, kind: str) -> tuple[bool, bool]:
-        """Whether *kind*'s X and Y can be logarithmic now (a histogram's X: numbers only)."""
-        log_x, log_y = LOG_AXES.get(kind, (False, False))
-        return log_x and (kind != "histogram" or self._is_number(self.x)), log_y
 
     def _set_gtm_value(self, value: object) -> None:
         """A column's landscape, or (None, or a column that is gone) the density."""
@@ -655,6 +633,8 @@ class PlotControls(QObject):
             "heat_linkage": spec.heat_linkage,
             "row_labels": spec.row_labels,
             "bands": self.bands.isChecked(),
+            "box_shape": spec.box_shape,
+            "box_points": spec.box_points,
             "shape": chosen(self.series.shape),
             "label_column": chosen(self.series.label),
             "labels_selected": self.series.selected_only.isChecked(),
@@ -689,6 +669,7 @@ class PlotControls(QObject):
             pick["network_fingerprint"] = self.network_fingerprint
             pick["heat_cluster"], pick["heat_linkage"] = self.heat_cluster, self.heat_linkage
             pick["heat_scaling"] = self.heat_scaling
+            pick["box_shape"], pick["box_points"] = self.boxes.box_shape, self.boxes.box_points
             checks = {"fit_band": self.fits.band}
             checks["labels_selected"] = self.series.selected_only
             checks |= {"fit": self.fit, "errors": self.errors, "drop": self.drop}
@@ -758,188 +739,10 @@ class PlotControls(QObject):
     # -- the rows each kind uses ----------------------------------------------------------------
     def fill_columns(self, *, initial: bool = False) -> None:
         """The column lists (after the kind or the table's columns changed), and the rows."""
-        table = self.table
-        numbers = number_columns(table)
-        kind = self.kind.currentData()
-        texts = [n for n in table.column_names if table.kind(n) == TEXT]
-        groupable = [n for n in table.column_names if table.kind(n) in (NUMBER, TEXT)]
-        x_choices = {
-            "scatter": numbers,
-            "line": numbers,
-            "density": numbers,
-            "histogram": groupable,
-            "bar": texts or groupable,  # the grouping column
-            "box": [NONE, *texts],  # the grouping column (optional)
-            "radar": [],
-            DOSE: [],
-            HEATMAP: [],
-            OBSPRED: numbers,
-            "scatter3d": numbers,
-            "landscape": numbers,
-            CONSTELLATION: [],
-            TMAP: [],
-            NETWORK: [],
-            GTM: [],
-            **dict.fromkeys(MEDCHEM, numbers),  # X is fixed; LipE's Y is the activity
-        }[kind]
-        lists = {
-            self.x: x_choices,
-            self.y: [NONE, *numbers] if kind == "bar" else numbers,
-            self.z: numbers,
-            self.color: [NONE, *(numbers if kind == CONSTELLATION else colorable_columns(table))],
-            self.structure: [n for n in table.column_names if table.kind(n) == STRUCTURE],
-            self.size: [NONE, *numbers],
-            self.edge_groups: [NONE, *groupable],
-            self.gtm_value: [DENSITY, *colorable_columns(table)],
-            self.row_labels: [NONE, *texts],
-            self.split.column: [NONE, *texts],
-            self.series.shape: [NONE, *texts],
-            self.series.label: [NONE, *groupable],
-            self.series.error_column: [NONE, *numbers],
-        }
-        self.series.fill_replicates(texts)
-        self.series.drop_gone()
-        for combo, names in lists.items():
-            current = combo.currentText()
-            combo.blockSignals(True)
-            combo.clear()
-            combo.addItems(names)
-            if current in names:
-                combo.setCurrentText(current)
-            elif initial and combo is self.y and len(names) > 1:
-                combo.setCurrentIndex(1)
-            elif combo is self.z:  # a column not already on X or Y
-                taken = {self.x.currentText(), self.y.currentText()}
-                spare = [n for n in names if n not in taken]
-                if spare:
-                    combo.setCurrentText(spare[0])
-            elif combo is self.row_labels:  # a new heatmap, or its column is gone
-                combo.setCurrentText(next((n for n in ROW_LABELS if n in names), NONE))
-            elif combo is self.y and kind == "bar" and current not in names:
-                combo.setCurrentIndex(min(1, len(names) - 1))  # a number column, not a count
-            combo.blockSignals(False)
-        self._fill_maps()
-        axes = [a for a in self.axes_button.names if a in numbers]
-        if kind == HEATMAP and (initial or not axes):
-            axes = numbers[:HEATMAP_COLUMNS]
-        elif initial or (kind == "radar" and len(axes) < 3):
-            axes = axes if len(axes) >= 3 else numbers[:6]
-        self.axes_button.set_names(axes)
-        self._show_rows()
+        fill_columns(self, initial=initial)
 
     def _show_rows(self) -> None:
-        kind = self.kind.currentData()
-        shown = {
-            "scatter": (self.x, self.y, self.color, self.size, self.fit_row),
-            "line": (self.x, self.y, self.color),
-            "density": (self.x, self.y, self.bins),
-            "histogram": (self.x, self.bins, self.curve),
-            "bar": (self.x, self.y, self.aggregate, self.errors),
-            "box": (self.x, self.y),
-            "radar": (self.axes_button,),
-            DOSE: (),
-            HEATMAP: self._heat_rows(),
-            OBSPRED: (self.x, self.y, self.color, self.size, self.bands),
-            "scatter3d": (self.x, self.y, self.z, self.color, self.size, self.drop),
-            "landscape": (self.x, self.y, self.z, self.bins),
-            CONSTELLATION: (
-                self.structure,
-                self.color,
-                self.layout,
-                self.min_compounds,
-                self.core_percent,
-                self.series_labels,
-                self.size_range,
-                self.point_sizes,
-            ),
-            TMAP: (self.structure, self.neighbors, self.fingerprint, self.color, self.size),
-            NETWORK: self.graph.network_rows(self.structure, self.color, self.size),
-            GTM: (self.gtm_map, self.gtm_value, self.color, self.size),
-            **{key: self._medchem_rows(key) for key in MEDCHEM},
-        }[kind]
-        log_x, log_y = self._log_axes(kind)
-        if log_x and self.log_x.isChecked():  # log bins: a Normal curve would be log-normal
-            shown = tuple(widget for widget in shown if widget is not self.curve)
-        shown += (self.log_row,) if log_x or log_y else ()
-        shown += (self.axes_look,) if kind in SET_AXES else ()
-        self.log_x.setVisible(log_x)
-        self.log_y.setVisible(log_y)
-        several = self.series.several(kind)
-        if several:  # each Y column has its own color
-            shown = tuple(widget for widget in shown if widget is not self.color)
-        self.axes_look.offer(
-            kind,
-            x_numbers=kind != "histogram" or self._is_number(self.x),
-            right=several and bool(self.series.right_y.names),
-            logs=(self.log_x.isChecked() or kind == DOSE, self.log_y.isChecked()),
-        )
-        offered = self.axes_look.offered
-        marked = can_reference(kind, offered.numbers)
-        self.references.offer(marked, offered.logs)
-        shown += (self.references,) if marked else ()
-        numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)
-        numbered = numbered and not several
-        sized = self._is_number(self.size) and kind in SIZED
-        shown += (self.colors,) if numbered or kind in MAPPED else ()
-        shown += (self.color_range,) if numbered or kind == HEATMAP else ()
-        shown += (self.size_range, self.point_sizes) if sized else ()
-        shown += (self.core_summary,) if numbered and kind == CONSTELLATION else ()
-        if kind not in ("radar", HEATMAP, *GRAPH_KINDS, GTM, *MEDCHEM):  # none, or fixed
-            shown += (self.x_label, self.y_label)
-        shown += (self.right_label,) if several and self.series.right_y.names else ()
-        shown += (self.z_label,) if kind in KINDS_3D else ()
-        if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
-            shown += (self.legend,)
-        shown += self.series.rows(kind)
-        shown += self.split.rows(kind, chosen(self.split.column) is not None)
-        for widget in self.labels:
-            self.form.setRowVisible(widget, widget in shown)
-        boxes = (self.fit_row, self.errors, self.drop, self.bands, self.series_labels)
-        boxes += (self.singletons, self.split.free_y)
-        for widget in (*boxes, self.legend):
-            self.form.setRowVisible(widget, widget in shown)
-        self.labels[self.x].setText("Group by:" if kind in ("box", "bar") else "X:")
-        y_title = "pActivity:" if kind in MEDCHEM else "Y:"
-        self.labels[self.y].setText("Values:" if kind in ("box", "bar") else y_title)
-        self.labels[self.z].setText("Height:" if kind == "landscape" else "Z:")
-        self.labels[self.axes_button].setText("Columns:" if kind == HEATMAP else "Axes:")
-        self.axes_button.setToolTip(
-            "The number columns drawn, left to right in the order ticked"
-            if kind == HEATMAP
-            else "The number columns drawn as spokes (at least three)"
-        )
-        self.labels[self.bins].setText("Grid:" if kind == "landscape" else "Bins:")
-        self.labels[self.size_range].setText(
-            "Compounds:" if kind == CONSTELLATION else "Size range:"
-        )
-        self.bins.setToolTip(
-            "Grid cells along each side (Auto picks from the number of points)"
-            if kind == "landscape"
-            else "Number of bins (Auto picks a width from the data)"
-        )
-
-    def _heat_rows(self) -> tuple[QWidget, ...]:
-        clustered = self.heat_cluster.currentData() != "none"
-        rows: tuple[QWidget, ...] = (self.axes_button, self.heat_cluster)
-        rows += (self.heat_linkage,) if clustered else ()
-        return rows + (self.heat_scaling, self.row_labels)
-
-    def _medchem_rows(self, kind: str) -> tuple[QWidget, ...]:
-        """A MedChem plot's axes are fixed; LipE's Y is the activity, which the user picks."""
-        picked = (self.y,) if not GUIDES[kind].y_column else ()
-        return (*picked, self.color, self.size, self.fit_row)
-
-    def _has_legend(self, kind: str) -> bool:
-        """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""
-        colored = kind in COLORED and self.color.currentText() in self.table
-        colored = colored or self.series.several(kind)
-        sized = kind in SIZED and self._is_number(self.size)
-        shaped = can_shape(kind) and chosen(self.series.shape) is not None
-        return colored or sized or shaped or kind in (DOSE, HEATMAP)
-
-    def _is_number(self, combo: QComboBox) -> bool:
-        name = combo.currentText()
-        return name in self.table and self.table.kind(name) == NUMBER
+        show_rows(self)
 
     def close_dialogs(self) -> None:
         self.axes_look.close_dialog()

@@ -36,13 +36,12 @@ from chemsuite.apps.table.plotdata.data import (
     numbers,
     xy,
 )
-from chemsuite.apps.table.plotdata.geometry import box_mask, jitter, lasso_mask
+from chemsuite.apps.table.plotdata.geometry import box_mask, lasso_mask
 from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.stats import (
     AGGREGATES,
     aggregate,
     bin_of,
-    box_stats,
     density_edges,
     density_grid,
     fit_distribution,
@@ -54,6 +53,7 @@ from chemsuite.apps.table.plotdata.style import (
     DEFAULT_MAP,
 )
 
+from .box import BoxRenderer
 from .scatter import (
     HIGHLIGHT,
     POINT_SIZE,
@@ -210,118 +210,6 @@ class HistogramRenderer:
             log = self.spec.log_x
             title = f"{shown_value(self.left[i], log):.4g} to {shown_value(self.right[i], log):.4g}"
         return Hover(None, title, (f"{int(self.counts[i]):,} rows",))
-
-
-class BoxRenderer(ScatterRenderer):
-    """Box plots of a number column per group of a text column, over a jittered strip.
-
-    The strip has one point per row so rows can be clicked, boxed, lassoed and hovered just
-    like a scatter plot (it reuses the scatter hit tests and selection overlay).
-    """
-
-    BOX_HALF = 0.35
-    JITTER = 0.5
-    MAX_GROUPS = 30
-
-    def __init__(self, plot: pg.PlotItem) -> None:
-        super().__init__(plot)
-        self.codes = np.empty(0, dtype=np.int64)
-        self.labels: list[str] = []
-        self.stats: list = []
-        self._box_items: list = []
-
-    def clear(self) -> None:
-        super().clear()
-        for item in self._box_items:
-            self.plot.removeItem(item)
-        self._box_items = []
-        self.plot.getAxis("bottom").setTicks(None)
-
-    def build(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> str:
-        self.clear()
-        self.spec = PlotSpec(kind="box", x=spec.x, y=spec.y, log_y=spec.log_y)
-        if not spec.y or spec.y not in table:
-            return "Choose a number column."
-        values = numbers(table, spec.y, oids)
-        values, below = log_values(values) if spec.log_y else (values, 0)
-        ok = np.isfinite(values)
-        missing = int((~ok).sum()) - below
-        self.oids, self.y = oids[ok], values[ok]
-        if spec.x and spec.x in table:
-            cats = categories(table, spec.x, self.oids, limit=self.MAX_GROUPS, among=self.whole)
-            self.codes, self.labels = cats.codes, cats.labels
-        else:
-            self.codes, self.labels = np.zeros(len(self.oids), dtype=np.int64), [spec.y]
-        self.x = self.codes + jitter(self.oids, self.JITTER)
-        self.sizes = np.full(len(self.oids), POINT_SIZE - 2)
-        strip = ScatterItem(
-            x=self.x,
-            y=self.y,
-            size=POINT_SIZE - 2,
-            pen=ink().outline,
-            brush=brush(DEFAULT_COLOR, 110),
-            pxMode=True,
-        )
-        self.plot.addItem(strip)
-        self._layers = [strip]
-        self.plot.addItem(self._overlay)
-        self._draw_boxes()
-        self.plot.getAxis("bottom").setTicks(
-            [[(i, label[:18]) for i, label in enumerate(self.labels)]]
-        )
-        self.plot.setLabel("bottom", spec.x or "")
-        self.plot.setLabel("left", spec.y)
-        groups = len(self.labels)
-        status = f"{len(self.oids):,} values in {groups} group{'s' if groups != 1 else ''}"
-        status += f" · {missing:,} blank or not a number" if missing else ""
-        return status + "".join(" · " + part for part in below_zero(below))
-
-    def _draw_boxes(self) -> None:
-        half = self.BOX_HALF
-        self.stats = [box_stats(self.y[self.codes == i]) for i in range(len(self.labels))]
-        drawn = [(i, b) for i, b in enumerate(self.stats) if b is not None]
-        if not drawn:
-            return
-        boxes = pg.BarGraphItem(
-            x0=[i - half for i, _ in drawn],
-            x1=[i + half for i, _ in drawn],
-            y0=[b.q1 for _, b in drawn],
-            height=[b.q3 - b.q1 for _, b in drawn],
-            brush=brush(DEFAULT_COLOR, 45),
-            pen=pg.mkPen(DEFAULT_COLOR, width=1.5),
-        )
-        xs: list[float] = []
-        ys: list[float] = []
-        for i, b in drawn:  # median, two whiskers and their caps, as line segments
-            for x0, y0, x1, y1 in (
-                (i - half, b.median, i + half, b.median),
-                (i, b.q3, i, b.high),
-                (i, b.q1, i, b.low),
-                (i - half / 2, b.high, i + half / 2, b.high),
-                (i - half / 2, b.low, i + half / 2, b.low),
-            ):
-                xs += [x0, x1]
-                ys += [y0, y1]
-        lines = pg.PlotDataItem(xs, ys, connect="pairs", pen=pg.mkPen(DEFAULT_COLOR, width=2))
-        for item in (boxes, lines):
-            item.setZValue(5)
-            self.plot.addItem(item)
-            self._box_items.append(item)
-
-    def hover(self, table: Table, x: float, y: float, sx: float, sy: float) -> Hover | None:
-        i = self._nearest(x, y, sx, sy)
-        if i is not None:
-            oid = int(self.oids[i])
-            lines = [f"{self.spec.y}: {table.cell(self.spec.y, oid)}"]
-            if self.spec.x:
-                lines.append(f"{self.spec.x}: {self.labels[int(self.codes[i])]}")
-            return Hover(oid, "", tuple(lines))
-        group = int(round(x))
-        if 0 <= group < len(self.stats) and abs(x - group) <= self.BOX_HALF:
-            box = self.stats[group]
-            if box is not None and box.low <= y <= box.high:
-                return Hover(None, self.labels[group], (box.describe(log=self.spec.log_y),))
-        return None
 
 
 def picked(selected: frozenset[int] | np.ndarray) -> np.ndarray:

@@ -26,6 +26,7 @@ from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
 from chemsuite.ui.widgets.flow_layout import compact
 
+from .box import POINTS, SHAPES
 from .heatmap import MAX_ROW_LABELS
 
 
@@ -108,6 +109,29 @@ def make_heat_controls() -> HeatControls:
     )
     row_labels.setToolTip(f"The column naming the rows (up to {MAX_ROW_LABELS} rows)")
     return HeatControls(heat_cluster, heat_linkage, heat_scaling, row_labels)
+
+
+@dataclass(frozen=True)
+class BoxControls:
+    box_shape: QComboBox
+    box_points: QComboBox
+
+
+def make_box_controls() -> BoxControls:
+    box_shape, box_points = QComboBox(), QComboBox()
+    for combo, choices in ((box_shape, SHAPES), (box_points, POINTS)):
+        for key, title in choices.items():
+            combo.addItem(title, key)
+    box_shape.setToolTip(
+        "Box: the median and quartiles, with whiskers to the furthest values within 1.5 times the "
+        "box's height. Violin: how the values are spread, widest where most of them are (groups of "
+        "five values or more)"
+    )
+    box_points.setToolTip(
+        "A point for each row. Swarm sets them side by side where they would overlap; Strip "
+        "scatters them. With None, click a box or violin to select its rows"
+    )
+    return BoxControls(box_shape, box_points)
 
 
 @dataclass(frozen=True)

@@ -41,13 +41,14 @@ from chemsuite.apps.table.plotdata.facets import Facet, Span, facets, grid_shape
 from chemsuite.apps.table.plotdata.ink import Ink, ink
 
 from .axis_look import dress_axes, typed_spans
+from .box import BoxRenderer
 from .dose import points_column
 from .legend import ColorScale, PlotLegend, Section
 from .live_resize import LiveView
 from .log_axis import PlotAxis
 from .point_labels import PointLabels
 from .references import ReferenceLines
-from .renderers import BoxRenderer, DensityRenderer, HistogramRenderer
+from .renderers import DensityRenderer, HistogramRenderer
 from .right_axis import RightAxis
 from .scatter import ScatterRenderer
 from .spec import DOSE, Hover, PlotSpec
@@ -193,6 +194,8 @@ class Trellis(LiveView):
             lines[0] += f" · {left:,} rows left out"
         for pane in self.panes:
             pane.renderer.whole = whole
+            if isinstance(pane.renderer, BoxRenderer):
+                pane.renderer.moved = self.moved.emit
             status = pane.renderer.build(table, shared, pane.facet.oids)
             lines.append(f"{pane.facet.label}: {status}")
             pane.header.show_text(f"{pane.facet.label} ({len(pane.facet.oids):,})")

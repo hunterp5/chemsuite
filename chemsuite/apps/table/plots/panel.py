@@ -60,6 +60,7 @@ from chemsuite.ui.widgets.export_image import save_image
 from chemsuite.ui.widgets.panel import OptionsPopup, ToolPanel
 
 from .axis_look import dress_axes, fit_view
+from .box import BoxRenderer
 from .cards import (
     SIZES,
     CardContent,
@@ -71,7 +72,7 @@ from .cards import (
     pinned_size,
 )
 from .constellation import ConstellationRenderer, CoreFinder, core_image
-from .controls import CONSTELLATION, KINDS, KINDS_3D, STATE_KEYS, PlotControls
+from .controls import STATE_KEYS, PlotControls
 from .dose import DoseRenderer
 from .export import Output, export_plot, picture
 from .export_dialog import PlotExportDialog
@@ -79,6 +80,7 @@ from .finder import Finder, Runner
 from .graph import GRAPH_KINDS, NETWORK, TMAP, GraphFinder, GraphRenderer
 from .gtm import GTM, GtmRenderer
 from .heatmap import HeatmapRenderer
+from .kind_rows import CONSTELLATION, KINDS, KINDS_3D
 from .live_resize import LivePlotWidget
 from .log_axis import PlotAxis
 from .obspred import ObsPredRenderer
@@ -381,6 +383,8 @@ class PlotPanel(ToolPanel):
             if self.renderer is not None:
                 self.renderer.clear()
             self.renderer = renderer_type(self.plot)
+            if isinstance(self.renderer, BoxRenderer):
+                self.renderer.moved = self.update_pinned
         oids = self.oids()
         if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
             finder = self.finder(spec.kind)

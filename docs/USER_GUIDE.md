@@ -1359,7 +1359,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Line** | Points joined in X order, one line per category. Rows sharing an X value (replicates, a time point) are joined through their mean. |
 | **Histogram** | Rows per value range (numbers) or per value (text). |
 | **Bar Chart** | The mean, median, sum, minimum or maximum of a number column per group, or the row count, with optional ± SD error bars. |
-| **Box Plot** | The spread of a number column per group. |
+| **Box Plot** | The spread of a number column per group, as boxes or violins, with a point per row (see below). |
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (center: lowest, rim: highest). Shows the mean of the plotted rows in gray, and each selected row (up to 12) in its own color. |
 | **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the table's current row (the first 12 plotted when there is none). Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
@@ -1372,6 +1372,18 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **GTM Landscape** | A trained Generative Topographic Map: a column's landscape over the map, with each compound at its place (see [Generative Topographic Map](#generative-topographic-map)). |
 | **3D Landscape** | An activity landscape: a smooth surface of one column (the height, e.g. pIC50) over two others, usually a chemical-space map, with the compounds standing on it (see below). |
 | **Activity Cliffs** | Similar pairs of compounds with very different activity: a SAS map of similarity against activity difference, colored by SALI, that switches to a table of the pairs drawn side by side (see below). |
+
+**Box Plot.** Two settings choose what is drawn for each group:
+
+- **Shape**: **Box** (the median and quartiles, with whiskers to the furthest values within 1.5 times
+  the box's height), **Violin**, **Violin with Box** or **None**. A violin is the smoothed density of
+  the group's values (a Gaussian kernel with Scott's bandwidth), cut at the lowest and highest value.
+  All violins are equally wide, whatever the number of rows. On a log axis it is the density of the
+  logs. A group with fewer than 5 values, or whose values are all the same, gets no violin.
+- **Points**: **Strip** scatters the group's points sideways, **Swarm** sets them side by side where they
+  would overlap, and **None** leaves them out. A swarm is laid out for the plot's size, and again after
+  you resize it; zooming does not move the points. In a group too crowded for its room, points overlap.
+- With **None**, click a box or a violin to select its group's rows. The selected rows are still marked.
 
 **Switching plots.** The cog's **Plot** list holds every kind, 2D and 3D. Changing it redraws
 in the same pane: the columns you chose, the title, the point cards and the selection carry
@@ -2683,8 +2695,20 @@ away until one is drawn again.
   field's curve where it was. It is kept per conformer and bond, like the other, and dropped
   on another conformer or row for the same reason: the geometry it was scanned on is gone.
   The button is there only when xtb is set up (**Settings ▸ External**, where it can also be
-  downloaded) and goes once that bond has its curve. Gas phase, one thread, no solvent, as
-  every GFN2 number in chemsuite is, so a curve reads the same on either machine.
+  downloaded).
+
+  The button opens a menu of two. **In Gas Phase** is the molecule with nothing around it, as
+  MMFF94's curve and every other GFN2 number in chemsuite are. **In Water** runs the same scan
+  in xtb's implicit water (ALPB), at every angle and in the relaxation before the first. Ask for
+  it where the molecule is charged or can fold onto itself: with nothing around to screen them,
+  a gas-phase curve exaggerates internal hydrogen bonds and the pull between charges. **Always
+  use In Water for a zwitterion** (an amino acid, say): in the gas phase the proton can jump from
+  the ammonium to the carboxylate, and the curve is then another molecule's. It is a
+  continuum, not water molecules, so a water bridging two groups is not in it. A bond can have
+  both curves, each scanned as its own job: water is then drawn solid and the gas phase faint
+  and dashed under it, in place of the force field's. Each choice leaves the menu once the bond
+  has that curve, and the button goes with the last. The scans run on one thread, so a curve
+  reads the same on either machine.
 - **What if:** drag across the histogram to turn the picked bond to the angle under the
   pointer. The structure turns as you drag, moving the smaller side of the bond, and its
   collar, grade and strain follow. The turned structure is a copy drawn in place of the row's;
@@ -3219,6 +3243,9 @@ aligned.
   pocket: GFN2 does not make the number a strain in the site. About half a minute a bond and up
   to about four minutes, run as a job in the queue that Cancel stops, leaving the force field's
   curve where it was; the button is there only while xtb is set up (**Settings ▸ External**).
+  Its menu offers **In Gas Phase** and **In Water** as the Browser's does, and with both the
+  water curve is solid over the gas-phase one. In Water is implicit water around the ligand on
+  its own, which is not the pocket either.
 - **Water bridges** need a water with a hydrogen bond to both the query and a partner that is not
   a water or an additive (2.5–3.5 Å each). Each bond must point the right way, judged as for hydrogen bonds below: a
   donor's hydrogen at a D–H···O angle of at least 100° where it has one, otherwise the donor's

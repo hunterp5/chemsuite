@@ -103,6 +103,8 @@ class PlotSpec:
     heat_scaling: str = "none"  # heatmap: a key of plotdata.heatmap.SCALINGS
     heat_linkage: str = "average"  # heatmap: a key of plotdata.heatmap.LINKAGES
     row_labels: str | None = None  # heatmap: a text column naming the rows
+    box_shape: str = "box"  # box: a key of box.SHAPES
+    box_points: str = "strip"  # box: a key of box.POINTS
     bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
     z: str | None = None  # 3D: the third axis (the landscape's height)
     drop: bool = False  # 3D scatter: lines from each point down to the floor
