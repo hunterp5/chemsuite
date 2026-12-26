@@ -19,8 +19,8 @@ Done (Ctrl+Enter) gives back a molfile, File ▸ Close (or closing the window) c
 
 Tools run along the top, rings along the bottom and elements down the left, as in Ketcher.
 Undo, redo, cut, copy, paste and clear are on the keyboard and the canvas's right-click menu,
-so the window holds only the drawing. The line under the canvas appears only to explain a
-problem (an atom with a bad valence, a label that could not be read).
+so the window holds only the drawing. Under it are its formula and masses, and a line that
+appears only to explain a problem (an atom with a bad valence, a label that could not be read).
 
 SMILES, InChI or a molfile pastes straight onto the canvas (Ctrl+V). The sketcher is the only
 way to edit a structure in the app; there is no text editor.
@@ -38,6 +38,7 @@ from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.shell.warning_label import WarningLabel
 from chemsuite.ui.sketcher import menus as sketch_menus
 from chemsuite.ui.sketcher.canvas import SketchCanvas
+from chemsuite.ui.sketcher.composition_line import CompositionLine
 from chemsuite.ui.sketcher.shortcuts import ShortcutSheet
 from chemsuite.ui.sketcher.toolbar import SketchToolBar
 
@@ -111,7 +112,9 @@ class SketcherDialog(QDialog):
         grid.addWidget(self.toolbar.top, 0, 0, 1, 2)
         grid.addWidget(self.toolbar.side, 1, 0)
         grid.addWidget(self.canvas, 1, 1)
-        grid.addWidget(self.toolbar.bottom, 2, 1)
+        self.composition = CompositionLine(self.canvas)
+        grid.addWidget(self.composition, 2, 1)
+        grid.addWidget(self.toolbar.bottom, 3, 1)
         grid.setColumnStretch(1, 1)
         grid.setRowStretch(1, 1)
         layout.addLayout(grid, 1)

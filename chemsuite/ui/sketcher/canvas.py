@@ -86,6 +86,8 @@ class SketchCanvas(QWidget):
     changed = Signal()
     #: An edit was made, undone or redone: not the steps of a drag, which ``changed`` tells too.
     edited = Signal()
+    #: What is selected may have changed.
+    selection_changed = Signal()
     #: The tool changed (its name), so a toolbar can follow keyboard tool picks.
     tool_changed = Signal(str)
     #: Shift+T: open the template library (the sketcher window owns it)
@@ -295,6 +297,7 @@ class SketchCanvas(QWidget):
         self.selected_atoms.clear()
         self.selected_bonds.clear()
         self.selected_objects.clear()
+        self.selection_changed.emit()
         self.update()
 
     def select_objects(self, objects, add: bool = True) -> None:
@@ -303,6 +306,7 @@ class SketchCanvas(QWidget):
         if not add:
             self.clear_selection()
         self.selected_objects |= set(objects)
+        self.selection_changed.emit()
         self.update()
 
     def objects_in(self, inside) -> set[int]:
@@ -326,6 +330,7 @@ class SketchCanvas(QWidget):
             for bid, b in self.sketch.bonds.items()
             if b.begin in self.selected_atoms and b.end in self.selected_atoms
         }
+        self.selection_changed.emit()
         self.update()
 
     def select_hit(self, hit: Hit, add: bool = False) -> None:
