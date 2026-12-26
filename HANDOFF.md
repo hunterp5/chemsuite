@@ -22,7 +22,11 @@ per pose in the Poses pane, and xtb's row in Settings ▸ External with Download
 writes global strain for a pose column. **X4 is built and measured**
 (2026-12-25, [docs/qm/x4-review.md](docs/qm/x4-review.md)): all six of X4a's gates, and X4b's
 **Scan with GFN2** on a picked bond in the table Browser's torsion mode and the viewer's ligand
-torsions pane, drawn solid over the force field's own curve. **X5 — tautomer and protomer
+torsions pane, drawn solid over the force field's own curve, and **X4c**'s **In Gas Phase / In
+Water** menu on that button — with the reaction check under it (`chem/qm/intact.py`): every
+`run.optimize` is read back against the bonds that went in, since a gas-phase GFN2 relaxation
+reacts most zwitterions and exits 0 with another molecule's energy. X0's gates were all rerun
+with it (no reported number moved; **gate 5 reworded with the user**). **X5 — tautomer and protomer
 energies — is what is left of the layer.** Neither X2 nor X3 is **measured in the app yet**
 (`docs/qm/x2-review.md` and `docs/qm/x3-review.md` are owed; see "Owed by hand").
 
@@ -34,6 +38,7 @@ energies — is what is left of the layer.** Neither X2 nor X3 is **measured in 
   `chemsuite/ui/shell/settings_xtb.py`
   (xtb's External row, shared by both pages), xtb in `core/external_tools.py` and both tuples of
   `core/suite.py`, `scripts/review/qm_bench.py` (with its `poses` and `torsion` modes),
+  `chemsuite/chem/qm/intact.py` (X4c),
   `chemsuite/chem/torsions/gfn2.py` and `chemsuite/chem/torsions/walk.py` (X4a), the Scan with
   GFN2 button in `apps/table/browser/torsions.py` and `apps/viewer/ui/torsions.py` with the
   three pieces they share — `ui/shell/xtb.py`, `ui/shell/pane_button.py` and `beside` on

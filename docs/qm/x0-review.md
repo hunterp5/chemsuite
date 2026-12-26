@@ -85,7 +85,7 @@ Frozen on 2026-12-24 at the numbers measured. They change only by agreement (`CL
 | 2 | **Speed** — cheap enough to be a per-row column | median ≤ 2 s a ligand at one thread; ≤ 8 s median for 60–75 atoms | **1.63 s**; **6.74 s** |
 | 3 | **Refusal** — what cannot be done honestly reports nothing | every case refused by name | **6 of 6** |
 | 4 | **Repeatability** — the same input gives the same number | bit-identical within a machine; ≤ 0.01 kcal/mol across the two | **0.0 kcal/mol, 50 of 50 identical** (the Mac; the PC is owed) |
-| 5 | **Charge and spin** — derived, never defaulted | every ligand matches what a chemist would set | **10 of 10** |
+| 5 | **Charge and spin** — derived, never defaulted | every ligand matches what a chemist would set | **10 of 10** (6 of 10 then relax; see below) |
 | 6 | **GFN-FF against GFN2** — whether a cheap tier is worth offering | *decided a question rather than setting a bar* | **r = 0.94, 4.52 kcal/mol apart, 20.6× cheaper** |
 
 ### Gate 1: against the published GFN2 relaxation
@@ -139,18 +139,18 @@ gate 5 has a set of its own, built in `scripts/review/qm_bench.py` rather than k
 that the PC measures the same thing without sample data travelling: ten ionization states a
 medicinal chemist would set at pH 7.4, each with the charge written beside it.
 
-| Ligand | A chemist would set | chemsuite derived | Ran |
+| Ligand | A chemist would set | chemsuite derived | Relaxed |
 |---|---|---|---|
-| aspirin, carboxylate | −1 | −1 | ✓ |
+| aspirin, carboxylate | −1 | −1 | refused: closes to the anhydride |
 | ibuprofen, carboxylate | −1 | −1 | ✓ |
 | propranolol, ammonium | +1 | +1 | ✓ |
 | arylpyridine, iminium | +1 | +1 | ✓ |
 | methotrexate, dianion | −2 | −2 | ✓ |
-| phosphoserine, zwitterion | −2 | −2 | ✓ |
-| glycine, zwitterion | 0 (±1 each end) | 0 | ✓ |
+| phosphoserine, zwitterion | −2 | −2 | refused: the proton crosses |
+| glycine, zwitterion | 0 (±1 each end) | 0 | refused: the proton crosses |
 | sulfonamide anion | −1 | −1 | ✓ |
 | tetrazolate | −1 | −1 | ✓ |
-| guanidinium–carboxylate | 0 (±1 each end) | 0 | ✓ |
+| guanidinium–carboxylate | 0 (±1 each end) | 0 | refused: the proton crosses |
 
 Ten of ten, and every one went through xtb with that charge rather than a default. **What this
 shows is narrow:** the expected charges were written by Claude from the same SMILES chemsuite read,
@@ -159,6 +159,17 @@ No chemist has read the column yet. The two
 zwitterions are the ones worth reading twice: chemsuite reports the **net** charge, which is what
 xtb's `--chrg` wants, and a chemist checking "glycine is neutral" and "glycine is a zwitterion"
 will find both true.
+
+**The last column was `Ran ✓` throughout until 2026-12-25** (changed with the user; the
+measurement is [x4-review.md](x4-review.md) X4c). Four of the ten are now **refused after their
+charge is derived**, because a gas-phase GFN2 relaxation reacts them: three zwitterions whose
+ammonium proton crosses to the carboxylate, and aspirin's carboxylate, which closes on the ester
+carbonyl to the anhydride its own hydrolysis goes through — that one in ALPB water as well, so it
+is a real intramolecular reaction and not the gas phase's doing. **The gate itself is unchanged
+and still measures 10 of 10**: what it asks is whether the charge is derived rather than
+defaulted, and the charge is right in all ten and passed to xtb in all ten. What changed is what
+happens next, and a refusal there is the layer working — the alternative is a strain energy
+belonging to another molecule.
 
 ### Gate 6: GFN-FF against GFN2
 

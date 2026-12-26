@@ -68,6 +68,10 @@ from .rotate import side, turned
 #: what a GFN2 profile is labeled with, the same name :mod:`chemsuite.chem.qm.ensemble` writes
 #: onto a ranked ensemble, so one method has one name everywhere a chemist reads it
 GFN2 = "GFN2-xTB"
+#: the solvents a pane offers a scan in, as xtb spells them, and what each is called there. Gas
+#: phase comes first: it is what MMFF94's curve and every other GFN2 number in chemsuite are.
+WATER = "water"
+SOLVENTS = {run.GAS: "In Gas Phase", WATER: "In Water"}
 
 #: angles scanned, as :data:`.energy.POINTS` is for MMFF94. It must divide
 #: :data:`.histogram.BINS`.
@@ -168,7 +172,13 @@ def walked(
         seen.extend(points_of.values())
         rows.append(walk.filled({k: p.energy * run.HARTREE_KCAL for k, p in points_of.items()},
                                 stride))  # fmt: skip
-    return Profile(bond or (b, c), walk.lowest(rows, CEILING), GFN2), seen
+    return Profile(bond or (b, c), walk.lowest(rows, CEILING), labeled(settings.solvent)), seen
+
+
+def labeled(solvent: str) -> str:
+    """What a profile scanned in *solvent* is labeled with: a gas-phase curve and one in water
+    are different numbers, and the label is all that tells them apart once they are drawn."""
+    return f"{GFN2} in {solvent} (ALPB)" if solvent else GFN2
 
 
 def quad_of(torsion: Torsion, library: Library | None = None):

@@ -4406,7 +4406,9 @@ per Ligand** (the pose a chemist would look at), or the poses **Selected** in th
 Under **More Options**, **Convergence** is how hard the relaxation is asked to converge; tighter
 costs more time for a strain that moves very little. The method and the solvent are deliberately
 not settings — every strain in a document is GFN2 in the gas phase, so the column can be read
-down. Each pose costs about a second; cancelling keeps the poses already measured.
+down. Each pose costs about a second; cancelling keeps the poses already measured. A pose whose
+bonds change as it relaxes is refused rather than given a number, which in the gas phase is what
+happens to **most zwitterions**: the proton crosses from one charge to the other.
 
 Each pose's tooltip gives how far the relaxation moved it (Å) and what measured it. **A large
 strain shed by a small movement is a clash; a small one shed by a large movement is a floppy

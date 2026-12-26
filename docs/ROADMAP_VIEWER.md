@@ -212,7 +212,9 @@ layer is X5 ([QM_PLAN.md](QM_PLAN.md)).
   the bonds, which is the reason to offer both. MMFF94 stays the default and stays automatic;
   GFN2 is asked for one bond at a time and runs as a queued, counted, cancellable job, since a
   bond is 24 s at the median and up to nearly four minutes. Its menu also offers the scan in
-  implicit water (X4c, the same day). What is left of the layer: tautomer
+  implicit water (X4c, the same day), which is also when `run.optimize` learned to refuse a
+  relaxation that changed the molecule's bonds — a gas-phase GFN2 relaxation reacts most
+  zwitterions, and Ligand Strain and Rank Conformers were reporting the result. What is left of the layer: tautomer
   energies (X5).
 - Strain answers what nothing in the app answers today — whether a docked pose is physically
   reasonable or has been bent into the site — which is why it comes before the other two payoffs.

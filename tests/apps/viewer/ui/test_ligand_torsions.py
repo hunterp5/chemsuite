@@ -275,7 +275,7 @@ def gfn2(monkeypatch):
     def fake(mol, torsion, program, library=None, conf_id=-1, **kwargs):
         asked.append({"bond": torsion.bond, **kwargs})
         energies = np.linspace(4.0, 0.0, histogram.BINS)  # the mirror of MMFF94's, to tell apart
-        return Profile(torsion.bond, energies, "GFN2-xTB")
+        return Profile(torsion.bond, energies, mode.gfn2.labeled(kwargs["options"].solvent))
 
     monkeypatch.setattr(mode.gfn2, "for_torsion", fake)
     monkeypatch.setattr(mode.xtb, "program", lambda threads=1: object())
@@ -290,20 +290,44 @@ def test_gfn2_is_offered_on_a_picked_bond_and_draws_over_the_force_field_s_curve
     from chemsuite.ui.shell.jobs import QUEUE
 
     panel, lane = scanning
-    assert panel.torsions.gfn2_button.isHidden()  # nothing picked
+    assert panel.torsions.gfn2.button.isHidden()  # nothing picked
     panel.torsions.clicked(0)
     lane.finish()
     force_field = panel.torsions.plot.profile
-    assert not panel.torsions.gfn2_button.isHidden()
-    panel.torsions.gfn2_button.click()
+    assert not panel.torsions.gfn2.button.isHidden()
+    panel.torsions.gfn2.actions[""].trigger()
     assert lane.options[-1]["lane"] == QUEUE  # a minute of xtb is queued, counted and cancellable
     assert lane.options[-1]["background"] is False and lane.options[-1]["counted"] is True
     assert lane.finish() == 1
     assert gfn2 and gfn2[-1]["cancel"] is not None and gfn2[-1]["progress"] is not None
     assert panel.torsions.plot.profile.method == "GFN2-xTB"
     assert panel.torsions.plot.beside is force_field
-    assert panel.torsions.gfn2_button.isHidden()  # this bond has its curve
     assert "GFN2-xTB" in panel.torsions.plot.toolTip()
+
+
+def test_a_curve_in_water_is_drawn_over_the_gas_phase_one(scanning, scans, gfn2) -> None:
+    """In water first it goes over the force field's; once the gas phase is scanned too, over
+    that, whichever was asked for last. With both, there is nothing left to offer."""
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    lane.finish()
+    offer, plot = panel.torsions.gfn2, panel.torsions.plot
+    force_field = plot.profile
+    offer.actions["water"].trigger()
+    assert not offer.actions["water"].isVisible()  # being scanned
+    assert offer.actions[""].isVisible()
+    lane.finish()
+    assert gfn2[-1]["options"].solvent == "water"
+    assert plot.profile.method == "GFN2-xTB in water (ALPB)"
+    assert plot.beside is force_field
+    offer.actions[""].trigger()
+    lane.finish()
+    assert gfn2[-1]["options"].solvent == ""
+    assert (plot.profile.method, plot.beside.method) == ("GFN2-xTB in water (ALPB)", "GFN2-xTB")
+    assert offer.button.isHidden()
+    panel.torsions._grades = {}  # another frame: both belong to geometry that is gone
+    panel.torsions.draw()
+    assert not any(panel.torsions._gfn2.values())
 
 
 def test_gfn2_is_not_offered_where_there_is_no_xtb(scanning, scans, gfn2, monkeypatch) -> None:
@@ -319,7 +343,7 @@ def test_gfn2_is_not_offered_where_there_is_no_xtb(scanning, scans, gfn2, monkey
     panel.torsions.clicked(0)
     lane.finish()
     assert panel.torsions.plot.profile is not None
-    assert panel.torsions.gfn2_button.isHidden()
+    assert panel.torsions.gfn2.button.isHidden()
 
 
 def test_a_cancelled_gfn2_scan_leaves_the_force_field_s_curve_and_offers_it_again(
@@ -329,11 +353,11 @@ def test_a_cancelled_gfn2_scan_leaves_the_force_field_s_curve_and_offers_it_agai
     panel.torsions.clicked(0)
     lane.finish()
     force_field = panel.torsions.plot.profile
-    panel.torsions.gfn2_button.click()
+    panel.torsions.gfn2.actions[""].trigger()
     assert lane.finish(canceled=True) == 1  # the job ends with no result, as a cancel does
     assert panel.torsions.plot.profile is force_field
     assert panel.torsions.plot.beside is None
-    assert not panel.torsions.gfn2_button.isHidden()  # offered again
+    assert not panel.torsions.gfn2.button.isHidden()  # offered again
 
 
 def test_a_regraded_ligand_drops_its_gfn2_curve_with_the_force_field_s(
@@ -343,11 +367,13 @@ def test_a_regraded_ligand_drops_its_gfn2_curve_with_the_force_field_s(
     panel, lane = scanning
     panel.torsions.clicked(0)
     lane.finish()
-    panel.torsions.gfn2_button.click()
+    panel.torsions.gfn2.actions[""].trigger()
     lane.finish()
     assert panel.torsions.plot.profile.method == "GFN2-xTB"
     panel.torsions._grades = {}  # as another frame's structure does
     panel.torsions.draw()
-    assert panel.torsions._gfn2 == {}  # dropped with the force field's, and for the same reason
+    assert not any(
+        panel.torsions._gfn2.values()
+    )  # dropped for the same reason
     assert panel.torsions._profiles == {}
     assert panel.torsions.plot.profile is None

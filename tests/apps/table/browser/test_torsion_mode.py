@@ -484,11 +484,15 @@ def gfn2(monkeypatch):
     def fake(mol, torsion, program, library=None, conf_id=-1, **kwargs):
         asked.append({"bond": torsion.bond, **kwargs})
         energies = np.linspace(4.0, 0.0, histogram.BINS)  # the mirror of MMFF94's, to tell apart
-        return Profile(torsion.bond, energies, "GFN2-xTB")
+        return Profile(torsion.bond, energies, mode.gfn2.labeled(kwargs["options"].solvent))
 
     monkeypatch.setattr(mode.gfn2, "for_torsion", fake)
     monkeypatch.setattr(mode.xtb, "program", lambda threads=1: object())
     return asked
+
+
+def _offered(panel) -> list[str]:
+    return [s for s, action in panel.torsions.gfn2.actions.items() if action.isVisible()]
 
 
 def test_gfn2_is_offered_only_on_a_picked_bond_and_only_once_it_is_scanned(
@@ -496,13 +500,16 @@ def test_gfn2_is_offered_only_on_a_picked_bond_and_only_once_it_is_scanned(
 ) -> None:
     panel = _open(poses, qtbot, 1)
     panel.torsions.action.setChecked(True)
-    assert not panel.torsions.gfn2.isVisible()  # nothing picked
+    assert not panel.torsions.gfn2.button.isVisible()  # nothing picked
     _pick(panel)
     _scanned(panel, qtbot)  # MMFF94's own curve, as always
-    assert panel.torsions.gfn2.isVisible()
-    panel.torsions.gfn2.click()
+    assert panel.torsions.gfn2.button.isVisible()
+    panel.torsions.gfn2.actions[""].trigger()
     qtbot.waitUntil(lambda: panel.torsions.plot.profile.method == "GFN2-xTB", timeout=60_000)
-    assert not panel.torsions.gfn2.isVisible()  # this bond has its curve; nothing left to do
+    assert _offered(panel) == ["water"]  # the gas-phase curve is there; the other is left to ask
+    panel.torsions.gfn2.actions["water"].trigger()
+    qtbot.waitUntil(lambda: "water" in panel.torsions.plot.profile.method, timeout=60_000)
+    assert not panel.torsions.gfn2.button.isVisible()  # this bond has both; nothing left to do
 
 
 def test_gfn2_is_not_offered_where_there_is_no_xtb(poses, qtbot, gfn2, monkeypatch) -> None:
@@ -518,7 +525,7 @@ def test_gfn2_is_not_offered_where_there_is_no_xtb(poses, qtbot, gfn2, monkeypat
     panel.torsions.action.setChecked(True)
     _pick(panel)
     _scanned(panel, qtbot)
-    assert not panel.torsions.gfn2.isVisible()
+    assert not panel.torsions.gfn2.button.isVisible()
 
 
 def test_a_gfn2_curve_is_drawn_over_the_force_field_s_own(poses, qtbot, gfn2) -> None:
@@ -528,11 +535,31 @@ def test_a_gfn2_curve_is_drawn_over_the_force_field_s_own(poses, qtbot, gfn2) ->
     panel.torsions.action.setChecked(True)
     _pick(panel)
     force_field = _scanned(panel, qtbot)
-    panel.torsions.gfn2.click()
+    panel.torsions.gfn2.actions[""].trigger()
     qtbot.waitUntil(lambda: panel.torsions.plot.profile.method == "GFN2-xTB", timeout=60_000)
     assert panel.torsions.plot.beside is force_field
     assert "GFN2-xTB" in panel.torsions.plot.toolTip()
     assert force_field.method in panel.torsions.plot.toolTip()
+
+
+def test_a_curve_in_water_is_drawn_over_the_gas_phase_one(poses, qtbot, gfn2) -> None:
+    """In water first it goes over the force field's; once the gas phase is scanned too, over
+    that, whichever was asked for last, and the tooltip says which is in water."""
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    force_field = _scanned(panel, qtbot)
+    plot = panel.torsions.plot
+    panel.torsions.gfn2.actions["water"].trigger()
+    qtbot.waitUntil(lambda: plot.profile.method == "GFN2-xTB in water (ALPB)", timeout=60_000)
+    assert gfn2[-1]["options"].solvent == "water"
+    assert plot.beside is force_field
+    assert _offered(panel) == [""]
+    panel.torsions.gfn2.actions[""].trigger()
+    qtbot.waitUntil(lambda: plot.beside is not force_field, timeout=60_000)
+    assert gfn2[-1]["options"].solvent == ""
+    assert (plot.profile.method, plot.beside.method) == ("GFN2-xTB in water (ALPB)", "GFN2-xTB")
+    assert "in water" in plot.toolTip()
 
 
 def test_the_gfn2_scan_is_a_queued_counted_job_of_its_own(poses, qtbot, gfn2) -> None:
@@ -552,7 +579,7 @@ def test_the_gfn2_scan_is_a_queued_counted_job_of_its_own(poses, qtbot, gfn2) ->
         return real(label, work, done, **options)
 
     panel.torsions._run = spy
-    panel.torsions.gfn2.click()
+    panel.torsions.gfn2.actions[""].trigger()
     assert asked == {
         "label": "Scan torsion (GFN2)",
         "lane": QUEUE,
@@ -579,8 +606,8 @@ def test_a_cancelled_gfn2_scan_leaves_the_force_field_s_curve_and_offers_it_agai
     panel.torsions.action.setChecked(True)
     _pick(panel)
     force_field = _scanned(panel, qtbot)
-    panel.torsions.gfn2.click()
-    qtbot.waitUntil(lambda: panel.torsions.gfn2.isVisible(), timeout=60_000)
+    panel.torsions.gfn2.actions[""].trigger()
+    qtbot.waitUntil(lambda: panel.torsions.gfn2.button.isVisible(), timeout=60_000)
     assert panel.torsions.plot.profile is force_field  # MMFF94's curve is still the one drawn
     assert panel.torsions.plot.beside is None
 
@@ -591,7 +618,7 @@ def test_another_conformer_drops_the_gfn2_curve_with_the_force_field_s(poses, qt
     panel.torsions.action.setChecked(True)
     _pick(panel)
     _scanned(panel, qtbot)
-    panel.torsions.gfn2.click()
+    panel.torsions.gfn2.actions[""].trigger()
     qtbot.waitUntil(lambda: panel.torsions.plot.profile.method == "GFN2-xTB", timeout=60_000)
     panel.step(1)
     assert panel.torsions._gfn2 == {}

@@ -23,6 +23,8 @@
     python scripts/review/qm_bench.py refuse  OUT
     python scripts/review/qm_bench.py report  OUT
     python scripts/review/qm_bench.py poses   DOCUMENT.cspx OUT [--limit N]
+    python scripts/review/qm_bench.py torsion LIGANDS OUT [--limit N] [--points 36]
+    python scripts/review/qm_bench.py solvent LIGANDS OUT [--limit N] [--solvent water]
 
 *LIGANDS* is an SDF of posed ligands with hydrogens — **LigBoundConf 2.0**'s
 ``ligboundconf_2_raw.sdf``, the geometries as the PDB deposited them. *OUT* is a local folder
@@ -80,6 +82,9 @@ A docked pose is not a deposited one — meeko places its hydrogens and Vina nev
 length — so how much of its apparent strain is the geometry and how much is the method
 disagreeing with whatever built the molecule is a question only docked poses can answer
 (``docs/qm/x1-review.md``).
+
+``torsion`` and ``solvent`` are X4's (``docs/qm/x4-review.md``): a bond's GFN2 profile against
+MMFF94's, and the same profile in an implicit solvent against the gas phase.
 
 ``tests/chem/qm/`` holds gate 3 against a stand-in; ``refuse`` is the same list against
 the real binary, because what the review has to know is that chemsuite turns a molecule down
@@ -568,8 +573,109 @@ def do_torsion(args: argparse.Namespace) -> None:
                   f" · {name} {rows[-1].bond} {rows[-1].refused}")  # fmt: skip
     if not rows:
         raise SystemExit("no rotatable bonds were scanned")
-    write(rows, args.out / f"torsion-{args.points}-{args.level}.csv")
+    solvent = f"-{args.solvent}" if args.solvent else ""
+    write(rows, args.out / f"torsion-{args.points}-{args.level}{solvent}.csv")
     _torsion_summary(rows)
+
+
+@dataclass
+class SolventRow:
+    """One bond scanned in the gas phase and in a solvent, as a line of X4's solvent CSV."""
+
+    ligand: str
+    atoms: int
+    charge: int
+    bond: str
+    gas_seconds: float | None = None
+    wet_seconds: float | None = None
+    #: how far the worst point of each scan ended from the angle it was asked for (degrees)
+    gas_drift: float | None = None
+    wet_drift: float | None = None
+    #: each profile's highest point above its lowest (kcal/mol)
+    gas_barrier: float | None = None
+    wet_barrier: float | None = None
+    #: the largest disagreement between the two, each read above its own lowest point
+    apart: float | None = None
+    #: where each puts the bond's lowest point, in degrees
+    gas_best: float | None = None
+    wet_best: float | None = None
+    refused: str = ""
+
+
+def measure_solvent(mol, name: str, torsion, program: Program, library, args) -> SolventRow:
+    """One bond's GFN2 profile in the gas phase and in *args.solvent*, from the same pose."""
+    from chemsuite.chem.torsions import gfn2 as qm
+
+    b, c = torsion.bond
+    row = SolventRow(name, mol.GetNumAtoms(), Chem.GetFormalCharge(mol), f"{b}-{c}")
+    quad = qm.quad_of(torsion, library)
+    found = {}
+    for which, solvent in (("gas", run.GAS), ("wet", args.solvent)):
+        started = time.monotonic()
+        try:
+            profile, seen = qm.walked(
+                mol, quad, program, bond=torsion.bond, points=args.points,
+                tolerance=args.tolerance, options=run.Options(solvent=solvent, level=args.level),
+            )  # fmt: skip
+        except QmError as refused:
+            row.refused = f"{which}: {refused}"
+            return row
+        setattr(row, f"{which}_seconds", round(time.monotonic() - started, 2))
+        setattr(row, f"{which}_drift", round(max(point.drift for point in seen), 2))
+        setattr(row, f"{which}_barrier", round(float(profile.energies.max()), 2))
+        setattr(row, f"{which}_best", _best_angle(profile))
+        found[which] = profile
+    row.apart = round(_apart(found["gas"].energies, found["wet"].energies), 2)
+    return row
+
+
+def do_solvent(args: argparse.Namespace) -> None:
+    """X4: the GFN2 relaxed scan in an implicit solvent against the gas phase, bond by bond.
+
+    ``--jobs`` bonds are scanned at once. A bond's two scans run one after the other under the
+    same load, so what the solvent costs is read from their ratio, not from the seconds.
+    """
+    import random
+    from concurrent.futures import ThreadPoolExecutor
+
+    from chemsuite.chem.torsions.bonds import torsions
+    from chemsuite.chem.torsions.library import shipped
+
+    args.solvent = args.solvent or "water"
+    program = engine(args.threads)
+    print(f"xtb {run.version(program)}, {args.threads} thread(s), {args.solvent} against gas")
+    library, against, rng = shipped(), Reference.read(args), random.Random(args.seed)
+    drawn = []
+    for number, mol in enumerate(ligands(args.ligands, args.limit), 1):
+        found = torsions(mol)  # the same draw as do_torsion's, so the same bonds
+        for torsion in rng.sample(found, min(args.per, len(found))):
+            drawn.append((mol, named(mol, number, against), torsion))
+
+    def measured(one) -> SolventRow:
+        row = measure_solvent(*one, program, library, args)
+        print(f"  {row}", flush=True)
+        return row
+
+    with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        rows = list(pool.map(measured, drawn))
+    if not rows:
+        raise SystemExit("no rotatable bonds were scanned")
+    write(rows, args.out / f"solvent-{args.points}-{args.level}-{args.solvent}.csv")
+    done = [row for row in rows if not row.refused]
+    ratios = [row.wet_seconds / row.gas_seconds for row in done]
+    if ratios:
+        print(
+            f"the solvent costs {statistics.median(ratios):.2f} times gas, {max(ratios):.2f} worst"
+        )
+    for name in ("gas_seconds", "wet_seconds", "gas_drift", "wet_drift",
+                 "gas_barrier", "wet_barrier", "apart"):  # fmt: skip
+        values = sorted(getattr(row, name) for row in done)
+        if values:
+            ninetieth = values[min(len(values) - 1, int(0.9 * len(values)))]
+            print(f"{name:<12}{statistics.median(values):>9.2f}{ninetieth:>9.2f}{values[-1]:>9.2f}")
+    moved = [r for r in done if abs((r.gas_best - r.wet_best + 180.0) % 360.0 - 180.0) > 30.0]
+    print(f"the lowest point moves more than 30 degrees on {len(moved)} of {len(done)} bonds; "
+          f"{len(rows) - len(done)} refused")  # fmt: skip
 
 
 def _torsion_summary(rows: list[TorsionRow]) -> None:
@@ -984,6 +1090,7 @@ def main(argv: list[str] | None = None) -> None:
         ("report", do_report, ""),
         ("poses", do_poses, "document"),
         ("torsion", do_torsion, "ligands"),
+        ("solvent", do_solvent, "ligands"),
     ):
         needs_ligands = takes == "ligands"
         sub = subs.add_parser(name, help=handler.__doc__.splitlines()[0])
@@ -1003,6 +1110,7 @@ def main(argv: list[str] | None = None) -> None:
             choices=strain.PREPARATIONS,
             help="what is done to the pose before its energy is taken",
         )
+        sub.add_argument("--jobs", type=int, default=1, help="solvent: bonds scanned at once")
         sub.add_argument("--per", type=int, default=1, help="torsion: bonds a ligand")
         sub.add_argument("--seed", type=int, default=20261224, help="torsion: which bonds")
         sub.add_argument(

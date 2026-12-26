@@ -84,8 +84,16 @@ no basis sets, no Gaussian, GAMESS or ORCA, and pyscf stays the build-time WSL s
 D6 makes it. Strain is **local** — the pose against its own nearest minimum, not against a conformer
 search — so that it needs no search and cannot be moved by one; global strain is a later, separately
 labeled column. **Open-shell molecules are refused**, not run as singlets, and so are a molecule
-with implicit hydrogens, an element past radon, a run that did not converge and an optimization that
-ended above where it began. LigBoundConf 2.0 is the benchmark set, fetched into `samples/qm/` for
+with implicit hydrogens, an element past radon, a run that did not converge, an optimization that
+ended above where it began and, since 2026-12-25, **one that changed the molecule's bonds**
+(`chem/qm/intact.py`, with the user): in the gas phase GFN2 moves a zwitterion's proton across or
+takes the molecule apart and exits 0, so most zwitterions now get no gas-phase number rather than
+another molecule's. Measured in `docs/qm/x4-review.md` X4c: 9 of 10 gas-phase relaxations of five
+small amino acids changed the molecule and 0 of 10 in water, no strain that is still reported
+moved by anything (0.000000 kcal/mol over 450 ligands), and the bounds — 1.3× the covalent radii
+for a broken bond, 1.15× for a formed one — are measured against 9,064 real geometries, of which
+one is flagged. **X0's gate 5 was reworded for it** (with the user, 2026-12-25): its charge
+column is unchanged at 10 of 10 and its last column now says which four refuse to relax and why. LigBoundConf 2.0 is the benchmark set, fetched into `samples/qm/` for
 local measurement only; its dataset card states **Apache-2.0**, the original LigBoundConf it derives
 from (Tong & Zhao, *JCIM* 2021) states none that was found, and neither is committed or shipped
 either way. The code is shared (`chemsuite/chem/qm/`), both applications having a use for it from
@@ -146,6 +154,16 @@ puts the lowest point more than 30° from MMFF94's on 14 of 30 bonds. Which curv
 the plot's tooltip, a pane carrying no explanatory text of its own. **One thread**, as every
 GFN2 number in chemsuite is, so a pane's curve is the one the Strain column and the benchmark
 give on either machine.
+
+**The scan is offered in water as well as in the gas phase, and gas phase stays first** (X4c, with
+the user 2026-12-25). Strain's gas-phase rule exists so that a column can be read down; a torsion
+profile is read by itself, and it is where a gas-phase energy misleads most, since turning a bond
+is what makes and breaks an internal hydrogen bond. So **Scan with GFN2** opens a menu, In Gas
+Phase and In Water (ALPB through `run.Options.solvent`), and strain and conformer ranking stay as
+they were. It is one button with a menu, not two buttons, because the Browser's pane is narrow
+and shares the line with Fix Bad Torsions and Reset Angle. A profile's label carries its solvent
+(`gfn2.labeled`), and the two are kept side by side: with both, water is drawn over gas rather
+than over MMFF94, so that only the solvent differs between the curves.
 
 ### Atom names
 

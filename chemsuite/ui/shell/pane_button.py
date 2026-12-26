@@ -24,9 +24,11 @@ explaining when it would be.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QApplication, QToolButton
+from collections.abc import Callable, Collection, Mapping
 
-__all__ = ["offer"]
+from PySide6.QtWidgets import QApplication, QMenu, QToolButton
+
+__all__ = ["Choices", "offer"]
 
 
 def offer(text: str) -> QToolButton:
@@ -37,3 +39,28 @@ def offer(text: str) -> QToolButton:
     button.setFont(QApplication.font())  # macOS gives tool buttons a smaller one
     button.hide()
     return button
+
+
+class Choices:
+    """A flat button that opens a menu of *choices* (what each is, to its name), for an action
+    that can be done in more than one way: one button's width in a narrow pane, however many ways
+    there are. *chosen* is called with the choice picked."""
+
+    def __init__(
+        self, text: str, choices: Mapping[str, str], chosen: Callable[[str], None]
+    ) -> None:
+        # the arrow is part of the text: a style draws its own over the end of the words
+        self.button = offer(f"{text} ▾")
+        self.button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
+        self.button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.button)
+        self.actions = {choice: menu.addAction(name) for choice, name in choices.items()}
+        for choice, action in self.actions.items():
+            action.triggered.connect(lambda _on=False, choice=choice: chosen(choice))
+        self.button.setMenu(menu)
+
+    def show(self, available: Collection[str]) -> None:
+        """Offer only the choices in *available*; with none, the button goes."""
+        for choice, action in self.actions.items():
+            action.setVisible(choice in available)
+        self.button.setVisible(bool(available))

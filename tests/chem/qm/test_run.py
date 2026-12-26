@@ -113,6 +113,26 @@ def test_the_optimizer_moves_the_molecule_and_keeps_what_it_is(ethane, optimizer
     assert np.allclose(ethane.GetConformer().GetPositions(), before), "the input was moved"
 
 
+@pytest.mark.parametrize(("solvent", "said"), [("", True), ("water", False)])
+def test_a_molecule_xtb_took_apart_is_refused(ethane, tmp_path, solvent, said) -> None:
+    """xtb exits 0 with an energy when downhill leads through a reaction. The energy is another
+    molecule's, so it is refused, naming the bond; the gas phase is blamed only when it was one."""
+    program = fake_xtb(
+        tmp_path,
+        f"""
+        lines = Path("input.xyz").read_text().splitlines()
+        symbol, x, y, z = lines[2].split()
+        lines[2] = f"{{symbol}} {{float(x) + 40.0}} {{y}} {{z}}"
+        Path("xtbopt.xyz").write_text("\\n".join(lines) + "\\n")
+        print({BANNER!r}.format(energy=-42.5))
+        """,
+    )
+    with pytest.raises(QmError, match="another molecule's") as refused:
+        run.optimize(ethane, program, run.Options(solvent=solvent))
+    assert "C0–C1 broke" in str(refused.value)
+    assert ("gas phase" in str(refused.value)) is said
+
+
 def test_a_run_that_gave_up_reports_nothing(ethane, tmp_path) -> None:
     """xtb does not reliably exit non-zero when its SCF gives up, so what it printed is read."""
     program = fake_xtb(

@@ -279,6 +279,13 @@ against the real binary.
        run, for a pane with no `ToolContext` to ask), `ui/shell/pane_button.py` (the flat
        button, which was private to the Browser's pane) and the plot itself. A pane's job
        runner now forwards its options, so the scan can ask for the queue it needs.
+   - **X4c — the scan in water, and the reaction check** (built 2026-12-25): the button's menu
+     offers In Gas Phase and In Water (ALPB), and **every** `run.optimize` is read back against
+     the bonds that went in (`chem/qm/intact.py`), because a gas-phase relaxation reacts most
+     zwitterions and exits 0 with another molecule's energy. Measured in
+     [qm/x4-review.md](qm/x4-review.md) X4c, which also rechecked X0's frozen gates: no reported
+     number moved, and gate 5's wording was changed with the user. The reasons are in
+     [DECISIONS.md](DECISIONS.md).
 5. **X5 — tautomer and protomer energies** with ALPB solvation, feeding pKa and prepare. The least
    well established of the three payoffs in the literature, so it gets its own gates.
 
@@ -306,7 +313,8 @@ against the real binary.
 ## Answered by the user (2026-12-24)
 
 - **Gas phase, not ALPB water**, as strain's default — and not a field of the dialog either, so
-  that one document's strains can be read against each other. ALPB stays in `run.Options` for X5.
+  that one document's strains can be read against each other. ALPB stays in `run.Options` for X5,
+  and since 2026-12-25 is offered for torsion scans (X4c).
 - **The Download button sits in Settings ▸ External**, beside xtb's path, as REINVENT's priors do:
   the path, the version Test found, the broken-build warning and the download are then in one
   place, and the row had to exist in X1 anyway.

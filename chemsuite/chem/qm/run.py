@@ -53,7 +53,7 @@ from rdkit import Chem
 
 from chemsuite.core.jobs import CancelToken
 
-from . import molecule
+from . import intact, molecule
 from .errors import QmError
 from .program import Program
 
@@ -315,6 +315,9 @@ def optimize(
     so what it finds is the **nearest** minimum, not the global one — which is exactly what
     :mod:`.strain` wants of it.
 
+    A molecule whose bonds are not the ones that went in is refused (:mod:`.intact`): xtb follows
+    the energy downhill through a reaction as readily as through a rotation, and says nothing.
+
     With *constraints* some atoms are held: a relaxation that is not meant to find a minimum at
     all but to let part of the molecule settle (:mod:`.strain`'s preparation, and X4's scans).
     """
@@ -329,7 +332,14 @@ def optimize(
     geometry = done.geometry
     if not geometry.strip():
         raise QmError("xtb finished the optimization and wrote no geometry.")
-    return Result(_energy(done), geometry, elapsed), molecule.from_xyz(geometry, mol, conformer)
+    moved = molecule.from_xyz(geometry, mol, conformer)
+    if change := intact.changed(moved, conformer):
+        where = "" if settings.solvent else " in the gas phase, where opposite charges often react"
+        raise QmError(
+            f"xtb changed this molecule while relaxing it{where} ({change}), so the energy it "
+            "found is another molecule's."
+        )
+    return Result(_energy(done), geometry, elapsed), moved
 
 
 def _shared(prepared: molecule.Input, settings: Options) -> list[str]:

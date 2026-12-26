@@ -100,6 +100,30 @@ def test_the_profile_is_labeled_gfn2_and_read_on_the_histogram_s_circle(scanner)
     assert not math.isnan(profile.at(180.0))
 
 
+def test_a_scan_in_water_asks_every_point_for_it_and_says_so(tmp_path, monkeypatch) -> None:
+    """The settling relaxation too: a pose settled in the gas phase would start the walk from
+    another method's minimum."""
+    seen = []
+    real = gfn2.run.optimize
+
+    def spy(mol, program, options, *rest):
+        seen.append(options.arguments())
+        return real(mol, program, options, *rest)
+
+    monkeypatch.setattr(gfn2.run, "optimize", spy)
+    folder = tmp_path / "seen"
+    folder.mkdir()
+    mol = _mol("CCCC")
+    quad = torsions(mol)[0].quads[-1][0]
+    water = gfn2.run.Options(solvent=gfn2.WATER)
+    profile = gfn2.scan(
+        mol, quad, _counting(tmp_path, folder), points=4, both_ways=False, options=water
+    )
+    assert profile.method == "GFN2-xTB in water (ALPB)"
+    assert len(seen) == 5
+    assert all(args[args.index("--alpb") + 1] == "water" for args in seen)
+
+
 def test_each_point_holds_its_own_angle_through_a_file_xtb_would_read(tmp_path) -> None:
     """One ``dihedral:`` line a point, one-based, at the bin center the walk is visiting, and
     none at all on the free relaxation that settles the pose first."""

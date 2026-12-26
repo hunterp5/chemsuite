@@ -143,3 +143,36 @@ def test_the_real_xtb_scans_a_bond_and_finds_butane_s_barrier(real) -> None:
     assert profile.at(180.0) == pytest.approx(0.0, abs=0.5), "anti is the lowest point"
     assert 2.0 < profile.at(0.0) < 10.0, "syn-eclipsed is the barrier"
     assert profile.at(60.0) < profile.at(0.0), "gauche sits below eclipsed"
+
+
+@pytest.mark.slow
+def test_water_makes_an_internal_hydrogen_bond_cheaper_to_break(real) -> None:
+    """Protonated aminoethanol turned from gauche, where the ammonium holds the hydroxyl, to
+    anti, where it cannot: water screens the charge, so letting go costs clearly less in it."""
+    from rdkit.Chem import AllChem
+
+    from chemsuite.chem.torsions import gfn2
+    from chemsuite.chem.torsions.bonds import torsions
+
+    mol = Chem.AddHs(Chem.MolFromSmiles("[NH3+]CCO"))
+    assert AllChem.EmbedMolecule(mol, randomSeed=0xC0DE) == 0
+    (bond,) = torsions(mol)
+    gas, water = (
+        gfn2.for_torsion(
+            mol, bond, real, points=12, both_ways=False, options=run.Options(solvent=solvent)
+        )
+        for solvent in gfn2.SOLVENTS
+    )
+    assert water.method == "GFN2-xTB in water (ALPB)"
+    assert gas.at(180.0) - water.at(180.0) > 2.0
+
+
+@pytest.mark.slow
+def test_a_zwitterion_that_reacts_in_the_gas_phase_is_refused_and_is_not_in_water(real) -> None:
+    from rdkit.Chem import AllChem
+
+    glycine = Chem.AddHs(Chem.MolFromSmiles("[NH3+]CC(=O)[O-]"))
+    assert AllChem.EmbedMolecule(glycine, randomSeed=7) == 0
+    with pytest.raises(run.QmError, match="gas phase"):
+        run.optimize(glycine, real)
+    run.optimize(glycine, real, run.Options(solvent="water"))
