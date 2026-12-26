@@ -39,6 +39,48 @@ from .scatter import HIGHLIGHT, SPECIAL, brush
 from .spec import Hover, PlotSpec
 
 OUTLINE_UNTIL = 400  # bars are outlined only while there are few enough for it to be seen
+#: above this many bars each is thinner than a pixel, so they are drawn as lines rather than
+#: filled rectangles: filling a path of 50,000 rectangles takes Qt tens of seconds a frame, and
+#: drawing 50,000 separate lines still takes about a second
+LINES_ABOVE = 2_000
+#: the widest a plot is taken to be, in pixels: thin bars falling in one column become one line
+MOST_COLUMNS = 4_000
+
+
+def _bar_lines(
+    ranking: Ranking,
+    mask: np.ndarray,
+    window: tuple[float, float] | None = None,
+    columns: int = 0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """The bars of *mask* as one segment each, for ``connect="pairs"``.
+
+    *window* keeps only the ranks in view. With *columns*, the bars left are gathered into that
+    many columns across the window and each column becomes one segment, from the lowest value in
+    it to the highest. A screen cannot show more than one bar per pixel column, so the picture is
+    the same while the painting is bounded by the width of the plot, not by the compounds: the
+    window is read again whenever the view moves, so zooming in brings the single bars back.
+    """
+    ranks = ranking.ranks[mask].astype(float)
+    bottom, top = ranking.bottom[mask], ranking.top[mask]
+    low_edge, high_edge = window if window else (0.0, float(ranking.ranks[-1]))
+    if window is not None:
+        inside = (ranks >= low_edge - 1.0) & (ranks <= high_edge + 1.0)
+        ranks, bottom, top = ranks[inside], bottom[inside], top[inside]
+    if columns > 1 and len(ranks) > columns:
+        span = max(high_edge - low_edge, 1.0)
+        at = np.clip(((ranks - low_edge) / span * (columns - 1)).astype(np.int64), 0, columns - 1)
+        low = np.full(columns, np.inf)
+        high = np.full(columns, -np.inf)
+        np.minimum.at(low, at, np.minimum(bottom, top))
+        np.maximum.at(high, at, np.maximum(bottom, top))
+        held = np.isfinite(low)
+        ranks = low_edge + np.flatnonzero(held) / (columns - 1) * span
+        bottom, top = low[held], high[held]
+    x = np.repeat(ranks, 2)
+    y = np.empty(2 * len(ranks))
+    y[0::2], y[1::2] = bottom, top
+    return x, y
 
 
 def _bars(ranking: Ranking, mask: np.ndarray) -> QPainterPath:
@@ -65,6 +107,8 @@ class WaterfallRenderer:
         self.sections: list[Section] = []
         self.labels: list[str] = []  # a category per bar, when colored
         self._items: list = []
+        self._thin: list[tuple[np.ndarray, pg.PlotCurveItem]] = []  # bars gathered into columns
+        self._watching = False
         self._overlay: pg.PlotDataItem | None = None
         self._legend: PlotLegend | None = None
         self.whole: np.ndarray | None = None  # as ScatterRenderer.whole
@@ -74,7 +118,31 @@ class WaterfallRenderer:
     def legend(self) -> PlotLegend | None:
         return self._legend
 
+    def _columns(self) -> int:
+        """How many pixel columns the plot has to draw thin bars into."""
+        width = self.plot.getViewBox().boundingRect().width()
+        return int(min(max(width, 1.0), MOST_COLUMNS))
+
+    def _window(self) -> tuple[float, float]:
+        """The ranks in view, which is all of them until the plot is zoomed or panned."""
+        (low, high), _y = self.plot.getViewBox().viewRange()
+        return float(low), float(high)
+
+    def _view_moved(self, *_args) -> None:
+        """Gather the thin bars again for the ranks now in view."""
+        ranking = self.ranking
+        if ranking is None:
+            return
+        window, columns = self._window(), self._columns()
+        for mask, item in self._thin:
+            x, y = _bar_lines(ranking, mask, window, columns)
+            item.setData(x, y, connect="pairs")
+
     def clear(self) -> None:
+        if self._watching:
+            self.plot.getViewBox().sigRangeChanged.disconnect(self._view_moved)
+            self._watching = False
+        self._thin = []
         for item in (*self._items, self._overlay):
             if item is not None:
                 self.plot.removeItem(item)
@@ -112,15 +180,26 @@ class WaterfallRenderer:
         if ranking is None or not len(ranking):
             return
         outline = pg.mkPen(*ink().ground, 120) if len(ranking) <= OUTLINE_UNTIL else None
+        thin = len(ranking) > LINES_ABOVE
         for mask, rgb, label in self._groups(table, spec, oids):
             if not mask.any():
                 continue
-            item = pg.QtWidgets.QGraphicsPathItem(_bars(ranking, mask))
-            item.setBrush(brush(rgb, 210))
-            item.setPen(outline or pg.mkPen(None))
+            if thin:
+                # the view has not been ranged over the new bars yet, so the first picture
+                # covers the whole ranking; _view_moved narrows it as soon as it settles
+                x, y = _bar_lines(ranking, mask, None, self._columns())
+                item = pg.PlotCurveItem(x, y, connect="pairs", pen=pg.mkPen(rgb, width=1))
+                self._thin.append((mask, item))
+            else:
+                item = pg.QtWidgets.QGraphicsPathItem(_bars(ranking, mask))
+                item.setBrush(brush(rgb, 210))
+                item.setPen(outline or pg.mkPen(None))
             item.setToolTip(label or "")
             self.plot.addItem(item)
             self._items.append(item)
+        if self._thin and not self._watching:
+            self.plot.getViewBox().sigRangeChanged.connect(self._view_moved)
+            self._watching = True
         self._overlay = pg.PlotDataItem(
             [], [], pen=None, symbol="o", symbolSize=self.marker, symbolBrush=HIGHLIGHT
         )

@@ -1468,6 +1468,10 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 - **Color** (a text column) draws a curve per category, which is how two series' distributions compare.
 - Click to select the compound nearest the mouse; a box or a lasso takes the compounds inside it.
 
+Above a few thousand compounds each bar is thinner than a pixel, so the bars in a pixel column are
+drawn as one line from the lowest value in it to the highest; zooming in brings the single bars back.
+The picture is the same and a long waterfall stays as quick to pan as a scatter.
+
 **The Pie.** **Group by** divides the circle by a text column, one slice per value, clockwise from
 the top and largest first; each slice is labeled with its share. **Values** sizes the slices: left
 empty they are sized by the number of rows, or by the sum of a number column. A pie shows parts of a

@@ -1427,3 +1427,28 @@ def test_a_pie_draws_at_most_twelve_slices_and_puts_the_rest_in_other(data) -> N
     panel.set_spec(x="Series", y=None)
     labels = panel.renderer.slices.labels
     assert len(labels) <= MAX_SLICES + 1 and "Other" in labels
+
+
+def test_a_long_waterfall_draws_one_line_per_pixel_column_and_unpacks_when_zoomed(data) -> None:
+    """Filling a path of 50,000 bars took Qt 45 s a frame, so thin bars become lines gathered
+    into the plot's pixel columns — and come apart again as the view narrows."""
+    table = data.workspace.table
+    rows = 6_000
+    table.add_rows(
+        {
+            "ID": [f"W{i}" for i in range(rows)],
+            "pIC50": [f"{5 + (i % 100) / 50:.2f}" for i in range(rows)],
+        },
+        undoable=False,
+    )
+    panel = data.open_tool("waterfall")
+    panel.resize(600, 400)
+    panel.set_spec(y="pIC50")
+    assert panel.renderer._thin, "6,000 bars are drawn as lines, not as a filled path"
+    item = panel.renderer._thin[0][1]
+    gathered = len(item.getData()[0]) // 2
+    assert gathered <= panel.renderer._columns() < rows
+    panel.plot.getViewBox().setXRange(10, 40, padding=0)
+    drawn = set(item.getData()[0].astype(int))
+    assert set(range(10, 41)) <= drawn  # zoomed in: every single bar has its own line again
+    assert max(drawn) < 60  # and the rest of the ranking is left out of the picture
