@@ -26,6 +26,8 @@ from chemsuite.apps.table.plotdata.style import DEFAULT_MAP
 
 Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
+MATRIX = "matrix"  # the Scatter Matrix kind (``matrix.ScatterMatrix``)
+MATRIX_COLUMNS = 8  # the most it draws
 HEATMAP = "heatmap"  # the Heatmap kind (``heatmap.HeatmapRenderer``)
 OBSPRED = "obspred"  # Observed vs Predicted (``obspred.ObsPredRenderer``)
 
@@ -98,13 +100,14 @@ class PlotSpec:
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
-    columns: tuple[str, ...] = ()  # radar: the axes; heatmap: the columns drawn
+    columns: tuple[str, ...] = ()  # radar: the axes; heatmap, matrix: the columns
     heat_cluster: str = "none"  # heatmap: a key of plotdata.heatmap.CLUSTERS
     heat_scaling: str = "none"  # heatmap: a key of plotdata.heatmap.SCALINGS
     heat_linkage: str = "average"  # heatmap: a key of plotdata.heatmap.LINKAGES
     row_labels: str | None = None  # heatmap: a text column naming the rows
     box_shape: str = "box"  # box: a key of box.SHAPES
     box_points: str = "strip"  # box: a key of box.POINTS
+    correlation: str = "pearson"  # matrix: a key of statistics.columns.CORRELATION_METHODS
     bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
     z: str | None = None  # 3D: the third axis (the landscape's height)
     drop: bool = False  # 3D scatter: lines from each point down to the floor

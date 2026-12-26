@@ -118,7 +118,8 @@ class ScatterRenderer:
         self._overlay.setZValue(10)
         self._fit_lines: list = []  # the curves, and their bands
         self.errors = ErrorBars(plot)
-        self.point_size = POINT_SIZE
+        self.marker = POINT_SIZE  # a point's size without a Size column, in pixels
+        self.point_size = self.marker
         self._guide_items: list = []
         self._color_codes: np.ndarray | None = None
         self.spec = PlotSpec()
@@ -222,7 +223,7 @@ class ScatterRenderer:
         """The points at :attr:`x`, :attr:`y` (of :attr:`oids`), colored and sized by *spec*,
         then the selection overlay."""
         n = len(self.oids)
-        self.point_size = REPLICATE_SIZE if self._averaged else POINT_SIZE
+        self.point_size = REPLICATE_SIZE if self._averaged else self.marker
         self.sizes = (
             marker_sizes(numbers(table, spec.size, self.oids), *spec.point_sizes, *spec.size_range)
             if spec.size

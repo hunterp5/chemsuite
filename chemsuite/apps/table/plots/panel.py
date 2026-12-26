@@ -83,13 +83,15 @@ from .heatmap import HeatmapRenderer
 from .kind_rows import CONSTELLATION, KINDS, KINDS_3D
 from .live_resize import LivePlotWidget
 from .log_axis import PlotAxis
+from .matrix import ScatterMatrix
 from .obspred import ObsPredRenderer
+from .pane_grid import PaneGrid
 from .point_labels import PointLabels
 from .radar import RadarRenderer
 from .references import ReferenceLines
 from .renderers import RENDERERS
 from .right_axis import RightAxis
-from .spec import DOSE, HEATMAP, OBSPRED, Hover, PlotSpec
+from .spec import DOSE, HEATMAP, MATRIX, OBSPRED, Hover, PlotSpec
 from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
 from .theme_ink import paint_axes, plot_ink, saved_on_paper
 from .trellis import Trellis
@@ -231,6 +233,7 @@ class PlotPanel(ToolPanel):
         self.scene3d = None
         #: the panes of a split plot, made when one is first drawn
         self.trellis: Trellis | None = None
+        self.matrix: ScatterMatrix | None = None  # and the scatter matrix
         self._camera: dict | None = None  # a saved camera, applied when the view is made
         self.pinned = PinnedCards(self.stack, self._data_to_widget)
         self._following = True  # the view fits the data until the user pans or zooms
@@ -292,7 +295,12 @@ class PlotPanel(ToolPanel):
 
     def is_split(self) -> bool:
         """Whether a pane per value of a column is drawn, not one plot."""
-        return self.trellis is not None and self.stack.currentWidget() is self.trellis
+        return self.trellis is not None and self.grid() is self.trellis
+
+    def grid(self) -> PaneGrid | None:
+        """The page of several plots that is shown, if one is: a split plot or a matrix."""
+        page = self.stack.currentWidget()
+        return page if isinstance(page, PaneGrid) else None
 
     def set_spec(self, **values) -> None:
         """Set controls by name (:data:`STATE_KEYS`, and ``camera``); redraw now."""
@@ -324,8 +332,9 @@ class PlotPanel(ToolPanel):
 
     def set_mode(self, mode: str) -> None:
         self.view_box.set_mode(mode)
-        if self.trellis is not None:
-            self.trellis.set_mode(mode)
+        for page in (self.trellis, self.matrix):
+            if page is not None:
+                page.set_mode(mode)
         if self.view3d is not None:
             self.view3d.mode = mode
         if not self.mode_buttons[mode].isChecked():
@@ -337,19 +346,20 @@ class PlotPanel(ToolPanel):
         self._apply_palette()
         spec = self.spec()
         three = spec.kind in KINDS_3D and self._ensure_3d()
-        split = spec.split is not None
-        self._show_page(self.view3d if three else self._ensure_trellis() if split else None)
-        if self.trellis is not None and not split:
-            self.trellis.clear()
-        if split or three:
+        self._show_page(self.view3d if three else self._ensure_grid(spec))
+        grid = self.grid()
+        for page in (self.trellis, self.matrix):
+            if page is not None and page is not grid:
+                page.clear()
+        if grid is not None or three:
             self.labels.clear()
-        if split:
+        if grid is not None:
             if self.renderer is not None:
                 self.renderer.clear()
                 self.renderer = None
             colors = plot_ink(self, spec.background)
-            draw = DRAWN_BY[spec.kind]
-            self.summary.setText(self.trellis.build(self.table, spec, self.oids(), draw, colors))
+            draw = DRAWN_BY.get(spec.kind)
+            self.summary.setText(grid.build(self.table, spec, self.oids(), draw, colors))
         elif three:
             if self.renderer is not None:  # leave nothing of a 2D kind behind
                 self.renderer.clear()
@@ -372,7 +382,7 @@ class PlotPanel(ToolPanel):
             self._last_axes = axes
             if not moved_in_3d:
                 self.reset_view()
-        elif self._following and not three and not split and _typed(spec):
+        elif self._following and not three and grid is None and _typed(spec):
             fit_view(self.plot, spec, self.renderer)  # an end that follows the data moved
         self.titleChanged.emit(self.title())
 
@@ -440,21 +450,31 @@ class PlotPanel(ToolPanel):
 
     def _active(self):
         """What draws the current kind: a 2D renderer or the 3D scene."""
-        if self.is_split():
-            return self.trellis
+        if (grid := self.grid()) is not None:
+            return grid
         return self.scene3d if self.is_3d() and self.scene3d is not None else self.renderer
 
-    def _ensure_trellis(self) -> Trellis:
-        """The panes' page, made the first time a plot is split."""
+    def _ensure_grid(self, spec: PlotSpec) -> PaneGrid | None:
+        """The page *spec* is drawn on, made the first time one is; None for one plot."""
+        if spec.kind == MATRIX:
+            if self.matrix is None:
+                self.matrix = ScatterMatrix()
+                self._add_page(self.matrix)
+            return self.matrix
+        if spec.split is None:
+            return None
         if self.trellis is None:
             self.trellis = Trellis()
-            self.trellis.setFrameShape(QFrame.Shape.NoFrame)
-            self.trellis.set_mode(self.view_box.mode)
-            self.stack.addWidget(self.trellis)
-            self.trellis.chosen.connect(self._select)
-            self.trellis.hovered.connect(self._on_hover_split)
-            self.trellis.moved.connect(self.update_pinned)
+            self._add_page(self.trellis)
         return self.trellis
+
+    def _add_page(self, page: PaneGrid) -> None:
+        page.setFrameShape(QFrame.Shape.NoFrame)
+        page.set_mode(self.view_box.mode)
+        self.stack.addWidget(page)
+        page.chosen.connect(self._select)
+        page.hovered.connect(self._on_hover_split)
+        page.moved.connect(self.update_pinned)
 
     def _ensure_3d(self) -> bool:
         """Make the GPU view the first time a 3D kind is shown; False when 3D cannot draw."""
@@ -585,8 +605,8 @@ class PlotPanel(ToolPanel):
         if self.is_3d() and self.view3d is not None:
             self.view3d.reset_camera()
             return
-        if self.is_split():
-            self.trellis.reset_view()
+        if (grid := self.grid()) is not None:
+            grid.reset_view()
             return
         self._following = True
         fit_view(self.plot, self.spec(), self.renderer)
@@ -774,7 +794,7 @@ class PlotPanel(ToolPanel):
 
     def _data_to_widget(self, x: float, y: float) -> QPointF:
         if (
-            self.is_3d() or self.is_split()
+            self.is_3d() or self.grid() is not None
         ):  # these cards are placed at their points' screen pixels already
             return QPointF(x, y)
         scene = self.view_box.mapViewToScene(QPointF(x, y))
@@ -788,14 +808,14 @@ class PlotPanel(ToolPanel):
             not hasattr(self, "pinned")
             or renderer is None
             or not self.card_options.pinning
-            or not (three or renderer is self.trellis or hasattr(renderer, "x"))
+            or not (three or isinstance(renderer, PaneGrid) or hasattr(renderer, "x"))
             or not len(self.selection)
         ):
             if hasattr(self, "pinned"):
                 self.pinned.clear()
             return
-        if renderer is self.trellis:
-            self._pin(self.trellis.points_of(self.selection.as_array()))
+        if isinstance(renderer, PaneGrid):
+            self._pin(renderer.points_of(self.selection.as_array()))
             return
         mask = np.isin(renderer.oids, self.selection.as_array())
         if three:  # where the points are on screen; behind the camera: no card
@@ -851,8 +871,8 @@ class PlotPanel(ToolPanel):
 
     def _figure(self) -> tuple[pg.GraphicsWidget, pg.GraphicsView]:
         """The 2D drawing, one plot or split, and the view it is in."""
-        if self.is_split():
-            return self.trellis.canvas, self.trellis
+        if (grid := self.grid()) is not None:
+            return grid.canvas, grid
         return self.plot, self.plot_widget
 
     def export(self, path: Path, output: Output | None = None) -> bool:
@@ -898,7 +918,8 @@ class PlotPanel(ToolPanel):
 
     def _place_labels(self) -> None:
         """Place the points' labels now: they wait for a moment of quiet otherwise."""
-        panes = self.trellis.panes if self.is_split() else ()
+        grid = self.grid()
+        panes = grid.panes if grid is not None else ()
         for labels in [pane.labels for pane in panes] or [self.labels]:
             labels.place()
 

@@ -51,6 +51,7 @@ from .gtm import DENSITY, gtm_maps
 from .kind_controls import (
     make_box_controls,
     make_constellation_controls,
+    make_correlation,
     make_gtm_controls,
     make_heat_controls,
 )
@@ -72,7 +73,7 @@ from .kind_rows import (
 from .references_dialog import ReferencesButton
 from .scale_controls import RangeEdit, gradient_icon, side_by_side
 from .series_controls import can_shape, make_series_controls
-from .spec import BARRED, DOSE, HEATMAP, OBSPRED, SHARED_Y, PlotSpec
+from .spec import BARRED, DOSE, HEATMAP, MATRIX, OBSPRED, SHARED_Y, PlotSpec
 from .split_controls import can_split, make_split_controls
 from .template_button import TemplateButton
 
@@ -137,6 +138,7 @@ STATE_KEYS = (
     "bands",
     "box_shape",
     "box_points",
+    "correlation",
     "shape",
     "label_column",
     "labels_selected",
@@ -246,6 +248,7 @@ class PlotControls(QObject):
             ("Points", self.boxes.box_points),
             ("Summary", self.aggregate),
             ("Axes", self.axes_button),
+            ("Correlation", self.correlation),
             ("Cluster", self.heat_cluster),
             ("Linkage", self.heat_linkage),
             ("Scaling", self.heat_scaling),
@@ -306,7 +309,7 @@ class PlotControls(QObject):
             spin.valueChanged.connect(self.changed)
         self.singletons.toggled.connect(self.changed)
         named = (self.gtm_map, self.gtm_value, self.heat_linkage, self.heat_scaling)
-        for combo in (*named, self.boxes.box_shape, self.boxes.box_points):
+        for combo in (*named, self.boxes.box_shape, self.boxes.box_points, self.correlation):
             combo.currentIndexChanged.connect(self.changed)
         self.row_labels.currentIndexChanged.connect(self.changed)
         self.heat_cluster.currentIndexChanged.connect(self._column_changed)  # Linkage shows
@@ -386,7 +389,7 @@ class PlotControls(QObject):
         self.heat_cluster, self.heat_linkage = heat.heat_cluster, heat.heat_linkage
         self.heat_scaling, self.row_labels = heat.heat_scaling, heat.row_labels
         self.gtm_map, self.gtm_value = gtm.gtm_map, gtm.gtm_value
-        self.boxes = make_box_controls()
+        self.boxes, self.correlation = make_box_controls(), make_correlation()
 
     def fill_maps(self) -> None:
         """The document's maps, the newest chosen when the current one is gone."""
@@ -465,6 +468,7 @@ class PlotControls(QObject):
             self.axes_button,
             self.boxes.box_shape,
             self.boxes.box_points,
+            self.correlation,
             self.bands,
             *self.series.combos,
             self.series.more_y,
@@ -499,7 +503,7 @@ class PlotControls(QObject):
             y_label="" if guide else self.y_label.text().strip(),
             z_label=self.z_label.text().strip(),
             right_label=self.right_label.text().strip(),
-            x=x if kind not in ("radar", DOSE, HEATMAP, *STRUCTURED) else None,
+            x=x if kind not in ("radar", DOSE, HEATMAP, MATRIX, *STRUCTURED) else None,
             y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
             more_y=tuple(more),
             right_y=tuple(right),
@@ -519,7 +523,7 @@ class PlotControls(QObject):
             curve=self.curve.currentData() if kind == "histogram" and not log_x else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
-            columns=tuple(self.axes_button.names) if kind in ("radar", HEATMAP) else (),
+            columns=tuple(self.axes_button.names) if kind in ("radar", HEATMAP, MATRIX) else (),
             z=chosen(self.z) if kind in KINDS_3D else None,
             drop=self.drop.isChecked() and kind == "scatter3d",
             cmap=self.cmap.currentData(),
@@ -553,6 +557,7 @@ class PlotControls(QObject):
             bands=self.bands.isChecked(),
             box_shape=self.boxes.box_shape.currentData(),
             box_points=self.boxes.box_points.currentData(),
+            correlation=self.correlation.currentData(),
             shape=chosen(self.series.shape) if can_shape(kind) else None,
             label_column=chosen(self.series.label) if can_shape(kind) else None,
             labels_selected=self.series.selected_only.isChecked(),
@@ -635,6 +640,7 @@ class PlotControls(QObject):
             "bands": self.bands.isChecked(),
             "box_shape": spec.box_shape,
             "box_points": spec.box_points,
+            "correlation": spec.correlation,
             "shape": chosen(self.series.shape),
             "label_column": chosen(self.series.label),
             "labels_selected": self.series.selected_only.isChecked(),
@@ -668,7 +674,7 @@ class PlotControls(QObject):
             pick["fingerprint"], pick["gtm_map"] = self.fingerprint, self.gtm_map
             pick["network_fingerprint"] = self.network_fingerprint
             pick["heat_cluster"], pick["heat_linkage"] = self.heat_cluster, self.heat_linkage
-            pick["heat_scaling"] = self.heat_scaling
+            pick["heat_scaling"], pick["correlation"] = self.heat_scaling, self.correlation
             pick["box_shape"], pick["box_points"] = self.boxes.box_shape, self.boxes.box_points
             checks = {"fit_band": self.fits.band}
             checks["labels_selected"] = self.series.selected_only

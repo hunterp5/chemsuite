@@ -346,6 +346,7 @@ class DensityRenderer:
         self._overlay.setZValue(10)
         self._bar: pg.ColorBarItem | None = None
         self.whole: np.ndarray | None = None  # as ScatterRenderer.whole
+        self.marker = POINT_SIZE  # a selected point's
 
     def shade_to(self, densest: float) -> None:
         """Shade the counts from 1 to *densest*, the most in any pane of a split plot."""
@@ -399,7 +400,7 @@ class DensityRenderer:
             if len(chosen) and len(self.oids)
             else np.zeros(len(self.oids), bool)
         )
-        self._overlay.setData(x=self.x[mask], y=self.y[mask], size=POINT_SIZE)
+        self._overlay.setData(x=self.x[mask], y=self.y[mask], size=self.marker)
 
     def hit_box(self, x0: float, y0: float, x1: float, y1: float) -> np.ndarray:
         return self.oids[box_mask(self.x, self.y, x0, x1, y0, y1)]

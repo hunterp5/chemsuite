@@ -1361,6 +1361,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Bar Chart** | The mean, median, sum, minimum or maximum of a number column per group, or the row count, with optional ± SD error bars. |
 | **Box Plot** | The spread of a number column per group, as boxes or violins, with a point per row (see below). |
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
+| **Scatter Matrix** | Several number columns against each other: scatters, histograms and correlations (see below). |
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (center: lowest, rim: highest). Shows the mean of the plotted rows in gray, and each selected row (up to 12) in its own color. |
 | **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the table's current row (the first 12 plotted when there is none). Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
 | **Heatmap** | The plotted rows × the chosen number columns (**Columns**; Plot ▸ Heatmap starts with the first 12) as colored cells: an assay panel or a selectivity profile at a glance. Blank cells are light gray, and rows with no value in any chosen column are left out. **Cluster** orders the rows, the columns or both by hierarchical clustering (Euclidean distance; **Linkage** Average, Complete or Ward) and draws the trees beside them; blank cells take their column's mean for clustering only, and more than 5,000 rows keep the table's order. **Scaling** puts each column on its own scale before it is colored (None, the default, for columns in the same units; Z-score, Min-max or Robust otherwise). **Row labels** names the rows (up to 60 rows), and the color bar beside the plot gives the scale. Click, box and lasso select rows, which are marked at the left edge; hovering a cell shows its value. Grayed out with fewer than two number columns. |
@@ -1384,6 +1385,18 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
   would overlap, and **None** leaves them out. A swarm is laid out for the plot's size, and again after
   you resize it; zooming does not move the points. In a group too crowded for its room, points overlap.
 - With **None**, click a box or a violin to select its group's rows. The selected rows are still marked.
+
+**Scatter Matrix.** Each number column under **Columns** (2 to 8; a new plot starts with the first 5)
+gets a row and a column of cells:
+
+- On the diagonal is the column's histogram, below it a scatter of each pair, and above it the pair's
+  correlation on a tint from blue (−1) to red (+1). **Correlation** is Pearson r or Spearman ρ, on the
+  rows with both values; hover over a cell for that number of rows.
+- Click, box and lasso work in any scatter or histogram, and the selection shows in all of them.
+- Panning or zooming a cell moves its row and its column with it. **Reset View** shows all the data again.
+- **Color** colors the points by a column. Past 150,000 points over all the scatters (for example 15,000
+  rows with 5 columns) they are shaded by how many points fall together, as in Density, and **Color**
+  has no effect. Selecting works the same.
 
 **Switching plots.** The cog's **Plot** list holds every kind, 2D and 3D. Changing it redraws
 in the same pane: the columns you chose, the title, the point cards and the selection carry
@@ -2362,6 +2375,10 @@ it — a strain *energy*, never a ΔG — and it is never negative.
   tighter costs more time for a strain that moves very little. The method and the solvent are
   deliberately not settings — every strain is GFN2 in the gas phase, so the column can be read
   down.
+- **Most zwitterions get no strain.** With no water to hold them apart, opposite charges react as
+  the molecule relaxes: the ammonium's proton crosses to the carboxylate, or a bond breaks. The
+  energy is then another molecule's, so the row is refused with the bonds that changed rather
+  than given a number. Rank Conformers refuses such a conformer for the same reason.
 - **Hydrogens are added where a row has none**, which an SD file of crystal poses usually is,
   and the message counts those rows. They are placed on the geometry and settle with the heavy
   atoms held, so the shape being measured does not move; a strain measured on hydrogens
@@ -2701,9 +2718,10 @@ away until one is drawn again.
   MMFF94's curve and every other GFN2 number in chemsuite are. **In Water** runs the same scan
   in xtb's implicit water (ALPB), at every angle and in the relaxation before the first. Ask for
   it where the molecule is charged or can fold onto itself: with nothing around to screen them,
-  a gas-phase curve exaggerates internal hydrogen bonds and the pull between charges. **Always
-  use In Water for a zwitterion** (an amino acid, say): in the gas phase the proton can jump from
-  the ammonium to the carboxylate, and the curve is then another molecule's. It is a
+  a gas-phase curve exaggerates internal hydrogen bonds and the pull between charges. **Use
+  In Water for a zwitterion** (an amino acid, say): in the gas phase the ammonium's proton usually
+  crosses to the carboxylate, and chemsuite then refuses the scan, naming the bonds that changed,
+  because the curve would be another molecule's. It is a
   continuum, not water molecules, so a water bridging two groups is not in it. A bond can have
   both curves, each scanned as its own job: water is then drawn solid and the gas phase faint
   and dashed under it, in place of the force field's. Each choice leaves the menu once the bond

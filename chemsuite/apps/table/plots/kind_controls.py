@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox
 
 from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
+from chemsuite.apps.table.statistics.columns import CORRELATION_METHODS
 from chemsuite.ui.widgets.flow_layout import compact
 
 from .box import POINTS, SHAPES
@@ -132,6 +133,17 @@ def make_box_controls() -> BoxControls:
         "scatters them. With None, click a box or violin to select its rows"
     )
     return BoxControls(box_shape, box_points)
+
+
+def make_correlation() -> QComboBox:
+    combo = QComboBox()
+    for key, title in CORRELATION_METHODS.items():
+        combo.addItem(title, key)
+    combo.setToolTip(
+        "The correlation written above the diagonal. Pearson: how close to a straight line; "
+        "Spearman: how steadily one rises with the other"
+    )
+    return combo
 
 
 @dataclass(frozen=True)

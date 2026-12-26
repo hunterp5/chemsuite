@@ -30,7 +30,7 @@ from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .gtm import DENSITY, GTM
 from .references_dialog import can_reference
 from .series_controls import can_shape
-from .spec import DOSE, HEATMAP, LOG_AXES, OBSPRED, SET_AXES
+from .spec import DOSE, HEATMAP, LOG_AXES, MATRIX, MATRIX_COLUMNS, OBSPRED, SET_AXES
 
 if TYPE_CHECKING:
     from .controls import PlotControls
@@ -43,6 +43,7 @@ KINDS = {
     "bar": "Bar Chart",
     "box": "Box Plot",
     "density": "Density",
+    MATRIX: "Scatter Matrix",
     "radar": "Radar",
     DOSE: "Dose-Response",
     HEATMAP: "Heatmap",
@@ -63,7 +64,7 @@ MEDCHEM = tuple(GUIDES)
 XY_KINDS = ("scatter", "line", "density", OBSPRED, *KINDS_3D)
 CONSTELLATION = "constellation"
 #: kinds coloring their points by a column
-COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
+COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED, MATRIX)
 #: kinds sizing their points by a column
 SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds drawn from a structure column
@@ -72,6 +73,15 @@ STRUCTURED = (CONSTELLATION, *GRAPH_KINDS)
 MAPPED = ("density", "landscape", GTM, HEATMAP)
 #: the most columns a new heatmap starts with
 HEATMAP_COLUMNS = 12
+#: and a new scatter matrix
+MATRIX_START = 5
+#: what the kinds with a list of columns do with them
+COLUMN_TIPS = {
+    "radar": "The number columns drawn as spokes (at least three)",
+    HEATMAP: "The number columns drawn, left to right in the order ticked",
+    MATRIX: f"The number columns drawn against each other (2 to {MATRIX_COLUMNS}), in the order "
+    "ticked",
+}
 #: the row names a new heatmap picks, if the table has one of them
 ROW_LABELS = ("ID", "Name", "Compound")
 
@@ -104,6 +114,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         "box": [NONE, *texts],  # the grouping column (optional)
         "radar": [],
         DOSE: [],
+        MATRIX: [],
         HEATMAP: [],
         OBSPRED: numbers,
         "scatter3d": numbers,
@@ -154,6 +165,8 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
     axes = [a for a in controls.axes_button.names if a in numbers]
     if kind == HEATMAP and (initial or not axes):
         axes = numbers[:HEATMAP_COLUMNS]
+    elif kind == MATRIX and (initial or len(axes) < 2):
+        axes = numbers[:MATRIX_START]
     elif initial or (kind == "radar" and len(axes) < 3):
         axes = axes if len(axes) >= 3 else numbers[:6]
     controls.axes_button.set_names(axes)
@@ -176,6 +189,7 @@ def show_rows(controls: PlotControls) -> None:
         ),
         "radar": (controls.axes_button,),
         DOSE: (),
+        MATRIX: (controls.axes_button, controls.correlation, controls.color),
         HEATMAP: _heat_rows(controls),
         OBSPRED: (controls.x, controls.y, controls.color, controls.size, controls.bands),
         "scatter3d": (
@@ -235,7 +249,7 @@ def show_rows(controls: PlotControls) -> None:
     shown += (controls.color_range,) if numbered or kind == HEATMAP else ()
     shown += (controls.size_range, controls.point_sizes) if sized else ()
     shown += (controls.core_summary,) if numbered and kind == CONSTELLATION else ()
-    if kind not in ("radar", HEATMAP, *GRAPH_KINDS, GTM, *MEDCHEM):  # none, or fixed
+    if kind not in ("radar", HEATMAP, MATRIX, *GRAPH_KINDS, GTM, *MEDCHEM):  # none, or fixed
         shown += (controls.x_label, controls.y_label)
     shown += (controls.right_label,) if several and controls.series.right_y.names else ()
     shown += (controls.z_label,) if kind in KINDS_3D else ()
@@ -259,12 +273,8 @@ def show_rows(controls: PlotControls) -> None:
     y_title = "pActivity:" if kind in MEDCHEM else "Y:"
     controls.labels[controls.y].setText("Values:" if kind in ("box", "bar") else y_title)
     controls.labels[controls.z].setText("Height:" if kind == "landscape" else "Z:")
-    controls.labels[controls.axes_button].setText("Columns:" if kind == HEATMAP else "Axes:")
-    controls.axes_button.setToolTip(
-        "The number columns drawn, left to right in the order ticked"
-        if kind == HEATMAP
-        else "The number columns drawn as spokes (at least three)"
-    )
+    controls.labels[controls.axes_button].setText("Axes:" if kind == "radar" else "Columns:")
+    controls.axes_button.setToolTip(COLUMN_TIPS.get(kind, COLUMN_TIPS["radar"]))
     controls.labels[controls.bins].setText("Grid:" if kind == "landscape" else "Bins:")
     controls.labels[controls.size_range].setText(
         "Compounds:" if kind == CONSTELLATION else "Size range:"

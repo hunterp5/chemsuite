@@ -162,9 +162,17 @@ TOOLS = [
         id="density",
         title="Density",
         menu=("Plot",),
-        separator_after=True,
         open=lambda ctx: _open(ctx, "density"),
         tip="Where tens of thousands of points crowd together: a 2D histogram of X and Y.",
+    ),
+    Tool(
+        id="matrix",
+        title="Scatter Matrix",
+        menu=("Plot",),
+        separator_after=True,
+        open=lambda ctx: _open(ctx, "matrix"),
+        needs=_needs_numbers,
+        tip="Several number columns against each other, with their histograms and correlations.",
     ),
     Tool(
         id="radar",
