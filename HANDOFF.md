@@ -188,7 +188,9 @@ to look at by hand is under "Owed by hand".
   keyboard (⌘B, ⌘Return, an input method), and Clean on a reaction that has them; a mechanism with
   lone pairs, arrows and fishhooks, then moving its atoms and dragging the arrows' handles; brackets
   and shapes from the two toolbar menus.
-- **ChemDraw:** open what K2 writes (`samples/chemdraw-check`, on the PC) in a real ChemDraw.
+- **ChemDraw:** run `python scripts/review/chemdraw_files.py` on either machine, open what it puts in
+  `samples/chemdraw-check` in a real ChemDraw and go through its `CHECKLIST.md`. It covers K2 and what
+  K6 has so far; K6's schemes wait on it.
 
 ## The two machines
 

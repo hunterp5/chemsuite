@@ -109,10 +109,10 @@ and a command line, which needs each tool's work separated from its dialog — s
 - **Clustering**: a cluster browser (a representative compound plus its members). Butina, k-means,
   hierarchical, sphere exclusion, Jarvis-Patrick, DBSCAN, HDBSCAN and scaffold clustering all ship.
 - **Documents**: Duplicate Document. The row menu's Duplicate copies rows, not the document.
-- **Sketcher** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md) §9): **K6** — text,
-  conditions, curved arrows, brackets, shapes, multi-step schemes — is in progress; schemes wait on
-  the K2 check. **K2 is built and not signed off**: nothing chemsuite writes has been
-  opened in a real ChemDraw yet (`samples/chemdraw-check`, on the PC). Later: HELM, R-group logic.
+- **Sketcher** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md) §9): **K6** has multi-step
+  schemes left, which wait on the ChemDraw check. **K2 is built and not signed off**: nothing chemsuite
+  writes has been opened in a real ChemDraw yet (`scripts/review/chemdraw_files.py` makes the files).
+  Later: HELM, R-group logic.
 - **Found, not fixed** (the current list is in `HANDOFF.md`): Select All after a column header stays
   in column mode; `scripts/screenshot.py` calls `window.edit_current_structure()`, which no longer
   exists; scrolling with ~50,000 scattered rows selected takes ~110 ms a page.

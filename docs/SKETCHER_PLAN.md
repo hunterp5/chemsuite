@@ -221,7 +221,7 @@ speed, publication output and annotation. The phases, in order:
 | K3 ✅ | Keyboard speed: ChemDraw's atom and bond keys, arrow-key movement, a shortcut sheet. | Done 2026-12-22: `chem/sketch/hotkeys.py`, `sketcher/hotspot.py` and `shortcuts.py`. Ten drugs are typed on one clicked bond in the tests, without the toolbar or the mouse. |
 | K4 ✅ | Publication output: ACS 1996 and custom styles, true-size SVG, PDF and PNG, color, bold and dashed bonds, align. | Done 2026-12-22 (see below). |
 | K5 ✅ | Structure checker, formula and mass, periodic table, user templates, reaction clean-up. | Done 2026-12-26 (see below). |
-| K6 | Text, conditions, curved arrows, brackets, shapes, multi-step schemes. | In progress. Saved beside the cell; schemes as CDXML ([DECISIONS.md](DECISIONS.md)). |
+| K6 | Text, conditions, curved arrows, brackets, shapes, multi-step schemes. | All but the schemes, which wait on the ChemDraw check. Saved beside the cell; schemes as CDXML ([DECISIONS.md](DECISIONS.md)). |
 
 **K2 in detail.** `chem/sketch/cdx.py` turns the binary form into the tree of the XML form and
 back; `chem/sketch/chemdraw.py` maps that tree to the drawing. Both are our own: RDKit's writer
