@@ -35,7 +35,7 @@ from chemsuite.apps.table.sar.constellation import SUMMARIES
 from .graph import NETWORK, TMAP
 from .gtm import GTM
 from .kind_rows import CONSTELLATION, KINDS
-from .spec import DISTRIBUTION, RANKING, WATERFALL, PlotSpec
+from .spec import DISTRIBUTION, PIE, RANKING, WATERFALL, PlotSpec
 
 
 def _both(spec: PlotSpec, how: str) -> str | None:
@@ -88,6 +88,9 @@ TITLES: dict[str, Callable[[PlotSpec], str | None]] = {
     "bar": _bar,
     "box": _box,
     WATERFALL: lambda spec: f"Waterfall: {spec.y}" if spec.y else None,
+    PIE: lambda spec: (
+        (f"{spec.y} by {spec.x}" if spec.y else f"Rows by {spec.x}") if spec.x else None
+    ),
     RANKING: lambda spec: (
         f"{CURVES[spec.ranking]}: {', '.join(spec.columns)}" if spec.columns else None
     ),

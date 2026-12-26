@@ -192,6 +192,13 @@ TOOLS = [
         tip="Several number columns against each other, with their histograms and correlations.",
     ),
     Tool(
+        id="pie",
+        title="Pie",
+        menu=("Plot",),
+        open=lambda ctx: _open(ctx, "pie"),
+        tip="The share each value of a column takes, as slices of a pie or a donut.",
+    ),
+    Tool(
         id="radar",
         title="Radar",
         menu=("Plot",),

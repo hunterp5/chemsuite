@@ -89,6 +89,7 @@ from .spec import (
     DOSE,
     OBSPRED,
     PARALLEL,
+    PIE,
     SHARED_Y,
     WATERFALL,
     PlotSpec,
@@ -115,6 +116,7 @@ STATE_KEYS = (
     "references",
     "color",
     "size",
+    "hole",
     "density_style",
     "bins",
     "fit",
@@ -276,6 +278,7 @@ class PlotControls(QObject):
             ("Error bars", self.series.error_bars),
             ("± column", self.series.error_column),
             ("Replicates", self.series.replicates),
+            ("Hole", self.hole),
             ("Style", self.density_style),
             ("Bins", self.bins),
             ("Curve", self.curve),
@@ -382,6 +385,7 @@ class PlotControls(QObject):
             combo.currentIndexChanged.connect(self._column_changed)
         for spin in (self.bins, self.small, self.large, self.min_compounds, self.core_percent):
             spin.valueChanged.connect(self.changed)
+        self.hole.valueChanged.connect(self.changed)
         for box in (
             self.errors,
             self.drop,
@@ -458,6 +462,10 @@ class PlotControls(QObject):
         self.stack = make_bar_stack()
         self.agreement = make_agreement()
         self.density_style = make_density_style()
+        self.hole = QSpinBox()
+        self.hole.setRange(0, 90)
+        self.hole.setSuffix(" %")
+        self.hole.setToolTip("The hole in the middle, as a share of the radius (0: a full pie)")
         self.ranks = make_ranking_controls()
         spread = make_distribution_controls()
         self.view, self.reference = spread.view, spread.reference
@@ -522,6 +530,7 @@ class PlotControls(QObject):
             self.stack,
             self.agreement,
             self.density_style,
+            self.hole,
             *self.ranks.combos,
             self.ranks.active_cutoff,
             self.view,
@@ -600,7 +609,9 @@ class PlotControls(QObject):
             z_label=self.z_label.text().strip(),
             right_label=self.right_label.text().strip(),
             x=x if kind not in (*COLUMN_KINDS, DOSE, *STRUCTURED) else None,
-            y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar", WATERFALL, DISTRIBUTION) else None,
+            y=y
+            if kind in (*XY_KINDS, *MEDCHEM, "box", "bar", WATERFALL, DISTRIBUTION, PIE)
+            else None,
             more_y=tuple(more),
             right_y=tuple(right),
             log_x=log_x,
@@ -609,6 +620,7 @@ class PlotControls(QObject):
             references=self.references.value(),
             color=chosen(self.color) if colored else None,
             size=chosen(self.size) if kind in SIZED else None,
+            hole=self.hole.value() if kind == PIE else 0,
             density_style=self.density_style.currentData(),
             bins=self.bins.value() or None
             if kind in ("histogram", "density", "landscape")
@@ -712,6 +724,7 @@ class PlotControls(QObject):
             "references": self.references.state(),
             "color": chosen(self.color) if spec.several else spec.color,
             "size": spec.size,
+            "hole": self.hole.value(),
             "density_style": self.density_style.currentData(),
             "bins": spec.bins,
             "fit": spec.fit,
@@ -822,6 +835,7 @@ class PlotControls(QObject):
             spins["neighbours"], spins["fit_degree"] = self.neighbors, self.fit_degree
             spins["network_neighbors"] = self.network_neighbors
             spins["split_panes"] = self.split.panes
+            spins["hole"] = self.hole
             setters = {
                 "bins": lambda v: self.bins.setValue(v if isinstance(v, int) else 0),
                 "columns": self.axes_button.set_names,

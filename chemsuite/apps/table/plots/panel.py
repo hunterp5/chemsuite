@@ -85,6 +85,7 @@ from .matrix import ScatterMatrix
 from .obspred import ObsPredRenderer
 from .pane_grid import PaneGrid
 from .parallel import ParallelRenderer
+from .pie import PieRenderer
 from .point_labels import PointLabels
 from .radar import RadarRenderer
 from .ranking import RankingRenderer
@@ -98,6 +99,7 @@ from .spec import (
     MATRIX,
     OBSPRED,
     PARALLEL,
+    PIE,
     RANKING,
     WATERFALL,
     Hover,
@@ -139,6 +141,7 @@ DRAWN_BY[OBSPRED] = ObsPredRenderer
 DRAWN_BY[WATERFALL] = WaterfallRenderer
 DRAWN_BY[DISTRIBUTION] = DistributionRenderer
 DRAWN_BY[RANKING] = RankingRenderer
+DRAWN_BY[PIE] = PieRenderer
 #: what finds the data of the kinds that are computed before they draw
 FOUND_BY: dict[str, type[Finder]] = {CONSTELLATION: CoreFinder, TMAP: GraphFinder}
 FOUND_BY[NETWORK] = GraphFinder

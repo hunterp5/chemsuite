@@ -1405,6 +1405,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Parallel Coordinates** | A line per compound across an axis per number column; brush ranges to select (see below). |
 | **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the table's current row (the first 12 plotted when there is none). Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
 | **Heatmap** | The plotted rows × the chosen number columns (**Columns**; Plot ▸ Heatmap starts with the first 12) as colored cells: an assay panel or a selectivity profile at a glance. Blank cells are light gray, and rows with no value in any chosen column are left out. **Cluster** orders the rows, the columns or both by hierarchical clustering (Euclidean distance; **Linkage** Average, Complete or Ward) and draws the trees beside them; blank cells take their column's mean for clustering only, and more than 5,000 rows keep the table's order. **Scaling** puts each column on its own scale before it is colored (None, the default, for columns in the same units; Z-score, Min-max or Robust otherwise). **Row labels** names the rows (up to 60 rows), and the color bar beside the plot gives the scale. Click, box and lasso select rows, which are marked at the left edge; hovering a cell shows its value. Grayed out with fewer than two number columns. |
+| **Pie** | The share each value of a column takes, as slices of a pie or a donut (see below). |
 | **Ranking Curves** | How well a score ranks the actives first: ROC, precision-recall or enrichment, one curve per score column, with ROC-AUC, EF1% and BEDROC (see below). |
 | **Observed vs Predicted** | A model's predictions (Y) against the measured values (X), on one range so the y = x line runs at 45°; or their residuals, or the two columns as a Bland-Altman plot (**View**, see below). Opened from Plot ▸ Observed vs Predicted, it picks the first **… Predicted** column, its target and its **… In Domain** column; the QSAR Models panel's **Plot** opens it on the current model. **Bands** shades ±0.5 and ±1 about y = x (log units, for a pActivity). The plot's corner gives n, R², RMSE and MAE. With an **In Domain** column as Color, the points are blue inside the applicability domain and orange outside it. Click, box and lasso select rows as on a Scatter. Grayed out with fewer than two number columns. |
 | **3D Scatter** | Three number columns in a cube you can turn, colored and sized by others (see below). |
@@ -1446,6 +1447,14 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
   Log-normal leaves out values at or below zero and counts them.
 - **Color** (a text column) draws a curve per category, which is how two series' distributions compare.
 - Click to select the compound nearest the mouse; a box or a lasso takes the compounds inside it.
+
+**The Pie.** **Group by** divides the circle by a text column, one slice per value, clockwise from
+the top and largest first; each slice is labeled with its share. **Values** sizes the slices: left
+empty they are sized by the number of rows, or by the sum of a number column. A pie shows parts of a
+whole, so a column that sums to a negative value in any group draws nothing and says why — use a Bar
+Chart for those. **Hole** opens the middle and makes it a donut. At most twelve slices are drawn and
+the rest share **Other**. Clicking a slice selects its rows, and hovering gives the share, the row
+count and the sum.
 
 **Density: cells, smooth or contours.** **Style** changes what is drawn over the same grid of counts
 (**Bins** sets the grid; Auto picks it from the number of points):
@@ -2526,7 +2535,9 @@ it — a strain *energy*, never a ΔG — and it is never negative.
 - **Hydrogens are added where a row has none**, which an SD file of crystal poses usually is,
   and the message counts those rows. They are placed on the geometry and settle with the heavy
   atoms held, so the shape being measured does not move; a strain measured on hydrogens
-  chemsuite placed is a slightly different claim from one measured as deposited.
+  chemsuite placed is a slightly different claim from one measured as deposited. For most ligands
+  the two agree to a hundredth of a kcal/mol, but **distrust a sugar or another molecule with several
+  free hydroxyls**: which way each one points is a guess, and it can be worth several kcal/mol.
 - **Read the number against its baseline, not against zero**: on 30 ligands as the PDB
   deposited them the median is about **7 kcal/mol**, and on poses docked with Vina about **12**.
 - A row xtb cannot do honestly is **refused by name** and counted while the rest are measured —
@@ -2555,7 +2566,9 @@ measures a geometry against its *own* nearest minimum; **Global Strain** measure
 
 The two are read side by side, and the second is never folded into the first. **A small local
 strain with a large global one is a reasonable geometry of the wrong conformer** — the pose is not
-bent, it is simply not the shape the molecule prefers.
+bent, it is simply not the shape the molecule prefers. Global strain is never smaller than local: where
+a pose relaxes to a minimum lower than any conformer's, that minimum is the best one known and there
+is no gap to add.
 
 - **Input:**
   - **Conformers:** the column to rank. Rows with no 3D structure are left blank and counted.
@@ -2716,9 +2729,11 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   (kcal/mol)** and **Torsion Strain** (statistical, as in [Torsion Strain](#torsion-strain);
   not an energy). It follows the view: click a line to show that conformer; stepping moves the
   highlight. Select several lines (Shift- or Ctrl-click; ⌘-click on macOS) to overlay just those. Click a
-  heading to sort; drag the boundary above the list to resize it. **The header tooltips name the
+  heading to sort, or **right-click a heading to hide or show columns**, which the document
+  remembers; drag the boundary above the list to resize it. **The header tooltips name the
   method the energies come from** — the force field the conformers were generated with, or
-  **GFN2-xTB** on a column written by [Rank Conformers](#rank-conformers).
+  **GFN2-xTB** on a column written by [Rank Conformers](#rank-conformers). A GFN2 energy is a total
+  one, tens of thousands of kcal/mol below zero, so it is ΔE that is worth reading there.
 - **Overlay Rows** draws every row being browsed at once (all, shown or selected, as
   **Browse Selected** and **Browse Visible** set; up to 200), as thin sticks, each at the
   conformer shown, or all of its conformers with **Overlay** on too. On a column written by

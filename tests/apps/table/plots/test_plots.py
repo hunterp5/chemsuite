@@ -16,10 +16,16 @@
 
 from __future__ import annotations
 
-import numpy as np
-import pytest
-from PySide6.QtCore import Qt
+import math
+import warnings
 
+import numpy as np
+import pyqtgraph as pg
+import pytest
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QImage, QPainter
+
+from chemsuite.apps.table.plotdata.pie import MAX_SLICES
 from tests.gui import destroy_now, gui
 
 pytestmark = gui
@@ -468,6 +474,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "references": [],
         "color": "Series",
         "size": None,
+        "hole": 0,
         "density_style": "cells",
         "bins": None,
         "fit": True,
@@ -1042,7 +1049,6 @@ def test_scatter_item_places_points_like_pyqtgraph(qtbot) -> None:
     """The quick path for points of one style gives each point the atlas entry pyqtgraph
     would; points with their own sizes take pyqtgraph's own path."""
     import numpy as np
-    import pyqtgraph as pg
 
     from chemsuite.apps.table.plots.scatter_item import ScatterItem
 
@@ -1312,3 +1318,112 @@ def test_density_contours_can_be_drawn_without_any_shading(data) -> None:
     assert ids(data, renderer.hit_box(250, 0, 450, 10)) == ["C", "D"]  # still selects the rows
     panel.set_spec(density_style="cells")
     assert panel.renderer._image is not None and not panel.renderer._contours
+
+
+def test_a_pie_divides_the_rows_into_slices(data) -> None:
+    panel = data.open_tool("pie")
+    panel.set_spec(x="Series", y=None, hole=0)
+    renderer = panel.renderer
+    drawn = renderer.slices
+    assert drawn.labels == ["x", "y", "z"]
+    assert drawn.shares.tolist() == pytest.approx([0.6, 0.2, 0.2])  # 3, 1 and 1 of 5 rows
+    assert panel.title() == "Rows by Series"
+    assert not panel.plot.getAxis("left").isVisible()  # a pie draws no axes
+    assert panel.plot.getViewBox().state["aspectLocked"]
+    # the first slice starts at the top and runs clockwise, so just right of 12 o'clock is "x"
+    assert ids(data, renderer.hit_point(0.2, 0.6, 1, 1)) == ["A", "C", "E"]
+    hover = renderer.hover(data.workspace.table, 0.2, 0.6, 1, 1)
+    assert hover.title == "x" and hover.lines[0] == "60.0% of the whole"
+
+
+def test_a_pie_can_be_sized_by_a_column_and_hollowed_into_a_donut(data) -> None:
+    panel = data.open_tool("pie")
+    panel.set_spec(x="Series", y="pIC50", hole=50)
+    renderer = panel.renderer
+    assert renderer.slices.values.tolist() == [21.0, 6.0, 8.0]  # x: 5 + 7 + 9
+    assert renderer.hit_point(0.1, 0.3, 1, 1).size == 0  # inside the hole: no slice
+    assert ids(data, renderer.hit_point(0.2, 0.8, 1, 1)) == ["A", "C", "E"]
+    assert panel.title() == "pIC50 by Series"
+    assert "sum of pIC50" in panel.summary.text()
+
+
+def test_a_pie_refuses_a_column_that_sums_to_a_negative_value(data) -> None:
+    table = data.workspace.table
+    table.add_column("Delta", ["1", "2", "3", "-4", "5"])  # series z sums to -4
+    panel = data.open_tool("pie")
+    panel.set_spec(x="Series", y="Delta")
+    assert "parts of a whole" in panel.summary.text()
+    assert not panel.renderer._items  # nothing is drawn rather than something that adds up wrong
+
+
+def test_a_pie_marks_the_slices_holding_the_selection(data) -> None:
+    panel = data.open_tool("pie")
+    panel.set_spec(x="Series", y=None)
+    data.workspace.selection.set([int(data.workspace.table.oids[1])], "test")  # B, series y
+    wedges = [i for i in panel.renderer._items if i.__class__.__name__ == "QGraphicsPathItem"]
+    assert [round(w.opacity(), 2) for w in wedges] == [0.5, 1.0, 0.5]
+
+
+def _paint(panel) -> list[warnings.WarningMessage]:
+    """Paint the plot for real and hand back what pyqtgraph complained about.
+
+    pyqtgraph catches whatever ``paint()`` raises and turns it into a ``RuntimeWarning``, so a
+    renderer can go quietly missing while every other test passes. Painting is how that is caught.
+    """
+    picture = QImage(240, 180, QImage.Format.Format_ARGB32)
+    picture.fill(0)
+    painter = QPainter(picture)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        panel.plot.scene().render(painter)
+    painter.end()
+    return [w for w in caught if issubclass(w.category, RuntimeWarning)]
+
+
+@pytest.mark.parametrize(
+    ("kind", "spec"),
+    [
+        ("distribution", {"y": "pIC50", "view": "cumulative"}),
+        ("distribution", {"y": "pIC50", "view": "qq"}),
+        ("waterfall", {"y": "pIC50"}),
+        ("pie", {"x": "Series"}),
+        ("density", {"x": "MW", "y": "pIC50", "density_style": "smooth_contours", "bins": 4}),
+        ("obspred", {"x": "MW", "y": "pIC50", "agreement": "bland"}),
+    ],
+)
+def test_the_new_kinds_paint_without_a_complaint(data, kind, spec) -> None:
+    panel = data.open_tool(kind)
+    panel.set_spec(**spec)
+    assert _paint(panel) == []
+
+
+def test_a_pie_draws_each_slice_where_its_label_is(data, qtbot) -> None:
+    """Qt's arcs count counterclockwise in a box whose y grows downward and the view flips it, so
+    the wedges came out mirrored: the pixels at each slice's own angle are read here."""
+    panel = data.open_tool("pie")
+    qtbot.addWidget(panel)
+    panel.resize(500, 500)
+    panel.set_spec(x="Series", y=None, legend=False, plot_title="")
+    renderer = panel.renderer
+    shot = panel.grab().toImage()
+    view = panel.plot.getViewBox()
+    wedges = zip(renderer.slices.starts, renderer.slices.spans, strict=True)
+    for code, (start, span) in enumerate(wedges):
+        middle = start + span / 2
+        point = view.mapViewToScene(QPointF(0.6 * math.cos(middle), 0.6 * math.sin(middle)))
+        pixel = shot.pixelColor(int(point.x()), int(point.y()))
+        wanted = renderer.colors[code]
+        over_white = [round(c * 220 / 255 + 35) for c in wanted]  # the wedges are 220 alpha
+        assert max(abs(a - b) for a, b in zip(pixel.getRgb()[:3], over_white, strict=True)) < 12, (
+            f"slice {renderer.slices.labels[code]} is not drawn at its own angle"
+        )
+
+
+def test_a_pie_draws_at_most_twelve_slices_and_puts_the_rest_in_other(data) -> None:
+    table = data.workspace.table
+    many = [f"S{i}" for i in range(20)]
+    table.add_rows({"ID": [f"X{i}" for i in range(20)], "Series": many}, undoable=False)
+    panel = data.open_tool("pie")
+    panel.set_spec(x="Series", y=None)
+    labels = panel.renderer.slices.labels
+    assert len(labels) <= MAX_SLICES + 1 and "Other" in labels

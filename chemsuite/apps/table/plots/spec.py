@@ -29,6 +29,7 @@ Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
 MATRIX = "matrix"  # the Scatter Matrix kind (``matrix.ScatterMatrix``)
 MATRIX_COLUMNS = 8  # the most it draws
+PIE = "pie"  # the Pie kind (``pie.PieRenderer``)
 RANKING = "ranking"  # the Ranking Curves kind (``ranking.RankingRenderer``)
 DISTRIBUTION = "distribution"  # the Distribution kind (``distribution.DistributionRenderer``)
 WATERFALL = "waterfall"  # the Waterfall kind (``waterfall.WaterfallRenderer``)
@@ -65,10 +66,10 @@ SET_AXES: dict[str, tuple[bool, bool]] = {
 #: the kinds that can be split into a pane per value of a column (besides the MedChem kinds)
 SPLIT_KINDS = (
     "scatter", "line", "histogram", "bar", "box", "density", "radar", WATERFALL, DISTRIBUTION,
-    DOSE, OBSPRED,
+    PIE, DOSE, OBSPRED,
 )  # fmt: skip
 #: the split kinds whose panes always share Y: no axes, or one y = x line
-SHARED_Y = ("radar", OBSPRED)
+SHARED_Y = ("radar", PIE, OBSPRED)
 MAX_PANES = 24
 #: the kinds whose points can take a shape by a column (besides the MedChem kinds)
 SHAPED = ("scatter", "line", OBSPRED)
@@ -105,6 +106,7 @@ class PlotSpec:
     error_bars: str | None = None  # scatter, line: a key of plotdata.replicates.ERROR_BARS
     error_column: str | None = None  # error bars "column": each row's own ± value
     replicates: str | None = None  # scatter error bars: rows sharing a value here (None: X)
+    hole: int = 0  # pie: the hole in its middle, as a percentage of the radius (0: a pie)
     density_style: str = "cells"  # density: a key of plotdata.contours.STYLES
     bins: int | None = None  # None: automatic
     fit: bool = False  # scatter: least-squares curve(s)

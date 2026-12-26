@@ -44,6 +44,7 @@ from .spec import (
     OBSPRED,
     PARALLEL,
     PARALLEL_COLUMNS,
+    PIE,
     RANKING,
     SET_AXES,
     WATERFALL,
@@ -61,6 +62,7 @@ KINDS = {
     "box": "Box Plot",
     WATERFALL: "Waterfall",
     DISTRIBUTION: "Distribution",
+    PIE: "Pie",
     RANKING: "Ranking Curves",
     "density": "Density",
     MATRIX: "Scatter Matrix",
@@ -143,6 +145,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         "histogram": groupable,
         "bar": texts or groupable,  # the grouping column
         "box": [NONE, *texts],  # the grouping column (optional)
+        PIE: texts or groupable,  # the column it is divided by
         WATERFALL: [],
         DISTRIBUTION: [],
         RANKING: [],
@@ -162,7 +165,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
     }[kind]
     lists = {
         controls.x: x_choices,
-        controls.y: [NONE, *numbers] if kind == "bar" else numbers,
+        controls.y: [NONE, *numbers] if kind in ("bar", PIE) else numbers,
         controls.z: numbers,
         controls.color: _color_choices(table, kind, numbers, texts),
         controls.structure: [n for n in table.column_names if table.kind(n) == STRUCTURE],
@@ -229,6 +232,7 @@ def show_rows(controls: PlotControls) -> None:
         WATERFALL: (controls.y, controls.color, controls.order, controls.baseline),
         DISTRIBUTION: _distribution_rows(controls),
         RANKING: _ranking_rows(controls),
+        PIE: (controls.x, controls.y, controls.hole),
         "radar": (controls.axes_button,),
         DOSE: (),
         MATRIX: (controls.axes_button, controls.correlation, controls.color),
@@ -319,9 +323,10 @@ def show_rows(controls: PlotControls) -> None:
     boxes += (controls.singletons, controls.split.free_y)
     for widget in (*boxes, controls.legend):
         controls.form.setRowVisible(widget, widget in shown)
-    controls.labels[controls.x].setText("Group by:" if kind in ("box", "bar") else "X:")
+    grouping = kind in ("box", "bar", PIE)
+    controls.labels[controls.x].setText("Group by:" if grouping else "X:")
     y_title = "pActivity:" if kind in MEDCHEM else "Y:"
-    values = kind in ("box", "bar", WATERFALL, DISTRIBUTION)
+    values = kind in ("box", "bar", WATERFALL, DISTRIBUTION, PIE)
     controls.labels[controls.y].setText("Values:" if values else y_title)
     controls.labels[controls.z].setText("Height:" if kind == "landscape" else "Z:")
     picked = {"radar": "Axes:", RANKING: "Scores:"}.get(kind, "Columns:")

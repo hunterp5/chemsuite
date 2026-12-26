@@ -45,7 +45,11 @@ from .spec import Hover, PlotSpec
 
 HOVER_RADIUS = 10.0
 POINT_SIZE = 5.0
-STEP = "steps-post"  # a cumulative curve rises at each value and stays flat between them
+# A cumulative curve rises at each value and stays flat until the next: pyqtgraph's "right" holds
+# each share rightwards from the value that reached it. Only "left", "right" and "center" are
+# drawn — any other name raises inside paint(), where pyqtgraph swallows it and the curve
+# silently goes missing, so test_a_cumulative_curve_really_paints paints one.
+STEP = "right"
 
 
 class DistributionRenderer:
