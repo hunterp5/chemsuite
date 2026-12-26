@@ -41,10 +41,16 @@ DOCKED, RESCORED = "docked", "rescored"
 #: the ``scoring`` of a run scored with MM/GBSA (``simulate.gbsa``), whose number is a ΔE and
 #: not an affinity. A saved name: it is written into documents, so it keeps its spelling.
 MMGBSA = "mmgbsa"
+#: the ``scoring`` of a run docked or rescored with gnina, whose affinity is gnina's
+#: ``minimizedAffinity`` and whose poses carry the network's two numbers besides. A saved name.
+GNINA = "gnina"
 #: what the score of such a run is called, and what every other run's is
 MMGBSA_SCORE, AFFINITY_SCORE = "MM/GBSA ΔE", "Affinity"
 #: what the strain column is called wherever it is shown (the panel, the clipboard, the table)
 STRAIN_SCORE = "Strain"
+#: gnina's two numbers, as its own SD tags spell them, wherever they are shown. Both are
+#: **higher is better**, against the affinity beside them, which is lower is better.
+CNN_SCORE, CNN_AFFINITY = "CNNscore", "CNNaffinity"
 #: what the run's label calls each scoring. Vina's own names are its spelling; MM/GBSA's saved
 #: name is not how it is written.
 SCORING_NAMES = {MMGBSA: "MM/GBSA"}
@@ -120,6 +126,14 @@ def _number(value: Any, fallback: float = 0.0) -> float:
     return fallback
 
 
+def _maybe_number(value: Any) -> float | None:
+    """A number a pose may not have at all (gnina's two): None where it has none, never 0.0,
+    which for a CNN score is the worst score there is rather than no score."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return None
+
+
 def _terms(saved: Any) -> tuple[tuple[str, float], ...]:
     """A pose's saved score breakdown; anything else reads as no breakdown at all, since a
     term nobody can read is worse than none."""
@@ -162,6 +176,11 @@ class Pose:
     #: Not a score and not part of the rank: a pose keeps the affinity it was docked with, and
     #: the chemist reads the two numbers together.
     strain: PoseStrain | None = None
+    #: what gnina's network made of this pose, 0 to 1, **higher is better**; None for a pose no
+    #: network has seen, which is every pose Vina scored
+    cnn_score: float | None = None
+    #: gnina's predicted affinity, **higher is better** (pK units, not kcal/mol); None as above
+    cnn_affinity: float | None = None
 
     def to_json(self) -> dict[str, Any]:
         """The pose by name. A pose was once saved as a list of six, which
@@ -183,6 +202,10 @@ class Pose:
             saved["note"] = self.note
         if self.strain is not None:
             saved["strain"] = self.strain.to_json()
+        if self.cnn_score is not None:
+            saved["cnn_score"] = self.cnn_score
+        if self.cnn_affinity is not None:
+            saved["cnn_affinity"] = self.cnn_affinity
         return saved
 
     @classmethod
@@ -214,6 +237,8 @@ class Pose:
             _terms(saved.get("terms")),
             note if isinstance(note, str) else "",
             PoseStrain.from_json(saved.get("strain")),
+            _maybe_number(saved.get("cnn_score")),
+            _maybe_number(saved.get("cnn_affinity")),
         )
 
 
@@ -227,7 +252,8 @@ class DockedPoses:
     #: the ligands that could not be docked, and the rows that held no structure
     failed: int = 0
     skipped: int = 0
-    #: the scoring function (``vina.Options.scoring``), "" when not recorded
+    #: what scored the run: ``vina.Options.scoring`` (vina, vinardo), :data:`GNINA` for a run
+    #: through gnina, :data:`MMGBSA` for one rescored by force field; "" when not recorded
     scoring: str = ""
     #: the run's number among its protein's runs, from 1 (0: not yet kept)
     number: int = 0
@@ -287,6 +313,13 @@ class DockedPoses:
         """Whether any of this run's poses has had its strain measured, which is what puts the
         column on the panel. Any, not all: a canceled measurement keeps the poses it finished."""
         return any(pose.strain is not None for pose in self.poses)
+
+    @property
+    def scored_by_cnn(self) -> bool:
+        """Whether any of this run's poses carries gnina's network numbers, which is what puts
+        those two columns on the panel. A gnina run asked for ``--cnn_scoring=none`` carries
+        none of them and shows neither column."""
+        return any(pose.cnn_score is not None for pose in self.poses)
 
     def with_strain(self, measured: Mapping[int, PoseStrain]) -> DockedPoses:
         """The same run with strain on the poses *measured* names, by their place in

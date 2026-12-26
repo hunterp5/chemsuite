@@ -44,6 +44,8 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.viewer.workspace.poses import (
     AFFINITY_SCORE,
+    CNN_AFFINITY,
+    CNN_SCORE,
     STRAIN_SCORE,
     DockedPoses,
     Pose,
@@ -54,14 +56,32 @@ from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-poses"
-HEADERS = ("Ligand", "Pose", AFFINITY_SCORE, STRAIN_SCORE, "RMSD l.b.", "RMSD u.b.")
+HEADERS = (
+    "Ligand",
+    "Pose",
+    AFFINITY_SCORE,
+    STRAIN_SCORE,
+    CNN_SCORE,
+    CNN_AFFINITY,
+    "RMSD l.b.",
+    "RMSD u.b.",
+)
 #: the column whose head the run names (``DockedPoses.score_name``)
 SCORE_COLUMN = 2
 #: what a pose's geometry costs the ligand (``qm.strain``), hidden until a run has one: it is
 #: measured on its own (Simulation ▸ Ligand Strain…) and most runs have never been
 STRAIN_COLUMN = 3
+#: gnina's two network numbers, hidden unless the run was scored by it
+#: (``DockedPoses.scored_by_cnn``). **Higher is better** in both, against the affinity beside
+#: them: the tooltips say so, since a column of numbers does not.
+CNN_SCORE_COLUMN, CNN_AFFINITY_COLUMN = 4, 5
 #: a pose is held in its row, under this role
 POSE = Qt.ItemDataRole.UserRole
+
+
+def _number(value: float | None, decimals: int) -> str:
+    """One of gnina's numbers as a cell; "" for a pose that has none, never 0."""
+    return "" if value is None else f"{value:.{decimals}f}"
 
 
 def pose_tooltip(pose: Pose) -> str:
@@ -86,6 +106,25 @@ def strain_tooltip(pose: Pose) -> str:
         f"{found.kcal:.1f} kcal/mol, shed by moving {found.moved:.2f} Å\n"
         f"{how}, {where}{settled.get(found.prepared, '')}"
     )
+
+
+def cnn_tooltip(pose: Pose) -> str:
+    """What gnina's two numbers say beyond the numbers: which way each of them runs. "" for a
+    pose no network has seen."""
+    if pose.cnn_score is None and pose.cnn_affinity is None:
+        return ""
+    said = []
+    if pose.cnn_score is not None:
+        said.append(f"{CNN_SCORE} {pose.cnn_score:.3f} of 1: how much a pose this looks like")
+    if pose.cnn_affinity is not None:
+        said.append(f"{CNN_AFFINITY} {pose.cnn_affinity:.2f}, in pK units, not kcal/mol")
+    both = pose.cnn_score is not None and pose.cnn_affinity is not None
+    said.append(
+        "Higher is better in both, unlike the affinity beside them"
+        if both
+        else "Higher is better, unlike the affinity beside it"
+    )
+    return "\n".join(said)
 
 
 class PosesPanel(ToolPanel):
@@ -178,14 +217,30 @@ class PosesPanel(ToolPanel):
         # the column is there only for a run whose poses have been measured: a run that never
         # was would show an empty column of a number nobody asked for
         self.rows.setColumnHidden(STRAIN_COLUMN, not run.strained)
+        # the network's two numbers, there only for a run gnina scored: a Vina run has no
+        # network behind it and would show two empty columns
+        for column in (CNN_SCORE_COLUMN, CNN_AFFINITY_COLUMN):
+            self.rows.setColumnHidden(column, not run.scored_by_cnn)
         for ligand in run.ligands:
             poses = [pose for pose in run.poses if pose.ligand == ligand]
             best = min(pose.affinity for pose in poses)
             # the ligand's row carries its *lowest* strain, as it carries its best affinity:
             # both say what the best this ligand managed was
             strains = [pose.strain.kcal for pose in poses if pose.strain is not None]
+            # and its *highest* CNN numbers, which are higher-is-better
+            scores = [pose.cnn_score for pose in poses if pose.cnn_score is not None]
+            affinities = [pose.cnn_affinity for pose in poses if pose.cnn_affinity is not None]
             parent = QTreeWidgetItem(
-                [ligand, "", f"{best:.2f}", f"{min(strains):.1f}" if strains else "", "", ""]
+                [
+                    ligand,
+                    "",
+                    f"{best:.2f}",
+                    f"{min(strains):.1f}" if strains else "",
+                    f"{max(scores):.3f}" if scores else "",
+                    f"{max(affinities):.2f}" if affinities else "",
+                    "",
+                    "",
+                ]
             )
             for pose in poses:
                 parent.addChild(
@@ -195,6 +250,8 @@ class PosesPanel(ToolPanel):
                             str(pose.rank),
                             f"{pose.affinity:.2f}",
                             f"{pose.strain.kcal:.1f}" if pose.strain is not None else "",
+                            _number(pose.cnn_score, 3),
+                            _number(pose.cnn_affinity, 2),
                             f"{pose.rmsd_lb:.2f}",
                             f"{pose.rmsd_ub:.2f}",
                         ]  # fmt: skip
@@ -206,6 +263,9 @@ class PosesPanel(ToolPanel):
                     child.setToolTip(SCORE_COLUMN, said)
                 if held := strain_tooltip(pose):
                     child.setToolTip(STRAIN_COLUMN, held)
+                if network := cnn_tooltip(pose):
+                    child.setToolTip(CNN_SCORE_COLUMN, network)
+                    child.setToolTip(CNN_AFFINITY_COLUMN, network)
             self.rows.addTopLevelItem(parent)
             parent.setExpanded(len(run.ligands) == 1)
         self.titleChanged.emit(self.title())
@@ -229,16 +289,20 @@ class PosesPanel(ToolPanel):
     def copy_text(self) -> str:
         """The scores as lines of text, on the clipboard: the columns the panel is showing, so
         a run with no strain measured carries no empty column into the spreadsheet."""
-        strained = self.run.strained
+        strained, network = self.run.strained, self.run.scored_by_cnn
         heads = list(HEADERS)
         heads[SCORE_COLUMN] = self.run.score_name
-        if not strained:
-            heads.pop(STRAIN_COLUMN)
+        for column, kept in ((CNN_AFFINITY_COLUMN, network), (CNN_SCORE_COLUMN, network),
+                             (STRAIN_COLUMN, strained)):  # fmt: skip
+            if not kept:  # rightmost first, so the ones before it keep their places
+                heads.pop(column)
         lines = ["\t".join(heads)]
         for pose in self.run.poses:
             cells = [pose.ligand, str(pose.rank), f"{pose.affinity:.2f}"]
             if strained:  # an unmeasured pose keeps its empty cell, so the columns line up
                 cells.append(f"{pose.strain.kcal:.1f}" if pose.strain is not None else "")
+            if network:
+                cells += [_number(pose.cnn_score, 3), _number(pose.cnn_affinity, 2)]
             cells += [f"{pose.rmsd_lb:.2f}", f"{pose.rmsd_ub:.2f}"]
             lines.append("\t".join(cells))
         text = "\n".join(lines)

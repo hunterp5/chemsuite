@@ -22,6 +22,7 @@ from dataclasses import replace
 from chemsuite.apps.viewer.workspace.poses import (
     AFFINITY_SCORE,
     DOCKED,
+    GNINA,
     MMGBSA,
     MMGBSA_SCORE,
     RESCORED,
@@ -254,6 +255,32 @@ def test_a_strain_with_no_number_is_no_strain() -> None:
     assert PoseStrain.from_json({"kcal": "lots"}) is None
     assert PoseStrain.from_json({"kcal": True}) is None
     assert PoseStrain.from_json({"kcal": 0.0}) == PoseStrain(0.0)
+
+
+def test_a_pose_keeps_gninas_two_numbers_and_a_vina_pose_has_none() -> None:
+    """Zero is the worst CNN score there is: a pose no network has seen must not read as one
+    that scored zero, so nothing is written for it and it comes back as None."""
+    plain = Pose("ethanol", 1, -8.5, 0.0, 0.0, "molblock")
+    assert plain.cnn_score is None and plain.cnn_affinity is None
+    assert "cnn_score" not in plain.to_json() and "cnn_affinity" not in plain.to_json()
+    assert Pose.from_json(plain.to_json()) == plain
+
+    scored = replace(plain, cnn_score=0.976, cnn_affinity=9.30)
+    again = Pose.from_json(scored.to_json())
+    assert again == scored and again is not None
+    assert again.cnn_score == 0.976 and again.cnn_affinity == 9.30
+    damaged = {**scored.to_json(), "cnn_score": "high", "cnn_affinity": True}
+    read = Pose.from_json(damaged)
+    assert read is not None and read.cnn_score is None and read.cnn_affinity is None
+
+
+def test_a_run_knows_whether_a_network_scored_it() -> None:
+    """What puts the two columns on the panel: gnina asked for no CNN scoring at all gives
+    poses with neither number, and shows neither column."""
+    poses = tuple(Pose("ethanol", rank, -8.0, 0.0, 0.0, "block") for rank in (1, 2))
+    assert not DockedPoses("1CRN", poses).scored_by_cnn
+    scored = (replace(poses[0], cnn_score=0.5), poses[1])
+    assert DockedPoses("1CRN", scored, scoring=GNINA).scored_by_cnn
 
 
 def test_a_document_saved_before_strain_still_reads() -> None:

@@ -186,6 +186,44 @@ measured at `--cpu=1`, so raising it changes a frozen number and is not done her
 `tests/apps/viewer/dock/test_run.py` (17) stands gnina in for itself as before: no test runs
 it. The Dock dialog still offers no choice of engine — that is G4.
 
+## G4, built 2026-12-25
+
+**The chemist can choose gnina.** Dock Ligands… has an **Engine** row at the head of Method —
+Vina or Gnina — and Rescore Poses… has Gnina beside Vina, Vinardo and MM/GBSA. Both are
+disabled with `gnina_config.ready_problem`'s own line as the tooltip until gnina can run, which
+on macOS it never can; no dialog explains anything in text, as the project's rule has it.
+
+The engines take different settings, so only the chosen one's rows are shown
+(`Section.set_row_visible`): Vina keeps Scoring and Energy range, gnina gets **CNN scoring**
+(rescore / none), **Pose order** (CNNscore / CNNaffinity / Energy), **Min RMSD**
+(`--min_rmsd_filter`, which stands where Vina's energy range would) and **GPU**. Exhaustiveness,
+Poses, Conformers, the flexible side chains, the Control and the Seed are shared, and both
+engines are handed the same prepared receptor, which is what G0 measured them against.
+`DockDialog.options()` gives back `vina.Options` or `gnina.Options`, and **which kind they are
+is what sends the run to one program or the other** — G3 built that, so `dock.py` needed no
+second path. Both settings are remembered for the session, so trying gnina and going back to
+Vina loses nothing that was typed.
+
+**The network's two numbers now travel.** `workspace.poses.Pose` carries `cnn_score` and
+`cnn_affinity`, written into the document only where a pose has them and read back as `None`
+rather than `0.0` — zero is the worst CNN score there is, not the absence of one. The Poses
+panel shows them as two columns hidden unless `DockedPoses.scored_by_cnn`, exactly as Strain
+is hidden, so a Vina run and a gnina run asked for `--cnn_scoring=none` show neither; a
+ligand's own row carries its **highest** of each, against the lowest affinity beside it, and the
+tooltip says which way they run, since a column of numbers does not. Ctrl+C and **Copy to
+Table** carry the same two columns on the same condition. A run through gnina is saved as
+`scoring = "gnina"`, which labels it *Run 3 · Docked (gnina)*.
+
+**Save Input Files… stays Vina's**, grayed out with "Only a Vina run can be saved as files"
+while the engine is Gnina: `export.py` writes `vina.conf` and a script calling
+`vina --config … --batch`, which is not gnina's spelling of anything (no `--batch`, no
+`--energy_range`). A saved gnina run is its own piece of work and is not promised anywhere.
+
+Measured on macOS, where gnina is not offered, so **no gnina has run from the dialog against
+the real binary**: the engine was stood in for, as every test of it is. That run is owed on the
+PC together with G3's `--flex` and multi-ligand runs (`HANDOFF.md`). `dock_dialog.py` is at 943
+lines of a 1,000-line budget; G5 should split it rather than raise the budget.
+
 ## Notes for G1
 
 - **The ligand goes in as SDF and comes back as SDF.** Gnina writes the scores as the SD tags

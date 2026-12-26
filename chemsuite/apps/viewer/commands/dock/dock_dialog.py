@@ -13,11 +13,19 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Simulation ▸ Dock… and Rescore Poses…: AutoDock Vina on the document's ligands.
+"""Simulation ▸ Dock… and Rescore Poses…: AutoDock Vina or gnina on the document's ligands.
 
 The box comes from what the workbench is looking at — the active ligand, the selection, or a
 ligand row — or from numbers typed in. The receptor must be prepared first (Vina types atoms
 by their hydrogens), which :meth:`DockDialog.problem` says when it is not.
+
+**Engine** is which program docks: the AutoDock Vina that ships with chemsuite, or gnina, the
+same search with a convolutional network scoring and reordering the poses. Gnina is installed
+by the chemist and set up under Settings ▸ External, and has no macOS build, so the choice is
+disabled with its reason until it can run (``gnina_config.ready_problem``). The two engines take
+different settings — gnina has no scoring function to choose and no energy range at all — so
+only the chosen one's rows are shown, and :meth:`DockDialog.options` gives back the kind of
+settings that sends the run to that program (``dock.run.Settings``).
 """
 
 from __future__ import annotations
@@ -26,6 +34,7 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -37,15 +46,17 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.viewer.dock import box as box_tools
 from chemsuite.apps.viewer.dock import control as control_tools
-from chemsuite.apps.viewer.dock import vina
+from chemsuite.apps.viewer.dock import gnina, gnina_config, vina
 from chemsuite.apps.viewer.dock.box import PADDING, Box
+from chemsuite.apps.viewer.dock.run import Settings as EngineSettings
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.workspace import pockets
 from chemsuite.apps.viewer.workspace.pockets import KeptPocket
-from chemsuite.apps.viewer.workspace.poses import MMGBSA
+from chemsuite.apps.viewer.workspace.poses import GNINA, MMGBSA
 from chemsuite.bridge.protocols import LigandRef
 from chemsuite.chem.io.formats import read_filter, readable
 from chemsuite.core.mols import named_structures
+from chemsuite.core.settings import Settings
 from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, Segmented, ToolDialog, inline
 
 from ..context import ViewerContext
@@ -77,10 +88,23 @@ SOURCES = (
     (TYPED, "Typed"),
 )
 SCORING = ((vina.VINA, "Vina"), (vina.VINARDO, "Vinardo"))
-#: Rescore Poses… scores with one more: MM/GBSA over the whole prepared complex, which is a
+#: which program docks: the bundled AutoDock Vina, or gnina, the same search with a
+#: convolutional network scoring and reordering the poses (``docs/dock/g0-review.md``). Gnina
+#: is an optional external program and has no macOS build, so the choice is often disabled.
+VINA_ENGINE, GNINA_ENGINE = "vina", "gnina"
+ENGINES = ((VINA_ENGINE, "Vina"), (GNINA_ENGINE, "Gnina"))
+#: how much of gnina's search the network sees, and what its poses are sorted by
+CNN_SCORING = ((gnina.RESCORE, "Rescore"), (gnina.NO_CNN, "None"))
+POSE_ORDER = (
+    (gnina.BY_CNN_SCORE, "CNN score"),
+    (gnina.BY_CNN_AFFINITY, "CNN affinity"),
+    (gnina.BY_ENERGY, "Energy"),
+)
+#: Rescore Poses… scores with two more: gnina, which puts the network on poses that already
+#: exist at about 1.5 s a pose, and MM/GBSA over the whole prepared complex, which is a
 #: force field rather than a docking score, so it needs the protein prepared and scores only
 #: poses kept with it (``docs/GBSA_PLAN.md``, G2).
-RESCORING = (*SCORING, (MMGBSA, "MM/GBSA"))
+RESCORING = (*SCORING, (GNINA, "Gnina"), (MMGBSA, "MM/GBSA"))
 #: how much Save Input Files… writes
 EVERYTHING, RECEPTOR, CONFIG = "everything", "receptor", "config"
 WRITE = ((EVERYTHING, "Everything"), (RECEPTOR, "Receptor"), (CONFIG, "Config"))
@@ -105,7 +129,18 @@ DEFAULT_CONFORMERS = 1
 #: took 3.1 hours (mean 5.9 s a molecule, median 0.09 s), a twentieth of them 40–60 s each,
 #: and 5% hit the per-molecule timeout and yielded nothing at all.
 MAX_CONFORMERS = 20
-_last = vina.Options()  # remembered for the session
+#: remembered for the session: one settings of each engine, and which engine was chosen, so
+#: switching from gnina to Vina and back loses nothing that was typed
+_last = vina.Options()
+_last_gnina = gnina.Options()
+_last_engine = VINA_ENGINE
+
+
+def _user_settings() -> Settings:
+    """The settings gnina's paths are read from (Settings ▸ External)."""
+    from chemsuite.ui.shell.settings_hub import settings_hub
+
+    return settings_hub().settings
 
 
 class DockDialog(ToolDialog):
@@ -205,12 +240,38 @@ class DockDialog(ToolDialog):
         where.row("Size", inline(*self.size))
 
         method = self.section("Method")
+        self.engine = Segmented(ENGINES, _last_engine)
+        method.row(
+            "Engine",
+            self.engine,
+            help="AutoDock Vina, which ships with chemsuite, or gnina, which runs the same "
+            "search with a convolutional network scoring and reordering the poses. Gnina is "
+            "installed separately and set up under Settings ▸ External.",
+        )
+        why = gnina_config.ready_problem(_user_settings())
+        self.engine.set_enabled(GNINA_ENGINE, not why, why)
         self.scoring = Segmented(SCORING, _last.scoring)
         method.row(
             "Scoring",
             self.scoring,
             help="Vina's own function, or Vinardo (Quiroga & Villarreal, 2016), which scores "
             "hydrophobic contacts and hydrogen bonds differently.",
+        )
+        self.cnn_scoring = Segmented(CNN_SCORING, _last_gnina.cnn_scoring)
+        method.row(
+            "CNN scoring",
+            self.cnn_scoring,
+            help="Rescore: gnina's search is Vina's, and the network scores and reorders the "
+            "poses it found. None: the search alone, with no network and no CNN numbers, which "
+            "is about 15% faster.",
+        )
+        self.pose_order = Segmented(POSE_ORDER, _last_gnina.pose_sort_order)
+        method.row(
+            "Pose order",
+            self.pose_order,
+            help="Which number ranks a ligand's poses: the network's score (0 to 1), its "
+            "predicted affinity, or the Vina energy. The two engines disagree about which pose "
+            "is best, which is the point of the network.",
         )
         self.flexible = flexres.FlexResChoice()
         self.flexible.from_selection.clicked.connect(self._flex_from_selection)
@@ -261,7 +322,7 @@ class DockDialog(ToolDialog):
         )
         self._fill_control()
 
-        more = self.section("More Options", collapsed=True)
+        more = self._more = self.section("More Options", collapsed=True)
         self.energy_range = QDoubleSpinBox()
         self.energy_range.setRange(0.5, 20.0)
         self.energy_range.setSingleStep(0.5)
@@ -271,6 +332,25 @@ class DockDialog(ToolDialog):
             "Energy range",
             self.energy_range,
             help="Keep only poses this close to the best one found.",
+        )
+        self.min_rmsd = QDoubleSpinBox()
+        self.min_rmsd.setRange(0.0, 10.0)
+        self.min_rmsd.setSingleStep(0.5)
+        self.min_rmsd.setSuffix(" Å")
+        self.min_rmsd.setValue(_last_gnina.min_rmsd)
+        more.row(
+            "Min RMSD",
+            self.min_rmsd,
+            help="How far apart two poses must be to both be kept. Gnina thins redundant "
+            "poses by distance, as Vina does by energy: it has no energy range at all.",
+        )
+        self.gpu = QCheckBox()  # the row's label says it; a second one would be helper text
+        self.gpu.setChecked(_last_gnina.gpu)
+        more.row(
+            "GPU",
+            self.gpu,
+            help="Gnina runs on an NVIDIA card where it finds one. Without it the same ligand "
+            "took 92 s against 70 s, so a GPU is worth having and is not required.",
         )
         self.seed = QSpinBox()
         self.seed.setRange(0, 2**31 - 1)
@@ -288,6 +368,7 @@ class DockDialog(ToolDialog):
         )
 
         self.write.changed.connect(lambda *_: self.refresh())
+        self.engine.changed.connect(lambda *_: self._engine_changed())
         self.protein.currentIndexChanged.connect(lambda *_: self._update())
         self.source.changed.connect(lambda *_: self._update())
         self.padding.valueChanged.connect(lambda *_: self._update())
@@ -305,7 +386,30 @@ class DockDialog(ToolDialog):
                 self.pocket.setCurrentIndex(at)
                 self.source.set_value(POCKET)
         self.pocket.currentIndexChanged.connect(lambda *_: self._update())
+        self._engine_changed()
         self._update()
+
+    # -- the engine ---------------------------------------------------------------------------
+    def gnina_chosen(self) -> bool:
+        return self.engine.value() == GNINA_ENGINE
+
+    def _engine_changed(self) -> None:
+        """Only the chosen engine's settings are shown. Gnina has no scoring function to pick
+        and no energy range at all; Vina has no network."""
+        with_cnn = self.gnina_chosen()
+        for field, shown in (
+            (self.scoring, not with_cnn),
+            (self.cnn_scoring, with_cnn),
+            (self.pose_order, with_cnn),
+        ):
+            self._method_section.set_row_visible(field, shown)
+        for field, shown in (
+            (self.energy_range, not with_cnn),
+            (self.min_rmsd, with_cnn),
+            (self.gpu, with_cnn),
+        ):
+            self._more.set_row_visible(field, shown)
+        self.refresh()
 
     # -- the box ------------------------------------------------------------------------------
     def _atoms(self) -> tuple[Structure | None, np.ndarray | None]:
@@ -468,7 +572,12 @@ class DockDialog(ToolDialog):
         self.refresh()
 
     # -- running ------------------------------------------------------------------------------
-    def options(self) -> vina.Options:
+    def options(self) -> EngineSettings:
+        """What to ask of the chosen engine: Vina's settings, or gnina's. Which kind they are
+        is what sends the run to one program or the other (``dock.run``)."""
+        return self.gnina_options() if self.gnina_chosen() else self.vina_options()
+
+    def vina_options(self) -> vina.Options:
         return vina.Options(
             scoring=self.scoring.value(),
             exhaustiveness=int(self.exhaustiveness.value()),
@@ -476,6 +585,25 @@ class DockDialog(ToolDialog):
             energy_range=float(self.energy_range.value()),
             seed=int(self.seed.value()),
         )
+
+    def gnina_options(self) -> gnina.Options:
+        return gnina.Options(
+            cnn_scoring=self.cnn_scoring.value(),
+            pose_sort_order=self.pose_order.value(),
+            exhaustiveness=int(self.exhaustiveness.value()),
+            poses=int(self.poses.value()),
+            min_rmsd=float(self.min_rmsd.value()),
+            seed=int(self.seed.value()),
+            gpu=self.gpu.isChecked(),
+        )
+
+    def remember(self) -> None:
+        """Keep both engines' settings for the session, whichever ran: a chemist who tries
+        gnina and goes back to Vina finds the exhaustiveness they typed still there."""
+        global _last, _last_gnina, _last_engine
+        _last = self.vina_options()
+        _last_gnina = self.gnina_options()
+        _last_engine = self.engine.value()
 
     def ligand_problem(self) -> str:
         """Why there is nothing to dock, or ``""``. A file is checked by its name only: reading
@@ -535,7 +663,10 @@ class DockDialog(ToolDialog):
     def save_problem(self) -> str:
         """Why this run cannot be written out, or ``""``. Less is needed than to dock: the
         config alone wants only a box, so the search box can be saved before the protein is
-        prepared."""
+        prepared. Only a Vina run can be written: what is saved is ``vina.conf`` and a script
+        calling Vina over the ligand files, which is not gnina's spelling of anything."""
+        if self.gnina_chosen():
+            return "Only a Vina run can be saved as files"
         scope = self.write.value()
         if self.box() is None:
             source = dict(SOURCES)[self.source.value()]
@@ -591,7 +722,7 @@ class DockDialog(ToolDialog):
             s,
             self.source_of(),
             box,
-            self.options(),
+            self.vina_options(),  # only a Vina run is written (:meth:`save_problem`)
             folder,
             receptor=scope != CONFIG,
             ligands=scope == EVERYTHING,
@@ -601,8 +732,9 @@ class DockDialog(ToolDialog):
         )
 
     def run(self):
-        global _last, _last_file
-        _last = self.options()
+        global _last_file
+        self.remember()
+        options = self.options()
         protein = self.protein.currentData()
         s = included_of(self.ctx, protein)
         box = self.box()
@@ -611,7 +743,7 @@ class DockDialog(ToolDialog):
         source = self.source_of()
         if source.kind == dock.FILE:
             _last_file = source.path
-        return dock.dock_ligands(self.ctx, protein, s, source, box, _last,
+        return dock.dock_ligands(self.ctx, protein, s, source, box, options,
                                  conformers=int(self.conformers.value()),
                                  flexres=self.flexible.residues(s),
                                  control=self.control_ligand())  # fmt: skip
@@ -664,10 +796,13 @@ class RescoreDialog(ToolDialog):
         method.row(
             "Scoring",
             self.scoring,
-            help="Vina and Vinardo score the pose against the receptor; MM/GBSA evaluates a "
+            help="Vina and Vinardo score the pose against the receptor; Gnina scores it with "
+            "its convolutional network, about a second and a half a pose; MM/GBSA evaluates a "
             "force field over the whole prepared complex, which costs far more and gives a "
             "ΔE, not an affinity.",
         )
+        why = gnina_config.ready_problem(_user_settings())
+        self.scoring.set_enabled(GNINA, not why, why)
         self.protein.currentIndexChanged.connect(lambda *_: self._protein_changed())
         self.source.changed.connect(lambda *_: self._source_changed())
         self.scoring.changed.connect(lambda *_: self._scoring_changed())
@@ -677,6 +812,9 @@ class RescoreDialog(ToolDialog):
 
     def _mmgbsa(self) -> bool:
         return self.scoring.value() == MMGBSA
+
+    def _gnina(self) -> bool:
+        return self.scoring.value() == GNINA
 
     def _scoring_changed(self) -> None:
         """MM/GBSA scores poses in the prepared protein, so the table's rows are not a source
@@ -751,6 +889,8 @@ class RescoreDialog(ToolDialog):
         protein = self.protein.currentData()
         if self._mmgbsa():
             return gbsa.problem(self.ctx, protein)
+        if self._gnina() and (why := gnina_config.ready_problem(_user_settings())):
+            return why
         trouble = dock.docking_problem(structure_of(self.ctx, protein))
         if trouble or not isinstance(protein, str):
             return trouble
@@ -768,7 +908,11 @@ class RescoreDialog(ToolDialog):
             return None
         if self._mmgbsa():
             return gbsa.rescore_kept(self.ctx, protein, self._kept())
-        options = vina.Options(scoring=self.scoring.value())
+        options: EngineSettings = (
+            gnina.Options(cnn_scoring=gnina.RESCORE)
+            if self._gnina()
+            else vina.Options(scoring=self.scoring.value())
+        )
         if not self._from_table():
             return dock.rescore_kept(self.ctx, protein, s, self._kept(), options)
         return dock.dock_rows(

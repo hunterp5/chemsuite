@@ -220,10 +220,14 @@ energies — is what is left of the layer.** Neither X2 nor X3 is **measured in 
   two paths below and check that Test reports the version, and that clearing the libraries folder
   makes it report the `libcudnn.so.9` failure instead.
 - **Owed on the PC:** gnina over **more than one ligand** (G3, 2026-12-23) and with a **flexible
-  receptor**. `run.py` docks a run with either engine now, gnina's ligands one at a time, but G1 was
-  driven against the real binary over a single rigid-receptor ligand, so `--flex` through gnina and
-  a library run have never happened. Nothing in the app can choose gnina yet (that is G4), so the
-  run has to be started from `scripts/review/gnina_bench.py` or a REPL until then.
+  receptor**, and **any run at all started from the Dock dialog** (G4, 2026-12-25). `run.py` docks a
+  run with either engine and the dialog now offers **Method ▸ Engine ▸ Gnina** (and Gnina in Rescore
+  Poses…), but G1 was driven against the real binary over a single rigid-receptor ligand, so
+  `--flex` through gnina, a library run, and everything G4 built were measured on the Mac with
+  gnina stood in for — on the Mac it is not offered at all. Dock two or three ligands into 5GNK
+  from the dialog, with a flexible side chain, and check the **CNNscore**/**CNNaffinity** columns
+  in the Poses panel, the pose order the network gives, and a gnina **Rescore Poses…** of the poses
+  Vina found.
 - **Owed on the PC:** **P0-d for the pocket finder** (`docs/pockets/p0-review.md`): the 48
   structures searched twice over give identical centers, volumes and lining atoms on the Mac, but
   the gate is machine to machine and the Monte Carlo volume is seeded while the tessellation is

@@ -557,6 +557,7 @@ def _dock(window, qtbot):
 
     ctx = viewer_context(window)
     dialog = dock_dialog.DockDialog(ctx)
+    dialog.engine.set_value(dock_dialog.VINA_ENGINE)  # the session remembers the last engine
     dialog.structure.setCurrentText("Ligand")
     dialog.source.set_value(dock_dialog.WHOLE)
     dialog._update()
@@ -1018,3 +1019,204 @@ def test_the_copied_scores_carry_the_strain_only_when_there_is_one(opened, qtbot
     heads, first = panel.copy_text().splitlines()[:2]
     assert heads.split("\t") == ["Ligand", "Pose", "Affinity", "Strain", "RMSD l.b.", "RMSD u.b."]
     assert first.split("\t")[3] == "12.5"
+
+
+# -- gnina as the engine (G4) ---------------------------------------------------------------
+@pytest.fixture
+def gnina_ready(monkeypatch):
+    """Gnina set up, and standing in for itself: two poses a ligand, with the network's two
+    numbers on them and the better energy carrying the worse CNN score, as G0 measured."""
+    from chemsuite.apps.viewer.dock import gnina, gnina_config
+
+    program = gnina.Program("/usr/local/bin/gnina")
+    monkeypatch.setattr(gnina_config, "ready_problem", lambda *a, **k: "")
+    monkeypatch.setattr(gnina_config, "program", lambda *a, **k: program)
+
+    def docked(receptor, mol, box, options=None, cancel=None, program=None, files=None):
+        return [
+            Pose(mol, 1, -8.37, cnn_score=0.976, cnn_affinity=9.30),
+            Pose(mol, 2, -9.30, cnn_score=0.489, cnn_affinity=7.10),
+        ]
+
+    def scored(receptor, mol, box=None, options=None, cancel=None, program=None, files=None):
+        return Pose(mol, 1, -7.50, cnn_score=0.812, cnn_affinity=8.20)
+
+    monkeypatch.setattr(gnina, "dock_one", docked)
+    monkeypatch.setattr(gnina, "score_only", scored)
+    return program
+
+
+def test_the_engine_is_offered_only_where_gnina_can_run(opened, monkeypatch) -> None:
+    """On this Mac it cannot: the segment is disabled and says why, which is the only place
+    that is said — no helper text."""
+    from chemsuite.apps.viewer.dock import gnina_config
+
+    monkeypatch.setattr(gnina_config, "ready_problem", lambda *a, **k: "Gnina is not set up")
+    dialog = dock_dialog.DockDialog(viewer_context(opened))
+    button = dialog.engine.buttons[dock_dialog.GNINA_ENGINE]
+    assert not button.isEnabled() and button.toolTip() == "Gnina is not set up"
+    assert dialog.engine.value() == dock_dialog.VINA_ENGINE
+    dialog.close()
+
+    monkeypatch.setattr(gnina_config, "ready_problem", lambda *a, **k: "")
+    dialog = dock_dialog.DockDialog(viewer_context(opened))
+    assert dialog.engine.buttons[dock_dialog.GNINA_ENGINE].isEnabled()
+    dialog.close()
+
+
+def test_each_engine_shows_only_its_own_settings(opened, gnina_ready) -> None:
+    """Gnina has no scoring function to pick and no energy range at all; Vina has no network."""
+    dialog = dock_dialog.DockDialog(viewer_context(opened))
+    method, more = dialog._method_section, dialog._more
+    assert method.is_row_visible(dialog.scoring)
+    assert not method.is_row_visible(dialog.cnn_scoring)
+    assert more.is_row_visible(dialog.energy_range) and not more.is_row_visible(dialog.min_rmsd)
+
+    dialog.engine.set_value(dock_dialog.GNINA_ENGINE)
+    assert not method.is_row_visible(dialog.scoring)
+    assert method.is_row_visible(dialog.cnn_scoring) and method.is_row_visible(dialog.pose_order)
+    assert more.is_row_visible(dialog.min_rmsd) and more.is_row_visible(dialog.gpu)
+    assert not more.is_row_visible(dialog.energy_range)
+    dialog.close()
+
+
+def test_the_dialog_asks_gnina_for_what_was_chosen(opened, gnina_ready) -> None:
+    from chemsuite.apps.viewer.dock import gnina
+
+    dialog = dock_dialog.DockDialog(viewer_context(opened))
+    assert isinstance(dialog.options(), type(dock_dialog._last))  # Vina's, to begin with
+    dialog.engine.set_value(dock_dialog.GNINA_ENGINE)
+    dialog.cnn_scoring.set_value(gnina.NO_CNN)
+    dialog.pose_order.set_value(gnina.BY_CNN_AFFINITY)
+    dialog.exhaustiveness.setValue(16)
+    dialog.poses.setValue(5)
+    dialog.min_rmsd.setValue(2.0)
+    dialog.gpu.setChecked(False)
+    options = dialog.options()
+    assert options == gnina.Options(
+        cnn_scoring=gnina.NO_CNN,
+        pose_sort_order=gnina.BY_CNN_AFFINITY,
+        exhaustiveness=16,
+        poses=5,
+        min_rmsd=2.0,
+        seed=options.seed,
+        gpu=False,
+    )
+    dialog.close()
+
+
+def test_only_a_vina_run_can_be_saved_as_files(opened, gnina_ready) -> None:
+    dialog = dock_dialog.DockDialog(viewer_context(opened))
+    dialog.source.set_value(dock_dialog.WHOLE)
+    dialog._update()
+    assert dialog.save_problem() == "" and dialog.save_button.isEnabled()
+    dialog.engine.set_value(dock_dialog.GNINA_ENGINE)
+    assert dialog.save_problem() == "Only a Vina run can be saved as files"
+    assert not dialog.save_button.isEnabled()
+    assert dialog.save_button.toolTip() == "Only a Vina run can be saved as files"
+    assert dialog.problem() == ""  # docking itself is ready
+    dialog.close()
+
+
+def _dock_with_gnina(window, qtbot):
+    """Dock the ligand row through gnina and return the Poses panel."""
+    from chemsuite.apps.viewer.ui.poses import PosesPanel
+
+    ctx = viewer_context(window)
+    dialog = dock_dialog.DockDialog(ctx)
+    dialog.engine.set_value(dock_dialog.GNINA_ENGINE)
+    dialog.structure.setCurrentText("Ligand")
+    dialog.source.set_value(dock_dialog.WHOLE)
+    dialog._update()
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=60_000)
+    dialog.close()
+    panel = ctx.find_panel(PosesPanel.tool_id)
+    assert isinstance(panel, PosesPanel)
+    return panel
+
+
+def test_a_gnina_run_keeps_the_networks_numbers_and_its_own_order(
+    opened, qtbot, gnina_ready
+) -> None:
+    panel = _dock_with_gnina(opened, qtbot)
+    assert panel.run.scoring == "gnina" and panel.run.label == "Run 1 · Docked (gnina)"
+    assert panel.run.scored_by_cnn
+    assert [pose.cnn_score for pose in panel.run.poses] == [0.976, 0.489]
+    # the network's order, not the energy's: the better energy sits second
+    assert [pose.affinity for pose in panel.run.poses] == [-8.37, -9.30]
+    assert [pose.rank for pose in panel.run.poses] == [1, 2]
+
+
+def test_the_panel_shows_the_cnn_columns_only_for_a_run_that_has_them(
+    opened, qtbot, no_vina, gnina_ready
+) -> None:
+    from chemsuite.apps.viewer.ui.poses import CNN_AFFINITY_COLUMN, CNN_SCORE_COLUMN
+
+    panel = _dock(opened, qtbot)  # the bundled Vina: no network behind it
+    assert panel.rows.isColumnHidden(CNN_SCORE_COLUMN)
+    assert panel.rows.isColumnHidden(CNN_AFFINITY_COLUMN)
+
+    panel = _dock_with_gnina(opened, qtbot)
+    assert not panel.rows.isColumnHidden(CNN_SCORE_COLUMN)
+    ligand = panel.rows.topLevelItem(0)
+    # the ligand's row carries its *best* (highest) numbers, as it carries its best affinity
+    assert ligand.text(CNN_SCORE_COLUMN) == "0.976"
+    assert ligand.text(CNN_AFFINITY_COLUMN) == "9.30"
+    assert [ligand.child(i).text(CNN_SCORE_COLUMN) for i in range(2)] == ["0.976", "0.489"]
+    assert "Higher is better" in ligand.child(0).toolTip(CNN_SCORE_COLUMN)
+    heads, first = panel.copy_text().splitlines()[:2]
+    assert heads.split("\t") == ["Ligand", "Pose", "Affinity", "CNNscore", "CNNaffinity",
+                                 "RMSD l.b.", "RMSD u.b."]  # fmt: skip
+    assert first.split("\t")[3:5] == ["0.976", "9.30"]
+
+
+def test_the_cnn_numbers_reach_the_table_beside_the_affinity(opened, qtbot, gnina_ready) -> None:
+    panel = _dock_with_gnina(opened, qtbot)
+    panel.rows.selectAll()
+    assert len(panel.send_to_table()) == 2
+    table = opened.workspace.table
+    assert dock.CNN_SCORE_COLUMN in table and dock.CNN_AFFINITY_COLUMN in table
+    oids = [oid for oid in table.oids.tolist() if table.cell(dock.CNN_SCORE_COLUMN, oid)]
+    scores = [str(table.cell(dock.CNN_SCORE_COLUMN, oid)) for oid in oids]
+    assert scores == ["0.976", "0.489"]
+
+
+def test_a_vina_runs_rows_carry_no_cnn_columns(opened, qtbot, no_vina) -> None:
+    panel = _dock(opened, qtbot)
+    rows = dock.pose_rows("1CRN", panel.run.poses)
+    assert dock.CNN_SCORE_COLUMN not in rows and dock.CNN_AFFINITY_COLUMN not in rows
+
+
+def test_rescoring_with_gnina_puts_the_network_on_poses_vina_found(
+    opened, qtbot, no_vina, gnina_ready
+) -> None:
+    """The affordable way to use the network: a pose costs seconds to score and a minute to
+    dock. The rescore is a run of its own, beside the dock it scored."""
+    ctx = viewer_context(opened)
+    panel = _dock(opened, qtbot)
+    assert not panel.run.scored_by_cnn
+    dialog = dock_dialog.RescoreDialog(ctx)
+    assert dialog.scoring.buttons[dock_dialog.GNINA].isEnabled()
+    dialog.scoring.set_value(dock_dialog.GNINA)
+    assert dialog.problem() == ""
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=60_000)
+    dialog.close()
+    assert panel.run.kind == "rescored" and panel.run.label == "Run 2 · Rescored (gnina)"
+    assert {pose.cnn_score for pose in panel.run.poses} == {0.812}
+    assert {pose.affinity for pose in panel.run.poses} == {-7.50}
+    assert [run.scoring for run in macromolecule_workspace(ctx).runs("1CRN")] == [
+        "vina",
+        "gnina",
+    ]
+
+
+def test_rescoring_with_gnina_is_not_offered_until_it_is_set_up(opened, monkeypatch) -> None:
+    from chemsuite.apps.viewer.dock import gnina_config
+
+    monkeypatch.setattr(gnina_config, "ready_problem", lambda *a, **k: "Gnina is not set up")
+    dialog = dock_dialog.RescoreDialog(viewer_context(opened))
+    button = dialog.scoring.buttons[dock_dialog.GNINA]
+    assert not button.isEnabled() and button.toolTip() == "Gnina is not set up"
+    dialog.close()

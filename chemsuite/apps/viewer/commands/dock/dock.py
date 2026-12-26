@@ -41,13 +41,16 @@ import numpy as np
 from rdkit import Chem
 
 from chemsuite.apps.viewer.dock import control as control_tools
-from chemsuite.apps.viewer.dock import export, pdbqt, run, vina
+from chemsuite.apps.viewer.dock import export, gnina, gnina_config, pdbqt, run, vina
 from chemsuite.apps.viewer.dock.box import Box
 from chemsuite.apps.viewer.ligands import poses as pose_tools
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.workspace.poses import (
     AFFINITY_SCORE,
+    CNN_AFFINITY,
+    CNN_SCORE,
     DOCKED,
+    GNINA,
     RESCORED,
     DockedPoses,
     Pose,
@@ -68,6 +71,8 @@ AFFINITY_COLUMN = f"{AFFINITY_SCORE} (kcal/mol)"
 RMSD_LB_COLUMN = "RMSD l.b."
 RMSD_UB_COLUMN = "RMSD u.b."
 PARENT_COLUMN = "Docked From"
+#: gnina's two numbers, written only for a run whose poses carry them (:func:`pose_rows`)
+CNN_SCORE_COLUMN, CNN_AFFINITY_COLUMN = CNN_SCORE, CNN_AFFINITY
 #: the columns docking writes, in the order they are added
 POSE_COLUMNS = (
     PROTEIN_COLUMN,
@@ -281,6 +286,8 @@ def docked_poses(
             pose.rmsd_ub,
             Chem.MolToMolBlock(pose.mol),
             pose.sidechains,
+            cnn_score=pose.cnn_score,
+            cnn_affinity=pose.cnn_affinity,
         )
         for docked in results
         for pose in docked.poses
@@ -300,6 +307,29 @@ def docked_poses(
     )
 
 
+def scoring_name(options: run.Settings) -> str:
+    """What a run with these options was scored by, as the document saves it: Vina's own
+    function (``vina``, ``vinardo``), or :data:`~...workspace.poses.GNINA` for either engine
+    run of gnina, whose affinity is its ``minimizedAffinity``."""
+    return GNINA if isinstance(options, gnina.Options) else options.scoring
+
+
+def gnina_program(options: run.Settings) -> tuple[gnina.Program | None, str]:
+    """The gnina these options need and why it cannot run: ``(None, "")`` for Vina's own.
+
+    Read where the job is started, not inside it: Settings ▸ External is the window's to
+    answer. The problem is carried rather than raised so the job reports it as its own failure;
+    the dialogs do not offer the engine until it is set up, so it is the guard behind them and
+    not a line a chemist usually sees.
+    """
+    if not isinstance(options, gnina.Options):
+        return None, ""
+    from chemsuite.ui.shell.settings_hub import settings_hub
+
+    settings = settings_hub().settings
+    return gnina_config.program(settings), gnina_config.ready_problem(settings)
+
+
 def score_column(score: str = AFFINITY_SCORE) -> str:
     """The table column a run scored as *score* (``DockedPoses.score_name``) writes its number
     in: an MM/GBSA ΔE never shares a column with an affinity, since the two are not the same
@@ -310,20 +340,36 @@ def score_column(score: str = AFFINITY_SCORE) -> str:
 def pose_rows(
     protein: str, poses: Sequence[Pose], score: str = AFFINITY_SCORE
 ) -> dict[str, list[str]]:
-    """Every pose as a row: the protein it is in, the pose, and its scores."""
+    """Every pose as a row: the protein it is in, the pose, and its scores.
+
+    Gnina's two network numbers are two more columns, written only where some pose carries
+    them: a Vina run has no network behind it and writes the columns it always did.
+    """
     affinity = score_column(score)
-    rows: dict[str, list[str]] = {
-        affinity if name == AFFINITY_COLUMN else name: [] for name in POSE_COLUMNS
-    }
+    cnn = any(pose.cnn_score is not None or pose.cnn_affinity is not None for pose in poses)
+    rows: dict[str, list[str]] = {}
+    for name in POSE_COLUMNS:
+        rows[affinity if name == AFFINITY_COLUMN else name] = []
+        if cnn and name == AFFINITY_COLUMN:  # the network's numbers sit beside the affinity
+            rows[CNN_SCORE_COLUMN] = []
+            rows[CNN_AFFINITY_COLUMN] = []
     for pose in poses:
         rows[PROTEIN_COLUMN].append(protein)
         rows[LIGAND_COLUMN].append(pose.molblock)
         rows[POSE_COLUMN].append(str(pose.rank))
         rows[affinity].append(f"{pose.affinity:.2f}")
+        if cnn:  # a pose of the run that has neither keeps an empty cell
+            rows[CNN_SCORE_COLUMN].append(_cnn_text(pose.cnn_score, 3))
+            rows[CNN_AFFINITY_COLUMN].append(_cnn_text(pose.cnn_affinity, 2))
         rows[RMSD_LB_COLUMN].append(f"{pose.rmsd_lb:.2f}")
         rows[RMSD_UB_COLUMN].append(f"{pose.rmsd_ub:.2f}")
         rows[PARENT_COLUMN].append(pose.ligand)
     return rows
+
+
+def _cnn_text(value: float | None, decimals: int) -> str:
+    """One of gnina's numbers as a cell; "" for a pose that has none, never 0."""
+    return "" if value is None else f"{value:.{decimals}f}"
 
 
 def poses_to_table(
@@ -476,7 +522,7 @@ def dock_rows(
     column: str,
     oids: np.ndarray,
     box: Box | None,
-    options: vina.Options,
+    options: run.Settings,
     rescore: bool = False,
     conformers: int = 1,
     flexres: Sequence[int] = (),
@@ -503,7 +549,7 @@ def dock_ligands(
     structure: Structure,
     source: LigandSource,
     box: Box | None,
-    options: vina.Options,
+    options: run.Settings,
     rescore: bool = False,
     conformers: int = 1,
     flexres: Sequence[int] = (),
@@ -531,7 +577,7 @@ def rescore_kept(
     protein: str,
     structure: Structure,
     poses: Sequence[Pose],
-    options: vina.Options,
+    options: run.Settings,
     flexres: Sequence[int] = (),
 ):
     """Score the poses already kept with *protein* where they stand, as a job.
@@ -552,7 +598,7 @@ def _dock_job(
     structure: Structure,
     ligands: Callable[[CancelToken | None], list[tuple[str, Chem.Mol | None]]],
     box: Box | None,
-    options: vina.Options,
+    options: run.Settings,
     rescore: bool,
     skipped_as: str = "row",
     conformers: int = 1,
@@ -565,11 +611,16 @@ def _dock_job(
     *ligands* names each molecule as it reads it, since a file's names are not known until it
     has been read.
 
-    Each ligand goes to Vina as one job a conformer (:func:`dockable`), and what comes back is
-    gathered into one result for the ligand (:func:`_merged`): the chemist asked for a ligand's
-    best poses, not for each conformer's.
+    Each ligand goes to the engine as one job a conformer (:func:`dockable`), and what comes
+    back is gathered into one result for the ligand (:func:`_merged`): the chemist asked for a
+    ligand's best poses, not for each conformer's.
+
+    **Which engine docks is the *options*' own kind** (``dock.run.Settings``): the bundled
+    Vina's, or gnina's, which also needs the program to run — read here, on the window's
+    thread, from Settings ▸ External rather than inside the job.
     """
     label = "Rescoring poses…" if rescore else f"Docking into {protein}…"
+    program, engine_problem = gnina_program(options)
     cache = ctx.cache_folder("vina")
     control_name = control.name if control is not None else ""
     # a rescore scores poses where they already stand, so it never builds a conformer: one is
@@ -581,6 +632,8 @@ def _dock_job(
     cap = 0 if rescore else max(1, int(conformers))
 
     def work(job):
+        if program is None and engine_problem:  # gnina asked for, and not set up
+            raise gnina.GninaError(engine_problem)
         receptor = pdbqt.receptor(structure, flexres=flexres)
         read = ligands(job.cancel_token)
         if control is not None:  # docked with the rest, in its own crystal pose
@@ -607,7 +660,8 @@ def _dock_job(
         many = run.rescore_many if rescore else run.dock_many
         try:
             results = many(receptor, [mol for _i, mol in usable], box, options,
-                           progress=job.report, cancel=job.cancel_token, cache=cache)  # fmt: skip
+                           progress=job.report, cancel=job.cancel_token, cache=cache,
+                           program=program)  # fmt: skip
         except Canceled as stop:  # the ligands that finished are still worth their rows
             kept = _merged(canceled_partial(stop), usable, options.poses, options)
             measured = control_rmsd(kept, names, control)
@@ -623,7 +677,7 @@ def _dock_job(
         receptor, results, skipped, names, control_rmsd = result
         flexible = tuple(structure.residue_label(r) for r in flexres)
         run_poses = docked_poses(protein, results, names, rescore=rescore, skipped=skipped,
-                                 scoring=options.scoring, flexible=flexible,
+                                 scoring=scoring_name(options), flexible=flexible,
                                  control=control.label if control is not None else "",
                                  control_rmsd=control_rmsd)  # fmt: skip
         poses = len(run_poses.poses)

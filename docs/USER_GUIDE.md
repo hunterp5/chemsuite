@@ -4133,7 +4133,8 @@ Runs of different proteins are not measured together.
 
 **Simulation ▸ Dock…** docks the table's ligands into a pocket with
 [AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina) 1.2.7, which ships with
-chemsuite (Apache-2.0; no download and nothing to install). The poses are kept with the
+chemsuite (Apache-2.0; no download and nothing to install), or with
+[gnina](#setting-up-gnina) where you have installed it (**Method ▸ Engine**). The poses are kept with the
 protein and listed in the **Poses** panel beside the pocket they were docked into, since that
 is where the work was done; **Copy to Table** puts the ones you choose into the table, where
 each becomes a row linked to its protein, draws in its pocket when its row is current, and
@@ -4204,6 +4205,13 @@ is turned away with a line pointing at **Structure ▸ Prepare…**.
   well as the ligand — Vina will not move an atom outside it — so check the box still covers them
   after choosing.
 
+- **Engine** is which program docks: **Vina**, which ships with chemsuite, or
+  **Gnina**, which runs the same search with a convolutional network scoring and reordering the
+  poses. Gnina is installed by you and set up under
+  [Settings ▸ External](#setting-up-gnina); until it can run — and on macOS, where it has no
+  build at all — the choice is grayed out and its tooltip says why. The two engines take
+  different settings, and only the chosen one's rows are shown.
+
 - **Scoring** is Vina's own function or **Vinardo**; **Exhaustiveness** how hard the search
   tries (doubling it roughly doubles the time); **Poses** how many to keep per ligand, best
   first — over all of that ligand's conformers together, ranked afresh by affinity.
@@ -4215,6 +4223,23 @@ is turned away with a line pointing at **Structure ▸ Prepare…**.
   ligand — so a run's cost is in proportion to the ligands it was given. Both are worth raising
   on a short list of ligands that matter, where a best pose less likely to be a lucky or
   unlucky search is worth the time: each doubles it.
+
+- **With Gnina chosen**, **Scoring** and **Energy range** give way to the network's own
+  settings. **CNN scoring** is how much of the search it sees: **Rescore**, where the search is
+  Vina's and the network scores and reorders what it found, or **None**, the search alone with
+  no network and no CNN numbers, which is about 15% faster. **Pose order** is which number
+  ranks a ligand's poses — the network's **CNN score**, its **CNN affinity**, or the Vina
+  **Energy**; the engines disagree about which pose is best, and that disagreement is the point
+  of the network. Under **More Options**, **Min RMSD** is how far apart two poses must be to
+  both be kept, which is how gnina thins redundant poses: it has no energy range at all.
+  **GPU** runs it on an NVIDIA card where there is one — on one measured ligand 70 s with a
+  card against 92 s without, so a GPU is worth having and is not required.
+
+  **Gnina docks one ligand at a time.** Its work is on the GPU, which is one device it offers
+  no way to share, so a library is docked ligand after ligand where Vina fills the machine.
+  Exhaustiveness, Poses, Conformers, the flexible side chains, the Control and the Seed mean
+  the same thing for both engines, and both are handed the same prepared receptor, which is
+  what makes their numbers comparable.
 
 - **Control** redocks one of the protein's own ligands alongside the run, starting from the
   pose it has in the structure, and measures how far its best pose landed from where it
@@ -4239,7 +4264,7 @@ and a `flex` line in the config, so a saved run docks the same way at the comman
 would in the app.
 
 **Save Input Files…** writes the run to a folder instead, to dock with Vina at the command
-line. **Command Line ▸ Write** sets how much: **Everything** (`vina.conf` with the search box
+line; it writes a **Vina** run, so the button is grayed out while the engine is Gnina. **Command Line ▸ Write** sets how much: **Everything** (`vina.conf` with the search box
 and the conditions, `receptor.pdbqt`, one file per ligand in `ligands`, `ligands.csv` saying
 which row and conformer each file came from — the row is left empty for a ligand that came from
 no row, one pasted or read from a file — and `run.sh` / `run.bat`, which run
@@ -4256,13 +4281,21 @@ overwrites an earlier one. The **Poses**
 panel shows one protein's runs, one at a time: the list at its top chooses which, newest
 first, and **Remove Run** forgets the one shown (rows already copied to the table stay). It
 groups that run's poses by ligand, each ligand showing its best affinity and its poses under
-it: **Pose** (1 is Vina's best), **Affinity (kcal/mol)** — **MM/GBSA ΔE** for a run scored
-that way — **Strain** (only once it has been measured, below), **RMSD l.b.** and
+it: **Pose** (1 is the engine's best), **Affinity (kcal/mol)** — **MM/GBSA ΔE** for a run
+scored that way — **Strain** (only once it has been measured, below), **CNNscore** and
+**CNNaffinity** (only for a run gnina's network scored), **RMSD l.b.** and
 **RMSD u.b.** (Vina's own spread of that pose against the best one). Click a pose to see it in
 the pocket. Ctrl+C copies the scores as text, and **Copy to Table** writes the chosen poses as
-rows holding **Protein**, **Ligand** (the pose), **Pose**, **Affinity (kcal/mol)**,
-**RMSD l.b.**, **RMSD u.b.** and **Docked From** (the row it was docked from) — then run
-**Ligand ▸ Interactions to Table** on those rows to profile them. The runs are saved with the
+rows holding **Protein**, **Ligand** (the pose), **Pose**, **Affinity (kcal/mol)**, the two CNN
+columns where the run has them, **RMSD l.b.**, **RMSD u.b.** and **Docked From** (the row it
+was docked from) — then run
+**Ligand ▸ Interactions to Table** on those rows to profile them.
+
+**Gnina's two numbers run the other way from the affinity: higher is better.** **CNNscore** is
+how much a pose this looks like to the network, from 0 to 1; **CNNaffinity** is its predicted
+affinity in pK units, not kcal/mol. The **Affinity** beside them is gnina's
+`minimizedAffinity`, a Vina score, where lower is better as always. A ligand's own row carries
+its best of each: its lowest affinity and its highest CNN numbers. The runs are saved with the
 document and come back with it, panel and all.
 
 Only the parts of a receptor that AutoDock knows are used: the polymer, waters, ions and
@@ -4270,7 +4303,9 @@ glycans. Ligands, buffers and additives are left out — a ligand is what is bei
 the run says which residue names were left out.
 
 **Simulation ▸ Rescore Poses…** scores poses that already exist exactly where they stand, with
-Vina, Vinardo or MM/GBSA. **Poses** chooses what to score: **Docked**, the poses of one of the
+Vina, Vinardo, **Gnina** or MM/GBSA. Gnina is the affordable way to use the network: scoring a
+pose costs about a second and a half against a minute to dock one, so poses Vina found can be
+reordered by the network without docking again. **Poses** chooses what to score: **Docked**, the poses of one of the
 protein's runs (**Run**, the one shown in the Poses panel to begin with); or a **Table
 Column** of structures over the rows you choose. The scores are a new run beside the one they
 came from, which is left as it was, so the two functions can be compared pose by pose. Use it
@@ -4335,7 +4370,8 @@ xtb is not shipped with chemsuite. Set its path, or fetch it, under **Settings �
 
 Docking is not yet covalent and docks one receptor at a time. Covalent docking is not
 available: AutoDock Vina 1.2.7 has no covalent mode, and its own documentation lists it as
-planned rather than present, so chemsuite does not pretend to offer one.
+planned rather than present. Gnina 1.3 does have one, and chemsuite does not drive it yet, so
+neither engine docks covalently here.
 
 #### Setting up gnina
 
@@ -4360,8 +4396,10 @@ is often not enough to start it:
 tell whether the libraries folder is right.
 
 A GPU is worth having but is not required: on one measured ligand gnina took 70 s on an NVIDIA
-card against Vina's 69 s, and 92 s with no GPU at all. **The Dock dialog does not offer gnina
-yet**; setting it up here is the first half of that work.
+card against Vina's 69 s, and 92 s with no GPU at all. Once it is set up it is the
+**Engine ▸ Gnina** of [Dock](#dock) and a scoring choice of Rescore Poses…; redocking the same
+ligand into the same prepared receptor, gnina landed the pose at **0.66 Å against Vina's
+1.11 Å**.
 
 #### Setting up xtb
 
