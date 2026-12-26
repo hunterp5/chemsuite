@@ -165,6 +165,41 @@ and shares the line with Fix Bad Torsions and Reset Angle. A profile's label car
 (`gfn2.labeled`), and the two are kept side by side: with both, water is drawn over gas rather
 than over MMFF94, so that only the solvent differs between the curves.
 
+**Tautomers are ranked within one charge, in water, as ΔE, and a near-tie is not an answer** (X5a,
+with the user 2026-12-25). Three choices, each against an alternative that was declined.
+
+*Within the molecule's own net charge*: two forms with the same number of protons need nothing but
+their two energies, since everything constant about the molecule cancels. A protomer against its
+conjugate base needs the free energy of a proton in water, which is a **fitted** quantity GFN2 does
+not supply — so protomers are X5b's problem, they are measured against the pKa weights chemsuite
+already trained (`docs/UNIPKA_PLAN.md`), and the plan says in advance that losing to those weights
+is a result and not a surprise.
+
+*In water, not the gas phase* — the one number in this layer where the solvent is not optional,
+and the deliberate exception to strain's gas-phase rule. A tautomer equilibrium is a
+charge-separation equilibrium as often as not, and the gas phase is exactly where `intact.py`'s
+proton transfer fires; `run.optimize` applies that check itself, so a form that relaxed into
+another form is refused by name rather than counted as its product.
+
+*ΔE, not ΔG*, labeled as an energy as strain and MM/GBSA are. A tautomer ratio in solution is
+strictly a free energy and the thermal part is missing, which is the nearest this project comes to
+needing the Hessians it keeps out of scope. It is **tested rather than argued**: gate 5 of
+`docs/qm/x5-review.md` measures whether the thermal correction changes the ranking, and only a
+failed gate 5 opens that phase.
+
+*A near-tie is reported as one.* Two forms within 1.0 kcal/mol (`tautomers.NEAR_TIE_KCAL`, below
+GFN2's own ~1.7 kcal/mol solvation error) give **no dominant form** — "chemsuite cannot tell these
+apart" — rather than whichever came out lower. The alternative, reporting the lower form with a
+small gap beside it, was declined for the reason every refusal in this layer exists: a number a
+chemist cannot distinguish from noise is read as a result anyway.
+
+*The benchmark is Tautobase* (Wahl & Sander, *JCIM* 2020, doi:10.1021/acs.jcim.0c00035), aqueous
+pairs only. Its Figshare record states **CC BY-NC 4.0** and it is published as a DataWarrior file
+— two things this project bars from the repository — so it is treated as SAMPL6–8 and the Novartis
+pKa sets are: **evaluation only**, fetched into git-ignored `samples/qm/`, never committed, never
+shipped, never trained on. Nothing of it is redistributed, which is what makes the non-commercial
+term compatible with GPL-3.0-or-later code that merely measures against it.
+
 ### Atom names
 
 Atoms are named by element and index counting from zero (`C7`) everywhere the user sees

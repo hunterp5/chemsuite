@@ -38,6 +38,10 @@ This package is Qt-free and shared, because both applications use it: the Protei
 docked pose (**Simulation ▸ Ligand Strain…**, X1) and the table on a column of 3D structures
 (**Chemistry ▸ 3D ▸ Ligand Strain…**, X2). :mod:`.batch` is the per-row half the table runs and
 the viewer's command shares its settings with.
+
+Beside strain the layer holds :mod:`.ensemble` (an ensemble ranked by GFN2, X3) and
+:mod:`.tautomers` (which tautomer a compound is in, X5a) — the one number here taken **in ALPB
+water** rather than the gas phase, for the reason that module gives.
 """
 
 from __future__ import annotations
@@ -58,6 +62,7 @@ from .run import (
     version,
 )
 from .strain import AS_IS, HYDROGENS, PREPARATIONS, RESTRAINED, Strain, local
+from .tautomers import NEAR_TIE_KCAL, Form, Tautomers, TautomerSettings
 
 __all__ = [
     "AS_IS",
@@ -66,16 +71,20 @@ __all__ = [
     "GFNFF",
     "HARTREE_KCAL",
     "HYDROGENS",
+    "NEAR_TIE_KCAL",
     "NotInstalled",
     "Options",
     "PREPARATIONS",
     "Program",
     "Constraints",
     "Dihedral",
+    "Form",
     "QmError",
     "RESTRAINED",
     "Result",
     "Strain",
+    "TautomerSettings",
+    "Tautomers",
     "local",
     "optimize",
     "single_point",

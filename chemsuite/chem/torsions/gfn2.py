@@ -70,7 +70,7 @@ from .rotate import side, turned
 GFN2 = "GFN2-xTB"
 #: the solvents a pane offers a scan in, as xtb spells them, and what each is called there. Gas
 #: phase comes first: it is what MMFF94's curve and every other GFN2 number in chemsuite are.
-WATER = "water"
+WATER = run.WATER
 SOLVENTS = {run.GAS: "In Gas Phase", WATER: "In Water"}
 
 #: angles scanned, as :data:`.energy.POINTS` is for MMFF94. It must divide

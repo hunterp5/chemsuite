@@ -11,7 +11,7 @@ all, in [docs/ROADMAP.md](docs/ROADMAP.md); each carries its own questions waiti
 What was built, measured and found is in [docs/HISTORY.md](docs/HISTORY.md) and in each plan.
 Items older than December were carried over and not all rechecked.
 
-## In flight: the semi-empirical QM layer (X0 to X4), measured on the Mac 2026-12-23 to 25
+## In flight: the semi-empirical QM layer (X0 to X5a-0), measured on the Mac 2026-12-23 to 25
 
 X0's six gates are **measured and frozen** (2026-12-24,
 [docs/qm/x0-review.md](docs/qm/x0-review.md)), **X1 is built and measured**
@@ -121,6 +121,23 @@ energies — is what is left of the layer.** Neither X2 nor X3 is **measured in 
   (seed 20261224 picks the bonds, so they are the same bonds), against the Mac's
   `torsion-36-normal.csv`. It is **2 h 7 min** on the Mac at one thread. What it settles is
   whether gate 5's bit-identical profile is identical across machines as well as across runs.
+- **Owed before X5a goes any further — the tautomer review itself.** `chem/qm/tautomers.py` and
+  `qm_bench.py tautomer` are built and unit-tested against the stand-in xtb; **not one number has
+  been measured with the real binary.** Two steps, in order:
+  1. Build the pairs file. Tautobase (CC BY-NC 4.0, DataWarrior format) is **not committed and not
+     shipped**: fetch it into git-ignored `samples/qm/tautobase/`, keep the aqueous pairs with a
+     stated ratio, and write
+     `samples/qm/tautobase/pairs.csv` with the header `id,smiles_a,smiles_b,prefers`. Record in
+     [docs/qm/x5-review.md](docs/qm/x5-review.md) how the filtering was done — the hit rate means
+     nothing without it.
+  2. `python scripts/review/qm_bench.py tautomer samples/qm/tautobase/pairs.csv samples/qm --limit 100`
+     with xtb **6.7.1** (6.8.0's macOS build cannot optimize), then write gates 1, 2 and 6 into the
+     review. Start with `--limit` small: a molecule is its forms times `--conformers` xtb
+     optimizations, and the cost is exactly what gate 2 does not yet know.
+
+  **Gates 1 and 6 decide whether a chemist ever sees this.** If GFN2 beats neither RDKit's
+  canonical tautomer nor the pKa model's own best microstate, X5a-1 is not built and the review
+  says so — the same ending GFN-FF got as a strain method.
 
 ## Owed by hand, in the app
 

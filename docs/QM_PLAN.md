@@ -1,4 +1,4 @@
-# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X4 built)
+# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X4 built, X5a-0 built)
 
 **The six gates in [qm/x0-review.md](qm/x0-review.md) are measured and frozen** (the user,
 2026-12-24), as every phase of this size has worked (dose E0, density V0, families F0, dock G0,
@@ -9,8 +9,11 @@ applications use it. **X3 is built**: an ensemble can be ranked by GFN2 instead 
 and a pose measured against the global minimum that finds. **X4a is built and measured**
 ([qm/x4-review.md](qm/x4-review.md)): a bond's relaxed scan can be walked with GFN2 instead of
 MMFF94, and **X4b is built**: **Scan with GFN2** on a picked bond in both torsion panes, drawn
-over the force field's own curve. Owed by hand and holding nothing up: the PC's half of gate 4
-and of X4a's scan, and the reviews for X2 and X3.
+over the force field's own curve, and **X4c** scans it in ALPB water as well. **X5a-0 is
+built**: `chem/qm/tautomers.py` ranks a molecule's tautomers by GFN2 in water, with nothing a
+chemist can click until its gates are measured. Owed by hand and holding nothing up: the PC's half
+of gate 4 and of X4a's scan, the reviews for X2 and X3, and **X5a's own review**, which decides
+whether the layer gets a tautomer column at all.
 
 [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md) ends on "A question worth answering": chemsuite has no QM or
 semi-empirical layer at all — no single-point energy, no optimization, no xtb, nothing a chemist can
@@ -96,6 +99,8 @@ cancels between them; whether it cancels well enough to leave out is gate 1's bu
 | `config.py` | Which xtb to run: Settings ▸ External, then the downloaded copy, then `PATH` (X1) |
 | `batch.py` | A column of structures at once, and the `StrainSettings` both applications ask with (X2) |
 | `ensemble.py` | An ensemble ranked by GFN2, the global minimum that gives, and global strain (X3) |
+| `intact.py` | Whether the molecule xtb handed back is the molecule it was given (X4c) |
+| `tautomers.py` | Which tautomer a compound is in, by GFN2 in ALPB water, and the column of them (X5a) |
 
 `chem/torsions/` holds the relaxed scan, since that is where the MMFF94 one already was: `gfn2.py`
 walks the circle with GFN2 (X4a) and `walk.py` is the bookkeeping both methods share, so one
@@ -286,8 +291,56 @@ against the real binary.
      [qm/x4-review.md](qm/x4-review.md) X4c, which also rechecked X0's frozen gates: no reported
      number moved, and gate 5's wording was changed with the user. The reasons are in
      [DECISIONS.md](DECISIONS.md).
-5. **X5 — tautomer and protomer energies** with ALPB solvation, feeding pKa and prepare. The least
-   well established of the three payoffs in the literature, so it gets its own gates.
+5. **X5 — tautomer and protomer energies** with ALPB solvation. The least well established of the
+   three payoffs in the literature, so it gets its own gates, and it is split in two for that
+   reason. Decided with the user on 2026-12-25, before any code:
+   - **X5a — tautomers, within the molecule's own net charge.** Comparing two forms with the same
+     number of protons needs nothing but their two energies. Comparing a protomer against its
+     conjugate base needs the free energy of a proton in water, which is fitted rather than
+     computed, so it is not X5a's business. **X5a-0 is built**: `chem/qm/tautomers.py`, Qt-free,
+     with **nothing a chemist can click**, as X4a shipped — the cost and the accuracy are measured
+     before a dialog is offered. **X5a-1, the table's column** (Chemistry ▸ 3D ▸ Tautomers
+     (GFN2)…) is built only if the gates below pass.
+   - **X5b — protomer energies feeding `chem/ionization`**, which starts only after X5a's review.
+     It needs that fitted proton term and it competes with chemsuite's own trained pKa weights;
+     if GFN2 does not beat them, X5b's deliverable is a section of the review saying so, and the
+     layer closes. **This is written down now so that outcome is a result and not a surprise.**
+
+   Three things X5a settled, and why:
+   - **ΔE, not ΔG.** Electronic energy in ALPB water, labeled as an energy, with the same care
+     strain and MM/GBSA are labeled. A tautomer ratio in solution is strictly a free energy and
+     the thermal part of it is missing; Hessians, frequencies and thermochemistry stay out of
+     scope (below), and **gate 5 measures whether their absence changes the ranking** rather than
+     arguing it. Only a failed gate 5 makes them their own phase.
+   - **In water, not the gas phase** — the one number in this layer where the solvent is not
+     optional. A tautomer equilibrium is a charge-separation equilibrium as often as not, and the
+     gas phase is where `intact.py`'s proton transfer happens: these are exactly the molecules it
+     was written for. `run.optimize` applies that check itself, so a form that reacted into
+     another form is refused by name for free and never counted as its product.
+   - **A near-tie is not a dominant form.** Two forms within `NEAR_TIE_KCAL` (1.0 kcal/mol, below
+     GFN2's own ~1.7 kcal/mol solvation error) are reported as *chemsuite cannot tell these
+     apart*, not as whichever came out lower. The one refusal X5 adds, and the one most likely to
+     fire.
+
+   **The benchmark is Tautobase** (Wahl & Sander, *JCIM* 2020, doi:10.1021/acs.jcim.0c00035),
+   filtered to its aqueous pairs. Its Figshare record states **CC BY-NC 4.0** and it is published
+   as a DataWarrior file, both of which this project bars from the repository, so it is treated
+   exactly as SAMPL6–8 and the Novartis sets are: fetched into git-ignored `samples/qm/`, never
+   committed, never shipped, never trained on. `scripts/review/qm_bench.py tautomer` reads a
+   plain `id,smiles_a,smiles_b,prefers` CSV made from it, and `docs/qm/x5-review.md` says how.
+
+   | # | Gate | Why it is here |
+   |---|---|---|
+   | 1 | How often GFN2+ALPB picks the measured dominant form, and the ΔE error against the measured ratio | The whole question. A coin flip here ends the phase |
+   | 2 | Seconds a molecule at the chosen ensemble size, and the forms a drug-sized ligand enumerates | Decides whether this can be a per-row column at all, as it did for strain (1.6 s) and the scan (24 s) |
+   | 3 | A molecule that cannot be done honestly is refused by name, the near-tie among them | The rule everywhere else in this project |
+   | 4 | The same input gives the same answer twice, on both machines | xtb is threaded and the threads are pinned for this reason |
+   | 5 | Whether a thermal correction changes the ranking, on a subset | Settles whether ΔE is enough |
+   | 6 | Against RDKit's canonical tautomer, and against the pKa model's own best microstate | The two answers already in the app. **If neither is beaten, the honest result is to ship nothing** |
+
+   Gates 1 and 6 together decide whether X5a-1 is built. A pair whose own two forms were not both
+   enumerated is counted apart from the ties and left out of the hit rate: a rate computed over
+   the pairs chemsuite happened to enumerate would flatter it.
 
 ## Licensing
 
@@ -306,7 +359,9 @@ against the real binary.
   produces one on purpose and a radical run as a singlet is a wrong number that looks right.
 - **Hessians, frequencies and thermochemistry.** xtb computes them cheaply, and none of them is a
   question a medicinal chemist is asking of a pose. If free-energy corrections are ever wanted they
-  come with their own plan.
+  come with their own plan. X5a is where this line is nearest to binding — a tautomer ratio really
+  is a free energy — so it is tested rather than asserted there: **gate 5** measures whether the
+  thermal correction changes the ranking, and only a failed gate 5 opens that phase.
 - **xtb's own conformer search (CREST).** A separate program with a separate cost, and
   `chem/conformers` already generates ensembles with CONFORGE and ETKDG against a frozen benchmark.
 

@@ -163,14 +163,17 @@ def rank(
     measured.sort(key=lambda item: item[0])
     found.reordered = measured[0][1] != chosen[0]
     found.hartree = [energy for energy, _id, _conformer in measured]
-    found.mol = _rebuilt(mol, [conformer for _e, _id, conformer in measured])
+    found.mol = rebuilt(mol, [conformer for _e, _id, conformer in measured])
     energies.annotate(found.mol, [energy * run.HARTREE_KCAL for energy in found.hartree],
                       GFN2_LABEL)  # fmt: skip
     return found
 
 
-def _rebuilt(like: Chem.Mol, conformers: Sequence[Chem.Conformer]) -> Chem.Mol:
+def rebuilt(like: Chem.Mol, conformers: Sequence[Chem.Conformer]) -> Chem.Mol:
     """*like* carrying *conformers* alone, numbered from zero in the order given.
+
+    Public because :mod:`.tautomers` needs it too: a form relaxed by GFN2 is trimmed to the one
+    conformer its energy belongs to.
 
     The same rebuild :func:`chemsuite.chem.conformers.etkdg._etkdg` does when it keeps a chosen
     subset: a copy of the molecule, emptied of conformers, then each one added back.

@@ -214,8 +214,17 @@ layer is X5 ([QM_PLAN.md](QM_PLAN.md)).
   bond is 24 s at the median and up to nearly four minutes. Its menu also offers the scan in
   implicit water (X4c, the same day), which is also when `run.optimize` learned to refuse a
   relaxation that changed the molecule's bonds — a gas-phase GFN2 relaxation reacts most
-  zwitterions, and Ligand Strain and Rank Conformers were reporting the result. What is left of the layer: tautomer
-  energies (X5).
+  zwitterions, and Ligand Strain and Rank Conformers were reporting the result.
+- **X5a-0 is built, and nothing of it is clickable** (2026-12-25): `chem/qm/tautomers.py` ranks a
+  molecule's tautomers — enumerated by the pKa model's own microstate templates and RDKit's
+  transforms together, held to the input's net charge — by GFN2 in **ALPB water**, the one number
+  in this layer not taken in the gas phase, since a tautomer equilibrium is where that same proton
+  transfer fires. The number is **ΔE**, and two forms within 1.0 kcal/mol are reported as
+  indistinguishable rather than ranked. **What is owed is the review** ([QM_PLAN.md](QM_PLAN.md)
+  X5a, six gates against Tautobase's aqueous pairs): gates 1 and 6 decide whether the table gets a
+  Tautomers (GFN2)… column at all, and **shipping nothing is a permitted outcome**. What is left of
+  the layer after it: protomer energies into `chem/ionization` (X5b), which starts only if X5a's
+  gates pass.
 - Strain answers what nothing in the app answers today — whether a docked pose is physically
   reasonable or has been bent into the site — which is why it comes before the other two payoffs.
 

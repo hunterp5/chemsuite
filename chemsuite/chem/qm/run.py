@@ -76,6 +76,9 @@ LEVELS = (CRUDE, SLOPPY, LOOSE, NORMAL, TIGHT, VERY_TIGHT)
 
 #: the implicit-solvent model. ALPB is GFN2's own and the one xtb recommends; "" is gas phase.
 GAS = ""
+#: the one ALPB solvent chemsuite asks for, as xtb spells it. A **saved name**: it is written
+#: into documents beside the numbers it produced.
+WATER = "water"
 #: seconds one calculation may take before it is given up on. A drug-sized optimization measured
 #: in single-digit seconds, so this is generous on purpose, as gnina's is.
 TIMEOUT_S = 1800

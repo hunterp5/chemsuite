@@ -110,7 +110,7 @@ from rdkit import Chem, RDLogger
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from chemsuite.chem.qm import run, strain  # noqa: E402
+from chemsuite.chem.qm import run, strain, tautomers  # noqa: E402
 from chemsuite.chem.qm.errors import NotInstalled, QmError  # noqa: E402
 from chemsuite.chem.qm.program import Program, configured  # noqa: E402
 
@@ -678,6 +678,157 @@ def do_solvent(args: argparse.Namespace) -> None:
           f"{len(rows) - len(done)} refused")  # fmt: skip
 
 
+@dataclass
+class TautomerRow:
+    """One experimental tautomer pair, as X5a gate 1 reads it."""
+
+    name: str
+    #: the pair as it was given, canonical
+    smiles_a: str
+    smiles_b: str
+    #: which of the two the measurement says dominates in water: "a" or "b"
+    measured: str
+    #: which one GFN2 put lower, or "" where it could not say (a near-tie, or a refusal)
+    picked: str = ""
+    #: kcal/mol, B minus A: positive where A is the lower form
+    delta: float | None = None
+    #: whether the two lowest forms were inside NEAR_TIE_KCAL of each other
+    near_tie: bool = False
+    #: which one RDKit's canonical tautomer picks, the comparator gate 6 asks for
+    rdkit_picks: str = ""
+    #: forms enumerated for the pair, and forms GFN2 actually measured
+    enumerated: int = 0
+    measured_forms: int = 0
+    seconds: float | None = None
+    refused: str = ""
+
+    @property
+    def right(self) -> bool:
+        return bool(self.picked) and self.picked == self.measured
+
+
+def _which(found, smiles_a: str, smiles_b: str) -> tuple[str, float | None]:
+    """Which of the pair GFN2 put lower, and kcal/mol of B minus A.
+
+    The ranking enumerates more forms than the pair holds, and a third form coming out lowest is
+    not an answer to the question the pair asks. So the two are looked up by name among the forms
+    measured, and a pair whose own members were not both measured gets no verdict.
+    """
+    by_smiles = {form.smiles: form for form in found.forms}
+    one, two = by_smiles.get(smiles_a), by_smiles.get(smiles_b)
+    if one is None or two is None:
+        return "", None
+    difference = two.delta - one.delta
+    if abs(difference) <= tautomers.NEAR_TIE_KCAL:
+        return "", difference
+    return ("a" if difference > 0 else "b"), difference
+
+
+def measure_tautomer(pair: dict[str, str], program: Program, args) -> TautomerRow:
+    """One pair through the ranking, timed."""
+    smiles_a = Chem.CanonSmiles(pair["smiles_a"])
+    smiles_b = Chem.CanonSmiles(pair["smiles_b"])
+    row = TautomerRow(
+        name=pair.get("id") or smiles_a,
+        smiles_a=smiles_a,
+        smiles_b=smiles_b,
+        measured=pair["prefers"].strip().lower(),
+    )
+    settings = tautomers.TautomerSettings(
+        level=args.level,
+        solvent=args.solvent or run.WATER,
+        conformers=args.conformers,
+        limit=args.forms,
+    )
+    row.rdkit_picks = _rdkit_picks(smiles_a, smiles_b)
+    started = time.monotonic()
+    try:
+        found = tautomers.of(Chem.AddHs(Chem.MolFromSmiles(smiles_a)), program, settings)
+    except QmError as refused:
+        row.refused = str(refused)
+        return row
+    row.seconds = time.monotonic() - started
+    row.enumerated, row.measured_forms = found.enumerated, len(found.forms)
+    row.near_tie = bool(found.forms) and not found.told_apart
+    row.picked, row.delta = _which(found, smiles_a, smiles_b)
+    if found.refused and not found.forms:
+        row.refused = found.refused[0][1]
+    return row
+
+
+def _rdkit_picks(smiles_a: str, smiles_b: str) -> str:
+    """Which of the pair RDKit canonicalizes to, or "" when it picks neither."""
+    from rdkit.Chem.MolStandardize import rdMolStandardize
+
+    canonical = Chem.MolToSmiles(
+        rdMolStandardize.TautomerEnumerator().Canonicalize(Chem.MolFromSmiles(smiles_a))
+    )
+    if canonical == smiles_a:
+        return "a"
+    return "b" if canonical == smiles_b else ""
+
+
+def do_tautomer(args: argparse.Namespace) -> None:
+    """X5a gates 1, 2 and 6: GFN2+ALPB against measured tautomer preferences in water.
+
+    ``pairs`` is a CSV of ``id,smiles_a,smiles_b,prefers`` built from Tautobase's aqueous pairs
+    (CC BY-NC 4.0: it lives in git-ignored ``samples/qm/`` and nothing of it is committed or
+    shipped — see ``docs/qm/x5-review.md`` for how the file was made).
+    """
+    program = engine(args.threads)
+    solvent = args.solvent or run.WATER
+    print(f"xtb {run.version(program)}, {args.threads} thread(s), {solvent}, "
+          f"{args.conformers} conformers a form")  # fmt: skip
+    pairs = read(args.pairs)
+    if args.limit:
+        pairs = pairs[: args.limit]
+    rows = []
+    for number, pair in enumerate(pairs, 1):
+        row = measure_tautomer(pair, program, args)
+        verdict = "right" if row.right else ("tie" if row.near_tie else "WRONG")
+        print(
+            f"  {number:>4} {row.name[:40]:<40} {verdict:<6} "
+            f"{row.delta if row.delta is None else round(row.delta, 2)}",
+            flush=True,
+        )
+        rows.append(row)
+    if not rows:
+        raise SystemExit("no pairs were measured")
+    write(rows, args.out / f"tautomer-{args.conformers}-{args.level}-{solvent}.csv")
+    _tautomer_summary(rows)
+
+
+def _tautomer_summary(rows: list[TautomerRow]) -> None:
+    """What the review quotes: gate 1's hit rate, gate 2's cost, gate 6's comparator."""
+    answered = [row for row in rows if row.picked]
+    refused = [row for row in rows if row.refused]
+    # a pair with no delta had one of its own two forms missing from the enumeration, which is
+    # not a tie and must not be counted as one: a hit rate over the pairs chemsuite happened to
+    # enumerate would flatter it
+    missing = [row for row in rows if row.delta is None and not row.refused]
+    ties = [row for row in rows if row.near_tie and row.delta is not None]
+    print()
+    print(f"{len(rows)} pairs: {len(answered)} answered, {len(ties)} too close to call, "
+          f"{len(missing)} with a form not enumerated, {len(refused)} refused")  # fmt: skip
+    if answered:
+        right = sum(row.right for row in answered)
+        print(f"gate 1: {right}/{len(answered)} right ({right / len(answered):.0%}) "
+              "of the pairs it would call")  # fmt: skip
+    called = [row for row in rows if row.rdkit_picks]
+    if called:
+        right = sum(row.rdkit_picks == row.measured for row in called)
+        print(f"gate 6: RDKit's canonical tautomer {right}/{len(called)} "
+              f"({right / len(called):.0%}), on the pairs it picks one of")  # fmt: skip
+    seconds = sorted(row.seconds for row in rows if row.seconds is not None)
+    if seconds:
+        ninetieth = seconds[min(len(seconds) - 1, int(0.9 * len(seconds)))]
+        print(f"gate 2: {statistics.median(seconds):.1f} s a molecule at the median, "
+              f"{ninetieth:.1f} at the ninetieth, {seconds[-1]:.1f} worst")  # fmt: skip
+    forms = sorted(row.enumerated for row in rows)
+    if forms:
+        print(f"forms enumerated: {statistics.median(forms):.0f} at the median, {forms[-1]} most")
+
+
 def _torsion_summary(rows: list[TorsionRow]) -> None:
     """What the review quotes: the cost of each shape of walk, and GFN2 against MMFF94."""
 
@@ -1091,6 +1242,7 @@ def main(argv: list[str] | None = None) -> None:
         ("poses", do_poses, "document"),
         ("torsion", do_torsion, "ligands"),
         ("solvent", do_solvent, "ligands"),
+        ("tautomer", do_tautomer, "pairs"),
     ):
         needs_ligands = takes == "ligands"
         sub = subs.add_parser(name, help=handler.__doc__.splitlines()[0])
@@ -1111,6 +1263,18 @@ def main(argv: list[str] | None = None) -> None:
             help="what is done to the pose before its energy is taken",
         )
         sub.add_argument("--jobs", type=int, default=1, help="solvent: bonds scanned at once")
+        sub.add_argument(
+            "--conformers",
+            type=int,
+            default=tautomers.CONFORMERS,
+            help="tautomer: conformers embedded per form",
+        )
+        sub.add_argument(
+            "--forms",
+            type=int,
+            default=tautomers.LIMIT,
+            help="tautomer: most forms measured for one molecule",
+        )
         sub.add_argument("--per", type=int, default=1, help="torsion: bonds a ligand")
         sub.add_argument("--seed", type=int, default=20261224, help="torsion: which bonds")
         sub.add_argument(
