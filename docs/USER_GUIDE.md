@@ -812,6 +812,8 @@ C, V, A) and on the drawing's right-click menu.
 | Text | Write there, or change the text you click (see below) | — |
 | Curved arrow, fishhook arrow | On a curved arrow: curve it to the other side | From the electrons (a lone pair, a bond or an atom) to the atom or bond they go to |
 | Lone pair | On an atom: two dots on its freest side | — |
+| Brackets (square, round or curly) | On a molecule: a pair round it | From one corner to the opposite one |
+| Lines and shapes (line, rectangle, rounded rectangle, ellipse; solid or dashed) | On a molecule: a frame round it | From corner to corner; a line from end to end, in 15° steps (Ctrl/⌘: any angle) |
 
 **Keys over an atom or bond.** Point at an atom or bond and press a key. The keys are ChemDraw's
 (version 21). **Help ▸ Shortcuts and Hotkeys** (F1 on Windows, or `?` with nothing under the
@@ -890,8 +892,15 @@ Curve**, **Color** and **Delete**. Drag a lone pair with Select to turn it round
 drawing only: a lone pair changes no charge, hydrogens or valence, and a curved arrow makes nothing a
 reaction.
 
+**Brackets, lines and shapes.** They are drawing only and mean no repeats: the brackets of a
+polymer come with the file it was opened from. Select one by itself to drag its corners, or a line's
+ends. A frame is picked by its line, so what is inside it stays within reach. The right-click menu
+changes one frame or bracket into another (**Shape**), a line or frame between **Solid** and
+**Dashed** (**Line**), and the **Color**.
+
 **What a table cell keeps.** A cell shows and exports only the structure or reaction. What you drew
-beyond it, such as text, curved arrows, lone pairs, colors, bond styles, and a reaction's layout and kind of arrow, is saved in the
+beyond it, such as text, curved arrows, lone pairs, brackets, shapes, colors, bond styles, and a
+reaction's layout and kind of arrow, is saved in the
 document beside the cell and is there when you open the cell in the sketcher again. It goes when the
 cell is changed any other way, and pasting the cell elsewhere copies the structure alone. Where a
 drawing cannot be kept, as in a search query, the line under the drawing says so.
@@ -1029,11 +1038,12 @@ round. On macOS use files: ChemDraw's clipboard is not read there.
 - *Kept both ways:* atoms, charges, isotopes, stereo with its and/or groups, bond orders and
   bond queries, atom lists, R-groups, abbreviations as labels, arrows, plus signs, atom maps,
   polymer brackets, colors, bold, dashed and hashed bonds, text with its size, color and faces,
-  curved arrows with one arrowhead, and lone pairs. A curved arrow comes back from a ChemDraw file
+  curved arrows with one arrowhead, lone pairs, pairs of brackets, lines, rectangles and ellipses,
+  solid or dashed. A curved arrow comes back from a ChemDraw file
   where it was drawn, attached to nothing.
   Text over or under a reaction arrow is saved as that step's conditions. Saved drawings use the ACS Document 1996 sizes.
-- *Not kept, and named by the sketcher when it happens:* curves without an arrowhead, shapes,
-  pictures, underlined or turned text, attached data and repeat counts on brackets.
+- *Not kept, and named by the sketcher when it happens:* curves without an arrowhead, arcs,
+  orbitals, single or turned brackets, fills, shadows, bold and wavy lines, pictures, underlined or turned text, attached data and repeat counts on brackets.
 - Stereocenters that ChemDraw shows without a wedge, in a ring in perspective or with a hydrogen
   dot, get a wedge that means the same.
 - A label neither program knows, such as `Gln` or `(CH2)n`, becomes "any atom", and is named so
