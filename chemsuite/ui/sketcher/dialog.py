@@ -38,6 +38,7 @@ from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.shell.warning_label import WarningLabel
 from chemsuite.ui.sketcher import menus as sketch_menus
 from chemsuite.ui.sketcher.canvas import SketchCanvas
+from chemsuite.ui.sketcher.check_window import CheckWindow
 from chemsuite.ui.sketcher.composition_line import CompositionLine
 from chemsuite.ui.sketcher.shortcuts import ShortcutSheet
 from chemsuite.ui.sketcher.toolbar import SketchToolBar
@@ -102,8 +103,10 @@ class SketcherDialog(QDialog):
             self.submit if keep_open else self.accept,
             self.reject,
             self.canvas.shortcuts_requested.emit,
+            self.open_checks,
         )
         self._shortcuts: ShortcutSheet | None = None
+        self._checks: CheckWindow | None = None
         layout.setMenuBar(self.menu_bar)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(6)
@@ -174,6 +177,14 @@ class SketcherDialog(QDialog):
         self._shortcuts.show()
         self._shortcuts.raise_()
         return self._shortcuts
+
+    def open_checks(self) -> CheckWindow:
+        """Check Structure, which stays open beside the drawing."""
+        if self._checks is None:
+            self._checks = CheckWindow(self, self.canvas)
+        self._checks.show()
+        self._checks.raise_()
+        return self._checks
 
     def _update(self) -> None:
         report = self.canvas.report

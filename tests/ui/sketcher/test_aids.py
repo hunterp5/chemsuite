@@ -22,6 +22,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QPushButton
 
 from chemsuite.chem.sketch import edits
 from chemsuite.chem.sketch.convert import from_text
@@ -136,3 +137,42 @@ def test_closing_the_periodic_table_leaves_the_tool(dialog):
     buttons["elements"].click()  # checks itself until something is picked
     dialog.findChild(PeriodicTable).reject()
     assert dialog.canvas.tool.label == "N" and buttons["atom:N"].isChecked()
+
+
+# -- Check Structure -------------------------------------------------------------------------------
+
+
+def lines(window) -> list[str]:
+    return [window.list.topLevelItem(i).text(0) for i in range(window.list.topLevelItemCount())]
+
+
+def test_check_structure_selects_repairs_and_follows_the_drawing(dialog, qapp):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CCO"))
+    window = dialog.open_checks()
+    assert lines(window) == ["No problems found."] and not window.isModal()
+    canvas.edit("Add", lambda ch: edits.atom_on_canvas(ch, (8.0, 0.0), "C"))
+    qapp.processEvents()
+    (line,) = lines(window)
+    assert "on its own" in line and not canvas.selected_atoms  # nothing is chosen for the user
+    item = window.list.topLevelItem(0)
+    window.list.setCurrentItem(item)
+    assert canvas.selected_atoms == {max(canvas.sketch.atoms)}
+    window.list.itemWidget(item, 1).findChild(QPushButton).click()
+    qapp.processEvents()
+    assert lines(window) == ["No problems found."]
+    canvas.undo()
+    qapp.processEvents()
+    assert lines(window) == [line]
+
+
+def test_the_structure_menu_offers_what_can_be_done(dialog):
+    menu = next(a for a in dialog.menu_bar.actions() if a.text() == "&Structure").menu()
+    menu.aboutToShow.emit()
+    assert not any(action.isEnabled() for action in menu.actions())
+    dialog.canvas.set_sketch(from_text("CCO"))
+    menu.aboutToShow.emit()
+    assert all(action.isEnabled() for action in menu.actions())
+    dialog.canvas.select_atoms(dialog.canvas.sketch.atoms)
+    menu.aboutToShow.emit()
+    assert "&Clean Selection" in [action.text() for action in menu.actions()]

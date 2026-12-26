@@ -14,8 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Every sketcher window's menu bar: File (Open…, Save…, Export Image…, the window's own action such
-as Done or Add to Table, and Close), Edit, the main window's Edit items for the drawing, Object
-(bond styles, color, lining up) and Help, the shortcut sheet.
+as Done or Add to Table, and Close), Edit, the main window's Edit items for the drawing, Structure
+(Check and Clean), Object (bond styles, color, lining up) and Help, the shortcut sheet.
 
 The canvas already handles the Edit keys itself (Delete erases what the pointer is over), so
 those shortcuts are shown in the menu but act only while the menu is open."""
@@ -125,6 +125,7 @@ def build(
     done: Callable[[], None],
     close: Callable[[], object],
     shortcuts: Callable[[], object],
+    check: Callable[[], object],
 ) -> tuple[QMenuBar, QAction, QAction]:
     """The menu bar, with the File actions that depend on the drawing: Save and *done*."""
     bar = QMenuBar(parent)
@@ -166,6 +167,18 @@ def build(
     action(edit, "Invert Selection", lambda: invert_selection(canvas), "Ctrl+I")
     action(edit, "Clear Selection", canvas.clear_selection, "Ctrl+Shift+A", shown_only=True)
     action(edit, "&Delete Selection", canvas.erase_selection, key.Delete, shown_only=True)
+
+    structure = bar.addMenu("&Structure")
+    checking = action(structure, "Chec&k Structure…", check)
+    clean = action(structure, "&Clean Structure", canvas.clean, "Ctrl+Shift+K", shown_only=True)
+
+    def offer() -> None:
+        drawn = not canvas.sketch.is_empty()
+        checking.setEnabled(drawn)
+        clean.setEnabled(drawn and canvas.report.valid)
+        clean.setText("&Clean Selection" if canvas.selected_atoms else "&Clean Structure")
+
+    structure.aboutToShow.connect(offer)
 
     objects = bar.addMenu("&Object")
     objects.aboutToShow.connect(lambda: object_menu.fill(canvas, objects))

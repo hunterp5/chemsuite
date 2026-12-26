@@ -772,6 +772,7 @@ Every sketcher window has four menus instead of buttons:
   Select All, Invert Selection (Ctrl/⌘+I), Clear Selection and Delete Selection. **Copy as
   Image** copies the selection, or the whole drawing, as a picture on white for slides and
   documents, at 300 dpi and in the style last used in Export Image.
+- **Structure:** **Check Structure…** (below) and Clean Structure.
 - **Object:** how what is selected is drawn: **Bond Style** (plain, bold, dashed or hashed),
   **Color** (of everything when nothing is selected), **Align** and **Distribute**. The last two
   move whole molecules, arrows and plus signs: Align needs two of them, Distribute three.
@@ -907,6 +908,23 @@ a clean would change the stereochemistry, the drawing is left alone and a line s
 A reaction is also put on one line, read from left to right: components with the plus signs centered
 between them, an arrow as long as its agents need, and the agents over or under it as you drew them.
 Clean Selection, and a drawing with several arrows, only clean the molecules where they are.
+
+**Check Structure.** Structure ▸ **Check Structure…** lists what is probably not meant, beside the
+drawing, and checks again after every edit. It never stops you from using a drawing. Click a line to
+select its atoms. **Clean**, **Erase** or **Clear** on a line repairs it; the others are yours to
+decide.
+
+- Atoms with a bad valence, and wedges that do not mean what they seem to (below).
+- Stereocenters without a configuration, and double bonds that are neither E nor Z. A wavy or
+  crossed bond says that it is unknown, so it is not listed. Neither are the bridgeheads of a cage
+  that can have only one form, such as adamantane.
+- Atoms on top of each other or on another bond, bonds unusually long or short or almost on top of
+  each other, and carbons hidden in a straight line. Apart from overlapping atoms, these are listed
+  only where Clean draws them better.
+- A carbon on its own, and a molecule drawn twice (a salt's acid or base may be).
+- Radicals, and charges that do not add up to zero.
+- Atom-map numbers on a drawing that is not a reaction, or on one side of it only, and arrows and
+  plus signs that do not make a reaction.
 
 **Salts and solvents.** Right-click the background for **Add Salt or Solvent**: 135 common
 solvents, acids, bases, salts and buffers in groups (alcohols, ethers, polar aprotic, salts and

@@ -72,7 +72,8 @@ class Components:
 
 
 # -- sorting the drawing into components --------------------------------------------------------
-def _fragments(sketch: Sketch) -> list[list[int]]:
+def fragments(sketch: Sketch) -> list[list[int]]:
+    """The atoms of each molecule drawn."""
     seen: set[int] = set()
     out = []
     for aid in sorted(sketch.atoms):
@@ -117,7 +118,7 @@ def components(sketch: Sketch) -> Components:
 
     out = Components()
     placed: list[tuple[float, list[int]]] = []
-    for part in _fragments(sketch):
+    for part in fragments(sketch):
         center = _center(sketch, part)
         if abs(along(center)) <= length / 2 and abs(across(center)) > AGENT_OFFSET:
             out.agents.append(part)
@@ -350,6 +351,7 @@ __all__ = [
     "Components",
     "ReactionError",
     "components",
+    "fragments",
     "from_reaction",
     "from_text",
     "line_up",
