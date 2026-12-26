@@ -217,7 +217,7 @@ def show_rows(controls: PlotControls) -> None:
     shown = {
         "scatter": (controls.x, controls.y, controls.color, controls.size, controls.fit_row),
         "line": (controls.x, controls.y, controls.color),
-        "density": (controls.x, controls.y, controls.bins),
+        "density": (controls.x, controls.y, controls.density_style, controls.bins),
         "histogram": (controls.x, controls.bins, controls.curve),
         "bar": _bar_rows(controls),
         "box": (

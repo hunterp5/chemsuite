@@ -779,7 +779,15 @@ Every sketcher window has four menus instead of buttons:
 
 Drawing tools are along the top, elements down the left and rings along the bottom. Done,
 Add and Save are available only when every atom has a valid valence; a line under the drawing
-says what is wrong. Undo, Redo, Cut, Copy, Paste, Select All and Clear are on the keyboard (Ctrl/⌘+Z, Y, X,
+says what is wrong.
+
+**Formula and mass.** Under the drawing are the formula, molecular weight (average) and exact mass
+(monoisotopic) of what is selected, or of the whole drawing; click one to copy it. They are the
+values of the table's Formula, MW and Exact Mass columns. Part of a molecule is counted as drawn,
+without hydrogens where its bonds would be cut. Nothing is shown for a query, an atom with a bad
+valence, or a whole reaction: select one of its components.
+
+Undo, Redo, Cut, Copy, Paste, Select All and Clear are on the keyboard (Ctrl/⌘+Z, Y, X,
 C, V, A) and on the drawing's right-click menu.
 
 **Tools**
@@ -895,6 +903,9 @@ belong to (**Clean Selection**). The cleaned drawing stays where it was and keep
 the page; it is never mirrored. Stereocenters and double bonds keep their configuration: your
 wedges stay where they still mean the same thing, and are re-placed where they would not. If
 a clean would change the stereochemistry, the drawing is left alone and a line says why.
+A reaction is also put on one line, read from left to right: components with the plus signs centered
+between them, an arrow as long as its agents need, and the agents over or under it as you drew them.
+Clean Selection, and a drawing with several arrows, only clean the molecules where they are.
 
 **Salts and solvents.** Right-click the background for **Add Salt or Solvent**: 135 common
 solvents, acids, bases, salts and buffers in groups (alcohols, ethers, polar aprotic, salts and
@@ -1362,7 +1373,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Box Plot** | The spread of a number column per group, as boxes or violins, with a point per row (see below). |
 | **Waterfall** | One bar per compound, ranked by a number column: where the actives stop and a series falls away (see below). |
 | **Distribution** | A column's cumulative curve, or its values against a Normal or Log-normal distribution (Q-Q) — no bins to choose (see below). |
-| **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
+| **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count, smoothed, or drawn as contours (**Style**, see below). Box, lasso and click still select the rows beneath. |
 | **Scatter Matrix** | Several number columns against each other: scatters, histograms and correlations (see below). |
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (center: lowest, rim: highest). Shows the mean of the plotted rows in gray, and each selected row (up to 12) in its own color. |
 | **Parallel Coordinates** | A line per compound across an axis per number column; brush ranges to select (see below). |
@@ -1409,6 +1420,20 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
   Log-normal leaves out values at or below zero and counts them.
 - **Color** (a text column) draws a curve per category, which is how two series' distributions compare.
 - Click to select the compound nearest the mouse; a box or a lasso takes the compounds inside it.
+
+**Density: cells, smooth or contours.** **Style** changes what is drawn over the same grid of counts
+(**Bins** sets the grid; Auto picks it from the number of points):
+
+- **Cells** shades each grid cell by how many points are in it, on a log scale.
+- **Smooth** spreads the counts over their neighbors with a Gaussian, which reads as a surface rather
+  than a mosaic. Because it works on the grid and not on the points, a million compounds cost what the
+  grid costs.
+- **Contours** draws a line enclosing 10, 25, 50, 75 and 90% of the compounds, the tightest strongest,
+  and no shading. **Smooth with Contours** draws both.
+- A contour is placed where it **encloses that share of the compounds** — the smallest region holding
+  half of them for 50% — not at a level half way up the color scale. Hovering a cell says which contour
+  holds it, and the status line lists the shares drawn.
+- In a split plot every pane shades the same density the same way.
 
 **Observed vs Predicted: the three views.** **View** changes what the pair of columns is drawn as; the
 colors, sizes, labels and the selection work the same in all three.

@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 
 from chemsuite.apps.table.plotdata.colored_bars import STACKS
+from chemsuite.apps.table.plotdata.contours import STYLES
 from chemsuite.apps.table.plotdata.distribution import REFERENCES, VIEWS
 from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.plotdata.waterfall import ORDERS
@@ -191,6 +192,20 @@ def make_distribution_controls() -> DistributionControls:
     )
     compact(view, reference, chars=16)
     return DistributionControls(view, reference)
+
+
+def make_density_style() -> QComboBox:
+    """What a Density plot draws: its cells, a smooth surface, contours, or both."""
+    combo = QComboBox()
+    for key, title in STYLES.items():
+        combo.addItem(title, key)
+    combo.setToolTip(
+        "Cells: each grid cell shaded by how many points are in it. Smooth: the counts spread by "
+        "a Gaussian. Contours: lines enclosing 10, 25, 50, 75 and 90% of the compounds, the "
+        "tightest drawn strongest"
+    )
+    compact(combo, chars=16)
+    return combo
 
 
 def make_agreement() -> QComboBox:

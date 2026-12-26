@@ -150,9 +150,9 @@ class Trellis(PaneGrid):
         self.panes = self._made[: len(found)]
 
     def _shade(self) -> None:
-        """The same shade for the same count in every Density pane."""
+        """The same shade for the same count, or the same smooth density, in every Density pane."""
         grids = [p.renderer for p in self.panes if isinstance(p.renderer, DensityRenderer)]
-        densest = max((r.grid.counts.max() for r in grids if r.grid is not None), default=0)
+        densest = max((r.densest for r in grids if r.grid is not None), default=0.0)
         for renderer in grids:
             renderer.shade_to(float(densest))
 

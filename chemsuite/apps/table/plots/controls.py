@@ -56,6 +56,7 @@ from .kind_controls import (
     make_box_controls,
     make_constellation_controls,
     make_correlation,
+    make_density_style,
     make_distribution_controls,
     make_gtm_controls,
     make_heat_controls,
@@ -114,6 +115,7 @@ STATE_KEYS = (
     "references",
     "color",
     "size",
+    "density_style",
     "bins",
     "fit",
     "fit_model",
@@ -274,6 +276,7 @@ class PlotControls(QObject):
             ("Error bars", self.series.error_bars),
             ("± column", self.series.error_column),
             ("Replicates", self.series.replicates),
+            ("Style", self.density_style),
             ("Bins", self.bins),
             ("Curve", self.curve),
             ("Shape", self.boxes.box_shape),
@@ -355,6 +358,7 @@ class PlotControls(QObject):
         self.ranks.active_cutoff.valueChanged.connect(self.changed)
         self.reference.currentIndexChanged.connect(self.changed)
         self.agreement.currentIndexChanged.connect(self.changed)
+        self.density_style.currentIndexChanged.connect(self.changed)
         self.baseline.valueChanged.connect(self.changed)
         # a histogram's X decides whether it can be logarithmic; log X hides its Curve
         self.x.currentIndexChanged.connect(self._column_changed)
@@ -453,6 +457,7 @@ class PlotControls(QObject):
         self.boxes, self.correlation = make_box_controls(), make_correlation()
         self.stack = make_bar_stack()
         self.agreement = make_agreement()
+        self.density_style = make_density_style()
         self.ranks = make_ranking_controls()
         spread = make_distribution_controls()
         self.view, self.reference = spread.view, spread.reference
@@ -516,6 +521,7 @@ class PlotControls(QObject):
             self.aggregate,
             self.stack,
             self.agreement,
+            self.density_style,
             *self.ranks.combos,
             self.ranks.active_cutoff,
             self.view,
@@ -603,6 +609,7 @@ class PlotControls(QObject):
             references=self.references.value(),
             color=chosen(self.color) if colored else None,
             size=chosen(self.size) if kind in SIZED else None,
+            density_style=self.density_style.currentData(),
             bins=self.bins.value() or None
             if kind in ("histogram", "density", "landscape")
             else None,
@@ -705,6 +712,7 @@ class PlotControls(QObject):
             "references": self.references.state(),
             "color": chosen(self.color) if spec.several else spec.color,
             "size": spec.size,
+            "density_style": self.density_style.currentData(),
             "bins": spec.bins,
             "fit": spec.fit,
             "fit_model": spec.fit_model,
@@ -801,6 +809,7 @@ class PlotControls(QObject):
             pick["ranking"], pick["active_test"] = self.ranks.ranking, self.ranks.active_test
             pick["best_scores"] = self.ranks.best_scores
             pick["agreement"] = self.agreement
+            pick["density_style"] = self.density_style
             combos["actives"] = self.ranks.actives
             checks = {"fit_band": self.fits.band}
             checks["labels_selected"] = self.series.selected_only

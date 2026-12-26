@@ -468,6 +468,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "references": [],
         "color": "Series",
         "size": None,
+        "density_style": "cells",
         "bins": None,
         "fit": True,
         "fit_model": "polynomial",
@@ -1290,3 +1291,24 @@ def test_several_score_columns_are_compared_on_one_set(data) -> None:
     # MW is blank for E, so every curve is drawn over the four compounds that have both
     assert all(len(c.oids) == 4 for c in renderer.curves)
     assert len(renderer.sections[0].items) == 2
+
+
+def test_a_density_plot_draws_contours_over_a_smooth_surface(data) -> None:
+    panel = data.open_tool("density")
+    panel.set_spec(x="MW", y="pIC50", bins=4, density_style="smooth_contours")
+    renderer = panel.renderer
+    assert renderer.density is not None and renderer._image is not None
+    assert renderer.levels and len(renderer._contours) == len(renderer.levels)
+    assert "contours at" in panel.summary.text()
+    hover = renderer.hover(data.workspace.table, 120, 5.2, 1, 1)
+    assert hover.lines[-1].endswith("contour") or "outside" in hover.lines[-1]
+
+
+def test_density_contours_can_be_drawn_without_any_shading(data) -> None:
+    panel = data.open_tool("density")
+    panel.set_spec(x="MW", y="pIC50", bins=4, density_style="contours")
+    renderer = panel.renderer
+    assert renderer._image is None and renderer._contours  # lines alone
+    assert ids(data, renderer.hit_box(250, 0, 450, 10)) == ["C", "D"]  # still selects the rows
+    panel.set_spec(density_style="cells")
+    assert panel.renderer._image is not None and not panel.renderer._contours

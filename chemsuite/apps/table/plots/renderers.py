@@ -26,11 +26,19 @@ from __future__ import annotations
 
 import numpy as np
 import pyqtgraph as pg
+from PySide6.QtGui import QTransform
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import NUMBER, TEXT
 from chemsuite.apps.table.plotdata.colored_bars import STACKABLE, Segments, place
+from chemsuite.apps.table.plotdata.contours import (
+    drawn_contours,
+    enclosed_by,
+    levels,
+    shades,
+    smooth,
+)
 from chemsuite.apps.table.plotdata.data import (
     Categories as Grouping,
 )
@@ -474,7 +482,9 @@ class BarRenderer(HistogramRenderer):
 
 
 class DensityRenderer:
-    """Where the points are crowded: a 2D histogram of X and Y, shaded by count (log scale).
+    """Where the points are crowded: a 2D histogram of X and Y, shaded by count (log scale), as
+    a smooth surface, or as contours enclosing shares of the points (:data:`STYLES`).
+
     The points are not drawn, but box, lasso and click select the rows beneath."""
 
     def __init__(self, plot: pg.PlotItem) -> None:
@@ -484,6 +494,12 @@ class DensityRenderer:
         self.y = np.empty(0)
         self.grid = None
         self.spec = PlotSpec(kind="density")
+        #: the smooth density behind the contours, and the level of each share drawn
+        self.density: np.ndarray | None = None
+        #: the largest value shaded (counts, or the smooth density), for a split plot's scale
+        self.densest = 0.0
+        self.levels: list[tuple[float, float]] = []
+        self._contours: list = []
         self._image: pg.ImageItem | None = None
         self._overlay = ScatterItem(
             pen=pg.mkPen(HIGHLIGHT, width=1.2), brush=brush(HIGHLIGHT, 160), pxMode=True
@@ -502,6 +518,12 @@ class DensityRenderer:
         if self._image is not None:
             self.plot.removeItem(self._image)
             self._image = None
+        for item in self._contours:
+            self.plot.removeItem(item)
+        self._contours = []
+        self.density = None
+        self.levels = []
+        self.densest = 0.0
         if self._overlay.scene() is not None:
             self.plot.removeItem(self._overlay)
 
@@ -522,21 +544,54 @@ class DensityRenderer:
         if self.grid is None:
             return "No rows with both values."
         grid = self.grid
-        shade = np.where(grid.counts > 0, np.log1p(grid.counts), np.nan)
-        self._image = pg.ImageItem(shade)
-        self._image.setColorMap(color_map(spec.cmap, spec.reverse))
+        smoothed = spec.density_style in ("smooth", "smooth_contours")
+        if smoothed or drawn_contours(spec.density_style):
+            self.density = smooth(grid.counts)
+        counts = self.density if smoothed and self.density is not None else grid.counts
+        shade = np.where(counts > 0, np.log1p(counts), np.nan)
+        self.densest = float(counts.max()) if counts.size else 0.0
         x0, x1 = grid.x_edges[0], grid.x_edges[-1]
         y0, y1 = grid.y_edges[0], grid.y_edges[-1]
-        self._image.setRect(pg.QtCore.QRectF(x0, y0, x1 - x0, y1 - y0))
-        self._image.setZValue(-5)
-        self.plot.addItem(self._image)
+        rect = pg.QtCore.QRectF(x0, y0, x1 - x0, y1 - y0)
+        if shades(spec.density_style):
+            self._image = pg.ImageItem(shade)
+            self._image.setColorMap(color_map(spec.cmap, spec.reverse))
+            self._image.setRect(rect)
+            self._image.setZValue(-5)
+            self.plot.addItem(self._image)
+        if drawn_contours(spec.density_style) and self.density is not None:
+            self._draw_contours(self.density, rect)
         self.plot.addItem(self._overlay)
         nx, ny = grid.counts.shape
         parts = [f"{len(self.oids):,} points on a {nx} × {ny} grid"]
         parts.append(f"densest cell {int(grid.counts.max()):,}")
+        if self.levels:
+            shares = ", ".join(f"{100 * share:.0f}%" for share, _level in self.levels)
+            parts.append(f"contours at {shares}")
         if data.missing:
             parts.append(f"{data.missing:,} rows without both values")
         return " · ".join(parts + below_zero(data.nonpositive))
+
+    def _draw_contours(self, density: np.ndarray, rect) -> None:
+        """One line per share of the points, in the plot's ink, over the shading."""
+        self.levels = levels(density)
+        if not self.levels:
+            return
+        nx, ny = density.shape
+        place = QTransform()
+        place.translate(rect.left(), rect.top())
+        place.scale(rect.width() / max(nx, 1), rect.height() / max(ny, 1))
+        strongest = max(share for share, _level in self.levels)
+        for share, level in self.levels:
+            curve = pg.IsocurveItem(data=density, level=level)
+            # the tightest contour is the strongest line, so the crowd reads at a glance
+            width = 1.0 + 1.2 * (strongest - share) / max(strongest, 1e-9)
+            curve.setPen(pg.mkPen(ink().strong, width=width))
+            curve.setTransform(place)
+            curve.setZValue(-2)
+            curve.setToolTip(f"{100 * share:.0f}% of the compounds are inside")
+            self.plot.addItem(curve)
+            self._contours.append(curve)
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
         chosen = picked(selected)
@@ -571,8 +626,12 @@ class DensityRenderer:
         i, j = cell
         x0, x1 = (shown_value(v, spec.log_x) for v in g.x_edges[i : i + 2])
         y0, y1 = (shown_value(v, spec.log_y) for v in g.y_edges[j : j + 2])
-        lines = (f"{spec.x}: {x0:.4g} to {x1:.4g}", f"{spec.y}: {y0:.4g} to {y1:.4g}")
-        return Hover(None, f"{len(rows):,} rows", lines)
+        lines = [f"{spec.x}: {x0:.4g} to {x1:.4g}", f"{spec.y}: {y0:.4g} to {y1:.4g}"]
+        if self.levels and self.density is not None:
+            share = enclosed_by(float(self.density[i, j]), self.levels)
+            inside = f"inside the {100 * share:.0f}% contour" if share else "outside the contours"
+            lines.append(inside)
+        return Hover(None, f"{len(rows):,} rows", tuple(lines))
 
 
 RENDERERS = {
