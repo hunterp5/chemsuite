@@ -73,6 +73,9 @@ class ExportImageDialog(ToolDialog):
     """Asks for a size, a background and a file, then saves *figure* there; *done_text* is told
     what was exported."""
 
+    suffix = ".png"  # a file name typed without one
+    filters = FORMATS
+
     def __init__(
         self,
         parent: QWidget | None,
@@ -85,8 +88,9 @@ class ExportImageDialog(ToolDialog):
         self.figure = figure
         self.aspect = figure.width / max(figure.height, 1)
         self.path = ""
+        self.suggested = "structure.png"
         self._done_text = done_text
-        size = self.section("Size")
+        size = self.size_section = self.section("Size")
         self.units = Segmented(UNITS, PIXELS)
         size.row("Units", self.units, help="Size the picture in pixels, or in print units")
         self.width = _size_field()
@@ -100,7 +104,7 @@ class ExportImageDialog(ToolDialog):
         self.dpi.setSuffix(" dpi")
         size.row("Resolution", self.dpi, help="Dots per inch: turns cm or inches into pixels, "
                  "and is written into the file for page layout")  # fmt: skip
-        output = self.section("Output")
+        output = self.output_section = self.section("Output")
         self.transparent = QCheckBox("See-through background")
         output.row("Background", self.transparent,
                    help="Leave the background out (PNG and TIFF), to lay the picture on a "
@@ -183,16 +187,17 @@ class ExportImageDialog(ToolDialog):
     def export(self) -> bool:
         path = self.path
         if not path:
-            path, _ = QFileDialog.getSaveFileName(self, "Export Image", "structure.png", FORMATS)
+            path, _ = QFileDialog.getSaveFileName(
+                self, self.windowTitle(), self.suggested, self.filters
+            )
         if not path:
             return False
         if not Path(path).suffix:
-            path += ".png"
+            path += self.suffix
         width, height = self.pixel_size()
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            image = self.figure.draw(width, height, self.transparent.isChecked())
-            saved = not image.isNull() and save_image(image, path, self.dpi.value())
+            saved = self.write(path, width, height)
         finally:
             QGuiApplication.restoreOverrideCursor()
         if not saved:
@@ -200,6 +205,11 @@ class ExportImageDialog(ToolDialog):
         elif self._done_text is not None:
             self._done_text(f"Exported {Path(path).name} ({width:,} × {height:,} px)")
         return saved
+
+    def write(self, path: str, width: int, height: int) -> bool:
+        """Draw the figure at *width* × *height* pixels and save it at *path*."""
+        image = self.figure.draw(width, height, self.transparent.isChecked())
+        return not image.isNull() and save_image(image, path, self.dpi.value())
 
 
 def _size_field() -> QDoubleSpinBox:

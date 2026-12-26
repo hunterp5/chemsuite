@@ -36,9 +36,8 @@ from pathlib import Path
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor
+from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QGuiApplication, QImage
 from PySide6.QtWidgets import (
-    QFileDialog,
     QFrame,
     QLabel,
     QStackedWidget,
@@ -57,6 +56,7 @@ from chemsuite.apps.table.plotdata.stats import AGGREGATES
 from chemsuite.apps.table.sar.constellation import SUMMARIES
 from chemsuite.ui.shell import graphics
 from chemsuite.ui.shell.glyphs import glyph
+from chemsuite.ui.widgets.export_image import save_image
 from chemsuite.ui.widgets.panel import OptionsPopup, ToolPanel
 
 from .axis_look import dress_axes, fit_view
@@ -73,7 +73,8 @@ from .cards import (
 from .constellation import ConstellationRenderer, CoreFinder, core_image
 from .controls import CONSTELLATION, KINDS, KINDS_3D, STATE_KEYS, PlotControls
 from .dose import DoseRenderer
-from .export import export_plot
+from .export import Output, export_plot, picture
+from .export_dialog import PlotExportDialog
 from .finder import Finder, Runner
 from .graph import GRAPH_KINDS, NETWORK, TMAP, GraphFinder, GraphRenderer
 from .gtm import GTM, GtmRenderer
@@ -104,6 +105,8 @@ MOVE_MODE = {
 REBUILD_DELAY_MS = 150
 #: left, top, right, bottom space round the plot, so the axis titles do not touch the edges
 AXIS_MARGINS = (6, 6, 10, 6)
+COPY_SCALE = 2  # Copy draws at twice the plot's size
+PICTURES = (".png", ".tif", ".tiff")
 TITLE_SIZE = "12pt"  # the title drawn above the plot
 
 
@@ -200,9 +203,12 @@ class PlotPanel(ToolPanel):
         reset = self.toolbar.addAction("Reset View", self.reset_view)
         reset.setToolTip("Reset View: fit the plot to the data")
         export = self.toolbar.addAction("Export…", self.export_dialog)
-        export.setToolTip("Export: save the plot as PNG or SVG")
+        export.setToolTip("Export: save the plot as a picture, SVG or PDF")
+        copy = self.toolbar.addAction("Copy", self.copy)
+        copy.setToolTip("Copy: put the plot on the clipboard as a picture")
         self._glyphs[reset] = "fit"
         self._glyphs[export] = "export"
+        self._glyphs[copy] = "copy"
 
         self.view_box = SelectViewBox()
         axes = {"bottom": PlotAxis("bottom"), "left": PlotAxis("left"), "right": RightAxis()}
@@ -822,30 +828,75 @@ class PlotPanel(ToolPanel):
 
     # -- export and closing ---------------------------------------------------------------------
     def export_dialog(self) -> None:
-        kinds = "PNG image (*.png)" if self.is_3d() else "PNG image (*.png);;SVG drawing (*.svg)"
-        path, _ = QFileDialog.getSaveFileName(self, "Export Plot", f"{self.title()}.png", kinds)
-        if path:
-            self.export(Path(path))
+        dialog = PlotExportDialog(
+            self.window(),
+            self._drawn_size(),
+            self.export,
+            name=self.title(),
+            three=self.is_3d(),
+        )
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
 
-    def export(self, path: Path) -> None:
-        """Save the plot with the cards shown on it: on its own background, or on white in every
-        theme when it has none."""
-        if self.controls.background.value() is not None:
-            self._save(path)
-            return
-        saved_on_paper(self, self.rebuild, lambda: self._save(path))
-
-    def _save(self, path: Path) -> None:
-        cards = self.shown_cards()
-        for labels in [p.labels for p in self.trellis.panes] if self.is_split() else [self.labels]:
-            labels.place()  # they wait for a moment of quiet otherwise
+    def _drawn_size(self) -> tuple[int, int]:
+        """The plot's width and height on screen."""
         if self.is_3d() and self.view3d is not None:
-            self.view3d.export(path.with_suffix(".png"), cards)
-            return
+            return self.view3d.width(), self.view3d.height()
+        source = self._figure()[0].sceneBoundingRect()
+        return round(source.width()), round(source.height())
+
+    def _figure(self) -> tuple[pg.GraphicsWidget, pg.GraphicsView]:
+        """The 2D drawing, one plot or split, and the view it is in."""
         if self.is_split():
-            export_plot(self.trellis.canvas, self.trellis, path, cards)
-            return
-        export_plot(self.plot, self.plot_widget, path, cards)
+            return self.trellis.canvas, self.trellis
+        return self.plot, self.plot_widget
+
+    def export(self, path: Path, output: Output | None = None) -> bool:
+        """Save the plot with the cards shown on it, as large as *output* says (None: as on
+        screen); False when it cannot."""
+        saved: list[bool] = []
+        self._as_saved(lambda: saved.append(self._save(path, output or Output())))
+        return bool(saved) and saved[0]
+
+    def copy(self) -> None:
+        """Put the plot on the clipboard as a picture, with the cards shown on it."""
+        width, height = (COPY_SCALE * side for side in self._drawn_size())
+
+        def put() -> None:
+            image = self._picture(Output(width, height))
+            if not image.isNull():
+                QGuiApplication.clipboard().setImage(image)
+
+        self._as_saved(put)
+
+    def _as_saved(self, draw: Callable[[], None]) -> None:
+        """*draw* the figure on its own background, or on white in every theme when it has none."""
+        if self.controls.background.value() is not None:
+            draw()
+        else:
+            saved_on_paper(self, self.rebuild, draw)
+
+    def _picture(self, output: Output) -> QImage:
+        cards = self.shown_cards()
+        if self.is_3d() and self.view3d is not None:
+            return self.view3d.picture(output.width, output.height, output.transparent, cards)
+        self._place_labels()
+        return picture(*self._figure(), cards, output)
+
+    def _save(self, path: Path, output: Output) -> bool:
+        if self.is_3d() and self.view3d is not None:
+            image = self._picture(output)
+            path = path if path.suffix.lower() in PICTURES else path.with_suffix(".png")
+            return not image.isNull() and save_image(image, str(path), output.dpi)
+        cards = self.shown_cards()
+        self._place_labels()
+        return export_plot(*self._figure(), path, cards, output)
+
+    def _place_labels(self) -> None:
+        """Place the points' labels now: they wait for a moment of quiet otherwise."""
+        panes = self.trellis.panes if self.is_split() else ()
+        for labels in [pane.labels for pane in panes] or [self.labels]:
+            labels.place()
 
     def shown_cards(self) -> list[tuple[QWidget, QPoint]]:
         """The pinned cards (with their leader lines) and the hover card, if shown, with

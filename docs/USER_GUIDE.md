@@ -1598,7 +1598,7 @@ popup:
 
 ### Working with a plot
 
-The toolbar in the plot's header has five buttons:
+The toolbar in the plot's header has six buttons:
 
 | Button | Name | What it does |
 |---|---|---|
@@ -1606,7 +1606,8 @@ The toolbar in the plot's header has five buttons:
 | Dashed box | Box Select | Drag a rectangle to select points. |
 | Lasso loop | Lasso Select | Draw around points to select them. |
 | Four corners | Reset View | Fits the plot to the data again. |
-| Arrow into a tray | Export | Saves the plot as PNG or SVG. |
+| Arrow into a tray | Export | Saves the plot as a picture, SVG or PDF, at the size you ask for (see below). |
+| Two sheets | Copy | Puts the plot on the clipboard as a picture, at twice its size on screen. |
 
 - The first three are modes, and the active one is highlighted. In Box and Lasso, Shift adds to
   the selection and Ctrl toggles points in or out of it.
@@ -1618,6 +1619,19 @@ The toolbar in the plot's header has five buttons:
 - Plots are saved with the document and reopen with it.
 - Click a bar (bar chart) or a cell (density) to select its rows. On a radar plot, click a
   corner of a selected row's outline to select only that row.
+
+**Export** opens a dialog:
+
+- **Units**, **Width** and **Height** set the size, in pixels, cm or inches. The height follows the
+  width: the plot keeps its shape on screen, and its text, points and lines grow with it. To change the
+  shape, resize the plot's panel first.
+- **Resolution** is the dots per inch of a picture.
+- **Format**: **PNG** and **TIFF** are pictures, at most 12,000 pixels a side. **SVG** and **PDF** are
+  drawings, which stay sharp at any size and can be edited; their size is in cm or inches.
+- **See-through background** leaves the background out, to lay the plot on a colored slide.
+
+A 3D plot is saved as PNG or TIFF, at most 8,000 pixels a side. Export and Copy both include the cards
+shown on the plot, and are on white unless the plot has a background color of its own.
 
 ### 3D plots
 
@@ -1644,7 +1658,8 @@ The 3D plots use the same toolbar as the 2D ones:
 | Dashed box | Box Select | Drag a rectangle to select the points inside it, as seen from where you look. |
 | Loop | Lasso Select | Draw round points to select them, as seen from where you look. |
 | Four corners | Reset View | Looks at the cube from the start position again. |
-| Arrow into a tray | Export | Saves the view as a PNG image. |
+| Arrow into a tray | Export | Saves the view as a PNG or TIFF picture, at the size you ask for. |
+| Two sheets | Copy | Puts the view on the clipboard as a picture. |
 
 - Shift adds to the selection; ⌘/Ctrl toggles. Hover over a point to see its card; point
   cards beside selected points follow them as you turn the cube.

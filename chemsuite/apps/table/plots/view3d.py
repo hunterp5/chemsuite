@@ -194,6 +194,9 @@ class View3D(QRhiWidget):
         self.ink = ink()  # the picture's colors, set with what it draws
         self.camera = OrbitCamera()
         self.overlay = _Overlay(self)
+        #: a picture is being drawn: its pixels per pixel of the view, and see-through
+        self._scale: float | None = None
+        self._clear = False
         self._points = points_array(np.empty((0, 3)), np.empty((0, 4)), 0)
         self._chosen = self._points
         self._lines = lines_array(np.empty((0, 3)), np.empty((0, 4)))
@@ -266,21 +269,41 @@ class View3D(QRhiWidget):
         self.overlay.update()
         self.moved.emit()
 
-    def export(self, path, overlays: Sequence[tuple[QWidget, QPoint]] = ()) -> bool:
-        """Save the picture with its labels and *overlays* (widgets with their top-left
-        corners in this view's pixels, such as cards); False when the graphics cannot draw it."""
-        image = self.grabFramebuffer()
-        if image.isNull():
-            return False
-        image = image.convertToFormat(QImage.Format.Format_ARGB32)
-        image.setDevicePixelRatio(self.devicePixelRatioF())
+    def picture(
+        self,
+        width: int = 0,
+        height: int = 0,
+        transparent: bool = False,
+        overlays: Sequence[tuple[QWidget, QPoint]] = (),
+    ) -> QImage:
+        """The plot at *width* × *height* pixels (0: as on screen) with its labels and *overlays*
+        (widgets with their top-left corners in this view's pixels, such as cards); a null image
+        when the graphics cannot draw it."""
+        scale = width / max(self.width(), 1) if width else self.devicePixelRatioF()
+        self._scale, self._clear = scale, transparent
+        if width and height:
+            self.setFixedColorBufferSize(QSize(width, height))
+        try:
+            image = self.grabFramebuffer()
+        finally:
+            self._scale, self._clear = None, False
+            self.setFixedColorBufferSize(QSize())
+            self.update()
+        if image.isNull() or (width and image.size() != QSize(width, height)):
+            return QImage()
+        if transparent:  # the colors were blended onto nothing, so they carry their alpha
+            image = image.convertToFormat(QImage.Format.Format_RGBA8888)
+            image.reinterpretAsFormat(QImage.Format.Format_RGBA8888_Premultiplied)
+        image = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(scale)
         painter = QPainter(image)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.overlay.paint_labels(painter, self.width(), self.height())
         for widget, at in overlays:
             widget.render(painter, at)
         painter.end()
-        return image.save(str(path))
+        image.setDevicePixelRatio(1.0)
+        return image
 
     # -- QRhiWidget -----------------------------------------------------------------------------
     def initialize(self, cb) -> None:
@@ -364,7 +387,8 @@ class View3D(QRhiWidget):
         self._dirty.clear()
         frame = self._frame_data(rhi, width, height)
         batch.updateDynamicBuffer(self._frame, 0, frame.nbytes, frame.tobytes())
-        cb.beginPass(target, QColor(*self.ink.ground), QRhiDepthStencilClearValue(1.0, 0), batch)
+        ground = QColor(0, 0, 0, 0) if self._clear else QColor(*self.ink.ground)
+        cb.beginPass(target, ground, QRhiDepthStencilClearValue(1.0, 0), batch)
         viewport = QRhiViewport(0, 0, width, height)
 
         def use(pipe: str) -> None:
@@ -458,7 +482,7 @@ class View3D(QRhiWidget):
         frame = np.zeros(_FRAME_FLOATS, np.float32)
         frame[0:16] = _columns(projection @ self.camera.view())
         frame[16:32] = _columns(self.camera.view())
-        frame[32:36] = (width, height, self.devicePixelRatioF(), 0.0)
+        frame[32:36] = (width, height, self._scale or self.devicePixelRatioF(), 0.0)
         frame[36:40] = _LIGHT
         return frame
 
