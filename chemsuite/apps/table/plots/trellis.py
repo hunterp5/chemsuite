@@ -40,6 +40,7 @@ from chemsuite.apps.table.plotdata.data import numbers
 from chemsuite.apps.table.plotdata.facets import Facet, Span, facets, grid_shape, shared_range
 from chemsuite.apps.table.plotdata.ink import Ink, ink
 
+from .axis_look import dress_axes, typed_spans
 from .dose import points_column
 from .legend import ColorScale, PlotLegend, Section
 from .live_resize import LiveView
@@ -197,6 +198,7 @@ class Trellis(LiveView):
                 axis.setLogMode(log)
                 axis.setPen(pg.mkPen(colors.text))
                 axis.setTextPen(pg.mkPen(colors.text))
+            dress_axes(pane.plot, spec)
         self._shade()
         self._show_titles(spec)
         self._show_legend(spec)
@@ -431,8 +433,11 @@ class Trellis(LiveView):
         with self._quietly():
             for pane, (_x, own) in zip(self.panes, bounds, strict=True):
                 up = shared_range([_span(own)]) if self.spec.free_y else y
-                if x is not None or up is not None:  # nothing is drawn, or not yet
-                    pane.box.setRange(xRange=x, yRange=up, padding=0)
+                typed = typed_spans(self.spec, pane.renderer, (x, up))
+                across = typed[0] or x
+                up = typed[1] or up
+                if across is not None or up is not None:  # nothing is drawn, or not yet
+                    pane.box.setRange(xRange=across, yRange=up, padding=0)
         self._after_move()
 
     def _stop_following(self) -> None:

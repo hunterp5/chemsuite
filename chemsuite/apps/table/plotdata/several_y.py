@@ -24,6 +24,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.plotdata.axis_range import PADDING, PLAIN, AxisLook
 from chemsuite.apps.table.plotdata.data import XY, xy
 
 
@@ -58,6 +59,8 @@ class SeveralY:
     placing: Placing
     missing: int  # blank values, and those a log axis leaves out
     nonpositive: int
+    #: what the left axis must show for the right one to run between the ends typed for it
+    view: tuple[float, float] | None = None
 
     def placing_of(self, code: int) -> Placing:
         return AS_IS if code < self.left else self.placing
@@ -80,6 +83,23 @@ def placing(left: Sequence[XY], right: Sequence[XY]) -> Placing:
     return Placing(slope, here[0] - slope * there[0])
 
 
+def typed_placing(
+    left: Sequence[XY], right: Sequence[XY], y_axis: AxisLook, right_axis: AxisLook, log: bool
+) -> tuple[Placing, tuple[float, float]] | None:
+    """Puts the ends typed for the right axis level with the left one's, which then has to show
+    just the span returned; None when none were typed."""
+    there = right_axis.span(_span(right), log)
+    if there is None:
+        return None
+    lo, hi = _span(left) or there
+    here = y_axis.span((lo, hi), log)
+    if here is None:
+        room = (hi - lo) * PADDING
+        here = lo - room, hi + room
+    slope = (here[1] - here[0]) / (there[1] - there[0])
+    return Placing(slope, here[0] - slope * there[0]), here
+
+
 def several_y(
     table: Table,
     x: str,
@@ -90,6 +110,8 @@ def several_y(
     *,
     log_x: bool,
     log_y: bool,
+    y_axis: AxisLook = PLAIN,
+    right_axis: AxisLook = PLAIN,
 ) -> SeveralY:
     """The points of *oids*; the axes are matched over *whole* (None: *oids*), so that the
     panes of a split plot agree."""
@@ -99,7 +121,9 @@ def several_y(
 
     parts = points(oids)
     every = parts if whole is None else points(whole)
-    match = placing(every[: len(left)], every[len(left) :])
+    here, there = every[: len(left)], every[len(left) :]
+    typed = typed_placing(here, there, y_axis, right_axis, log_y) if right else None
+    match, view = typed if typed is not None else (placing(here, there), None)
     series = np.repeat(np.arange(len(parts)), [len(p.oids) for p in parts])
     y = np.concatenate([p.y for p in parts])
     return SeveralY(
@@ -113,4 +137,5 @@ def several_y(
         placing=match,
         missing=sum(p.missing for p in parts),
         nonpositive=sum(p.nonpositive for p in parts),
+        view=view,
     )

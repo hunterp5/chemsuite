@@ -37,6 +37,8 @@ class RightAxis(PlotAxis):
 
     def linkedViewChanged(self, view, newRange=None) -> None:  # pyqtgraph names it
         low, high = view.viewRange()[1] if newRange is None else newRange
+        if view.yInverted():
+            low, high = high, low
         self.setRange(self.placing.value(low), self.placing.value(high))
 
     def setGrid(self, grid) -> None:  # pyqtgraph names it

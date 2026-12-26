@@ -438,6 +438,7 @@ def test_box_plot_without_groups(data) -> None:
 def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
     from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.plotdata.axis_range import AxisLook
     from chemsuite.apps.table.plots.cards import CardOptions
 
     first = data.open_tool("scatter")
@@ -462,6 +463,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "y": "pIC50",
         "log_x": False,
         "log_y": False,
+        "axes": dict.fromkeys(("x", "y", "right"), AxisLook().state()),
         "color": "Series",
         "size": None,
         "bins": None,

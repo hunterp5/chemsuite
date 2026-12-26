@@ -1437,6 +1437,23 @@ are fixed.
 - Switching a log axis on or off fits the view to the data again. The choice is saved with the
   plot.
 
+**Axes.** **Axes ▸ Edit…** opens the settings of each axis. The plot follows as you type; **Done**
+keeps the changes and **Cancel** puts back what was there. It is offered on Scatter, Line, Density,
+Histogram, Bar Chart, Box Plot and Dose-Response; the MedChem plots and Observed vs Predicted set
+their own axes.
+
+| Setting | What it does |
+|---|---|
+| Range | What the axis runs between. An end left empty (**Auto**) follows the data. **Reset View** returns to this range. |
+| Reversed | Runs the axis from its highest value to its lowest. The right Y axis runs the way the left one does. |
+| Numbers | How the axis writes its numbers: Auto, with no to four decimals, with thousands separators, in scientific notation, or as a percentage (0.25 becomes 25%). |
+
+- On a log axis, type the values themselves (1 to 1000), not their logs.
+- An axis of names, such as a bar chart's groups, can only be reversed.
+- Setting the range of the right Y axis alone also holds the left one at its data's range, so that
+  both axes read as they are labeled.
+- In a split plot every pane takes the range, with or without **Free Y axis**.
+
 **Colors and sizes.** These rows appear only where they apply:
 
 | Setting | Shown | What it does |

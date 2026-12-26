@@ -19,11 +19,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QColorDialog, QComboBox, QWidget
 
 from chemsuite.apps.table.plotdata.ink import GROUNDS, RGB
+
+from .dialog_button import out_of_popup
 
 THEME = "Theme"
 CUSTOM = "Custom"
@@ -80,12 +82,7 @@ class BackgroundPicker(QComboBox):
             self._pick(GROUNDS.get(title))
 
     def _choose(self) -> None:
-        popup = self.window()
-        owner: QWidget | None = self
-        if popup.windowType() == Qt.WindowType.Popup:
-            # an open popup would keep the mouse from the dialog, and hide a dialog of its own
-            owner = popup.parentWidget()
-            popup.hide()
+        owner = out_of_popup(self)
         start = QColor(*(self._value or GROUNDS["White"]))
         color = QColorDialog.getColor(start, owner, "Background Color")
         if color.isValid():

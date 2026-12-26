@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from chemsuite.apps.table.plotdata.axis_range import PLAIN, AxisLook
 from chemsuite.apps.table.plotdata.ink import RGB
 from chemsuite.apps.table.plotdata.style import DEFAULT_MAP
 
@@ -36,6 +37,17 @@ LOG_AXES: dict[str, tuple[bool, bool]] = {
     "box": (False, True),
 }
 
+#: the kinds whose X and Y axes the user can set, and whether each holds numbers (a histogram's X
+#: only for a number column); an axis of names can only be turned round
+SET_AXES: dict[str, tuple[bool, bool]] = {
+    "scatter": (True, True),
+    "line": (True, True),
+    "density": (True, True),
+    "histogram": (True, True),
+    "bar": (False, True),
+    "box": (False, True),
+    DOSE: (True, True),
+}
 
 #: the kinds that can be split into a pane per value of a column (besides the MedChem kinds)
 SPLIT_KINDS = ("scatter", "line", "histogram", "bar", "box", "density", "radar", DOSE, OBSPRED)
@@ -65,6 +77,9 @@ class PlotSpec:
     right_y: tuple[str, ...] = ()  # and on a second Y axis, at the right
     log_x: bool = False  # X drawn on a log10 scale (a key of LOG_AXES only)
     log_y: bool = False
+    x_axis: AxisLook = PLAIN  # a SET_AXES kind: the range, direction and numbers chosen
+    y_axis: AxisLook = PLAIN
+    right_axis: AxisLook = PLAIN  # its direction is the left one's
     color: str | None = None
     size: str | None = None
     shape: str | None = None  # a text column: a marker shape per value (a SHAPED kind)

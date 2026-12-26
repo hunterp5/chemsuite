@@ -196,6 +196,8 @@ class ScatterRenderer:
             self.whole,
             log_x=spec.log_x,
             log_y=spec.log_y,
+            y_axis=spec.y_axis,
+            right_axis=spec.right_axis,
         )
         self.oids, self.x, self.y = found.oids, found.x, found.placed
         axis = self.plot.getAxis("right")

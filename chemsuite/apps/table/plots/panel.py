@@ -59,6 +59,7 @@ from chemsuite.ui.shell import graphics
 from chemsuite.ui.shell.glyphs import glyph
 from chemsuite.ui.widgets.panel import OptionsPopup, ToolPanel
 
+from .axis_look import dress_axes, fit_view
 from .cards import (
     SIZES,
     CardContent,
@@ -116,6 +117,10 @@ DRAWN_BY[OBSPRED] = ObsPredRenderer
 FOUND_BY: dict[str, type[Finder]] = {CONSTELLATION: CoreFinder, TMAP: GraphFinder}
 FOUND_BY[NETWORK] = GraphFinder
 PlotOptions = OptionsPopup  # the plot's options popup
+
+
+def _typed(spec: PlotSpec) -> bool:
+    return any(axis.typed for axis in (spec.x_axis, spec.y_axis, spec.right_axis))
 
 
 class PlotPanel(ToolPanel):
@@ -218,6 +223,8 @@ class PlotPanel(ToolPanel):
         self.trellis: Trellis | None = None
         self._camera: dict | None = None  # a saved camera, applied when the view is made
         self.pinned = PinnedCards(self.stack, self._data_to_widget)
+        self._following = True  # the view fits the data until the user pans or zooms
+        self.view_box.sigRangeChangedManually.connect(self._stop_following)
         self.view_box.sigRangeChanged.connect(lambda *_: self.pinned.place())
         self.plot_widget.installEventFilter(self)
 
@@ -351,6 +358,8 @@ class PlotPanel(ToolPanel):
             self._last_axes = axes
             if not moved_in_3d:
                 self.reset_view()
+        elif self._following and not three and not split and _typed(spec):
+            fit_view(self.plot, spec, self.renderer)  # an end that follows the data moved
         self.titleChanged.emit(self.title())
 
     def _draw_one(self, spec: PlotSpec) -> None:
@@ -370,6 +379,7 @@ class PlotPanel(ToolPanel):
         # log mode, which would transform its lines a second time)
         self.plot.getAxis("bottom").setLogMode(spec.log_x)
         self.plot.getAxis("left").setLogMode(spec.log_y)
+        dress_axes(self.plot, spec)
         color = QColor(*ink().text)
         self.plot.setTitle(spec.plot_title or None, color=color, size=TITLE_SIZE)
         for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):
@@ -380,6 +390,7 @@ class PlotPanel(ToolPanel):
         """What decides where things are drawn: when it changes, the view fits them again."""
         axes = (spec.kind, spec.x, spec.y, spec.bins, spec.aggregate, spec.columns)
         axes += (spec.more_y, spec.right_y)
+        axes += (spec.x_axis.ends(False), spec.y_axis.ends(False), spec.right_axis.ends(False))
         axes += (spec.log_x, spec.log_y)  # a log axis puts the points somewhere else
         if spec.kind == HEATMAP:
             axes += (spec.heat_cluster,)  # the trees grow beside the cells
@@ -559,7 +570,11 @@ class PlotPanel(ToolPanel):
         if self.is_split():
             self.trellis.reset_view()
             return
-        self.plot.enableAutoRange()
+        self._following = True
+        fit_view(self.plot, self.spec(), self.renderer)
+
+    def _stop_following(self, *_args) -> None:
+        self._following = False
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
@@ -829,6 +844,7 @@ class PlotPanel(ToolPanel):
         return cards
 
     def close_panel(self) -> None:
+        self.controls.close_dialogs()
         for finder in self.finders.values():
             finder.close()
         self._unsubscribe_table()

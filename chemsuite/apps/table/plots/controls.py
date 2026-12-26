@@ -38,23 +38,22 @@ from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import NUMBER, STRUCTURE, TEXT
 from chemsuite.apps.table.plotdata.data import colorable_columns, number_columns
-from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.plotdata.stats import AGGREGATES, CURVES
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP
-from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
 from chemsuite.apps.table.statistics.agreement import default_columns
 from chemsuite.ui.widgets.flow_layout import compact
 
+from .axes_dialog import AxesButton
 from .background import BackgroundPicker
 from .columns_picker import ColumnsPicker
 from .fit_controls import FitControls
 from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
-from .heatmap import MAX_ROW_LABELS
+from .kind_controls import make_constellation_controls, make_gtm_controls, make_heat_controls
 from .scale_controls import RangeEdit, gradient_icon, side_by_side
 from .series_controls import can_shape, make_series_controls
-from .spec import BARRED, DOSE, HEATMAP, LOG_AXES, OBSPRED, SHARED_Y, PlotSpec
+from .spec import BARRED, DOSE, HEATMAP, LOG_AXES, OBSPRED, SET_AXES, SHARED_Y, PlotSpec
 from .split_controls import can_split, make_split_controls
 
 NONE = "(none)"
@@ -111,6 +110,7 @@ STATE_KEYS = (
     "right_y",
     "log_x",
     "log_y",
+    "axes",
     "color",
     "size",
     "bins",
@@ -218,15 +218,14 @@ class PlotControls(QObject):
         for box in (self.log_x, self.log_y):
             box.setToolTip("Draw this axis on a log scale (rows at or below zero are left out)")
         self.log_row = side_by_side(self.log_x, self.log_y)
+        self.axes_look = AxesButton()
         #: Radar's spokes (and, later, a heatmap's columns)
         self.axes_button = ColumnsPicker(lambda: number_columns(self.table))
         self.axes_button.setToolTip("The number columns drawn as spokes (at least three)")
         self.axes_button.changed.connect(self.changed)
         self._make_scale_controls()
-        self._make_constellation_controls()
+        self._make_kind_controls()
         self._make_graph_controls()
-        self._make_gtm_controls()
-        self._make_heat_controls()
         self.split = make_split_controls()
         compact(
             self.x,
@@ -249,6 +248,7 @@ class PlotControls(QObject):
             ("Right Y", self.series.right_y),
             ("Z", self.z),
             ("Log scale", self.log_row),
+            ("Axes", self.axes_look),
             ("Color", self.color),
             ("Size", self.size),
             ("Shape", self.series.shape),
@@ -308,7 +308,7 @@ class PlotControls(QObject):
         # a histogram's X decides whether it can be logarithmic; log X hides its Curve
         self.x.currentIndexChanged.connect(self._column_changed)
         self.log_x.toggled.connect(self._column_changed)
-        self.log_y.toggled.connect(self.changed)
+        self.log_y.toggled.connect(self._column_changed)
         for combo in (
             self.structure, self.core_summary, self.layout, self.edge_color, self.fingerprint,
             self.network_fingerprint, self.edge_groups,
@@ -341,7 +341,7 @@ class PlotControls(QObject):
         self.fits.changed.connect(self.changed)
         self.series.more_y.changed.connect(self._column_changed)  # Color hides
         self.series.right_y.changed.connect(self._column_changed)
-        for edit in (self.color_range, self.size_range, self.background):
+        for edit in (self.color_range, self.size_range, self.background, self.axes_look):
             edit.changed.connect(self.changed)
 
     def _make_titles(self) -> None:
@@ -362,32 +362,6 @@ class PlotControls(QObject):
         self._last_texts = dict.fromkeys(self.texts, "")
         for line in self.texts.values():
             line.editingFinished.connect(self._text_finished)
-
-    def _make_heat_controls(self) -> None:
-        self.heat_cluster, self.heat_linkage = QComboBox(), QComboBox()
-        self.heat_scaling, self.row_labels = QComboBox(), QComboBox()
-        for combo, choices in (
-            (self.heat_cluster, CLUSTERS),
-            (self.heat_linkage, LINKAGES),
-            (self.heat_scaling, SCALINGS),
-        ):
-            for key, title in choices.items():
-                combo.addItem(title, key)
-        self.heat_cluster.setToolTip(
-            "Order the rows, the columns or both by hierarchical clustering (Euclidean "
-            "distance), with the tree drawn beside them; blank cells take the column's mean "
-            "for clustering only"
-        )
-        self.heat_linkage.setToolTip(
-            "How the distance between two clusters is measured: Average (UPGMA), Complete "
-            "(farthest members) or Ward (least growth in variance)"
-        )
-        self.heat_scaling.setToolTip(
-            "Put each column on its own scale before it is colored: None keeps the values "
-            "(columns in the same units, such as pIC50s); Z-score, Min-max or Robust compare "
-            "columns in different units"
-        )
-        self.row_labels.setToolTip(f"The column naming the rows (up to {MAX_ROW_LABELS} rows)")
 
     def _make_scale_controls(self) -> None:
         self.cmap = QComboBox()
@@ -414,46 +388,14 @@ class PlotControls(QObject):
         self.legend.setChecked(True)
         self.legend.setToolTip("Show what the colors and point sizes mean, in the plot's corner")
 
-    def _make_constellation_controls(self) -> None:
-        self.structure = QComboBox()
-        self.structure.setToolTip("The structures whose cores are found")
-        self.core_summary = QComboBox()
-        for key, title in SUMMARIES.items():
-            self.core_summary.addItem(title, key)
-        self.core_summary.setToolTip(
-            "How each core sums up its compounds' Color values (Mean of a 0/1 column: the "
-            "share of actives)"
-        )
-        self.layout = QComboBox()
-        for key, title in MAPS.items():
-            self.layout.addItem(title, key)
-        self.layout.setToolTip(
-            "How the cores are placed, by their Morgan fingerprints (under five cores: PCA)"
-        )
-        self.min_compounds = QSpinBox()
-        self.min_compounds.setRange(2, 10_000)
-        self.min_compounds.setToolTip("Cores shared by fewer compounds are left out")
-        self.core_percent = QSpinBox()
-        self.core_percent.setRange(10, 100)
-        self.core_percent.setValue(67)
-        self.core_percent.setSuffix(" %")
-        self.core_percent.setToolTip(
-            "The share of a compound's heavy atoms a core must keep (two thirds in the paper)"
-        )
-        self.series_labels = QCheckBox("Series labels")
-        self.series_labels.setChecked(True)
-        self.series_labels.setToolTip("Number each analog series beside its largest core")
-        compact(self.structure, self.core_summary, self.layout, chars=16)
-
-    def _make_gtm_controls(self) -> None:
-        self.gtm_map = QComboBox()
-        self.gtm_map.setToolTip("The trained map to draw (Generative Topographic Map)")
-        self.gtm_value = QComboBox()
-        self.gtm_value.setToolTip(
-            "What colors the map: where compounds sit (Density), the responsibility-weighted "
-            "mean of a number column, or the dominant value of a text column"
-        )
-        compact(self.gtm_map, self.gtm_value, chars=16)
+    def _make_kind_controls(self) -> None:
+        cores, heat, gtm = make_constellation_controls(), make_heat_controls(), make_gtm_controls()
+        self.structure, self.layout = cores.structure, cores.layout
+        self.core_summary, self.core_percent = cores.core_summary, cores.core_percent
+        self.min_compounds, self.series_labels = cores.min_compounds, cores.series_labels
+        self.heat_cluster, self.heat_linkage = heat.heat_cluster, heat.heat_linkage
+        self.heat_scaling, self.row_labels = heat.heat_scaling, heat.row_labels
+        self.gtm_map, self.gtm_value = gtm.gtm_map, gtm.gtm_value
 
     def _fill_maps(self) -> None:
         """The document's maps, the newest chosen when the current one is gone."""
@@ -504,6 +446,7 @@ class PlotControls(QObject):
             self.small,
             self.large,
             self.background,
+            self.axes_look,
             self.legend,
             self.structure,
             self.core_summary,
@@ -566,6 +509,7 @@ class PlotControls(QObject):
             right_y=tuple(right),
             log_x=log_x,
             log_y=log_y,
+            **self.axes_look.looks(),
             color=chosen(self.color) if colored else None,
             size=chosen(self.size) if kind in SIZED else None,
             bins=self.bins.value() or None
@@ -648,6 +592,7 @@ class PlotControls(QObject):
             "right_y": list(self.series.right_y.names),
             "log_x": self.log_x.isChecked(),
             "log_y": self.log_y.isChecked(),
+            "axes": self.axes_look.state(),
             "color": chosen(self.color) if spec.several else spec.color,
             "size": spec.size,
             "bins": spec.bins,
@@ -741,6 +686,7 @@ class PlotControls(QObject):
                 "size_range": self.size_range.set_value,
                 "point_sizes": self._set_point_sizes,
                 "background": self.background.set_value,
+                "axes": self.axes_look.set_state,
                 "threshold": self.graph.set_threshold,
                 "gtm_value": self._set_gtm_value,
             }
@@ -887,11 +833,18 @@ class PlotControls(QObject):
         if log_x and self.log_x.isChecked():  # log bins: a Normal curve would be log-normal
             shown = tuple(widget for widget in shown if widget is not self.curve)
         shown += (self.log_row,) if log_x or log_y else ()
+        shown += (self.axes_look,) if kind in SET_AXES else ()
         self.log_x.setVisible(log_x)
         self.log_y.setVisible(log_y)
         several = self.series.several(kind)
         if several:  # each Y column has its own color
             shown = tuple(widget for widget in shown if widget is not self.color)
+        self.axes_look.offer(
+            kind,
+            x_numbers=kind != "histogram" or self._is_number(self.x),
+            right=several and bool(self.series.right_y.names),
+            logs=(self.log_x.isChecked() or kind == DOSE, self.log_y.isChecked()),
+        )
         numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)
         numbered = numbered and not several
         sized = self._is_number(self.size) and kind in SIZED
@@ -955,6 +908,9 @@ class PlotControls(QObject):
     def _is_number(self, combo: QComboBox) -> bool:
         name = combo.currentText()
         return name in self.table and self.table.kind(name) == NUMBER
+
+    def close_dialogs(self) -> None:
+        self.axes_look.close_dialog()
 
     def _kind_changed(self) -> None:
         self.fill_columns()
