@@ -30,7 +30,7 @@ import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 
-from chemsuite.chem.sketch import geometry
+from chemsuite.chem.sketch import attachments, geometry
 from chemsuite.chem.sketch.annotations import Annotation
 from chemsuite.chem.sketch.model import (
     ELEMENT_FIELDS,
@@ -172,7 +172,13 @@ class Change:
             repeat = (group.repeat - {aid}) | put if aid in group.repeat else group.repeat
             self._step("sgroup", gid, replace(group, atoms=atoms, repeat=repeat))
 
-    def settle_sgroups(self) -> None:
+    def settle(self) -> None:
+        """Keep what goes with the atoms true to what was drawn, before the change is kept or
+        shown."""
+        self._settle_sgroups()
+        attachments.settle(self)
+
+    def _settle_sgroups(self) -> None:
         """Keep S-groups true to what was drawn. New atoms attached only to a bracketed unit
         belong to it (its end bonds stay the ones its brackets cross). A multiple group whose
         atoms or bonds changed is no longer so many equal repeats, and goes."""
@@ -244,6 +250,7 @@ class Change:
             ends = (target, other) if bond.begin == source else (other, target)
             self._step("bond", self.sketch.new_id(), replace(bond, begin=ends[0], end=ends[1]))
         self._leave_sgroups(source, instead=target)
+        attachments.rename(self, source, target)
         found = self.sketch.group_of(source)
         if found is not None:
             self._step("group", found[0], None)
@@ -291,7 +298,7 @@ class History:
         """Keep a finished change for undo. Changes that changed nothing are dropped."""
         if not change.edit.steps:
             return None
-        change.settle_sgroups()
+        change.settle()
         self._undo.append(change.edit)
         self._redo.clear()
         self._notify()
@@ -518,8 +525,7 @@ def insert(change: Change, other: Sketch) -> list[int]:
         change.add_arrow(arrow)
     for plus in other.pluses.values():
         change.add_plus(plus)
-    for note in other.annotations.values():
-        change.add_annotation(note)
+    attachments.copy_into(change, other.annotations, mapping)
     for group in other.groups.values():
         change.add_group(
             replace(
@@ -551,6 +557,7 @@ def subset(sketch: Sketch, atoms: Iterable[int], objects: Iterable[int] = ()) ->
     out.arrows = {rid: a for rid, a in sketch.arrows.items() if rid in chosen}
     out.pluses = {pid: p for pid, p in sketch.pluses.items() if pid in chosen}
     out.annotations = {nid: n for nid, n in sketch.annotations.items() if nid in chosen}
+    attachments.loosen(out)
     return out
 
 
@@ -608,14 +615,15 @@ def move(
 
 
 def move_objects(change: Change, objects: Iterable[int], dx: float, dy: float) -> None:
-    """Move arrows, plus signs and annotations."""
+    """Move arrows, plus signs and annotations, after any atoms that move with them."""
     for oid in objects:
         if oid in change.sketch.arrows:
             change.set_arrow(oid, change.sketch.arrows[oid].moved(dx, dy))
         elif oid in change.sketch.pluses:
             change.set_plus(oid, change.sketch.pluses[oid].moved(dx, dy))
         elif oid in change.sketch.annotations:
-            change.set_annotation(oid, change.sketch.annotations[oid].moved(dx, dy))
+            note = change.sketch.annotations[oid]
+            change.set_annotation(oid, attachments.dragged(change.sketch, note, dx, dy))
 
 
 def _map_objects(change: Change, objects: Iterable[int], place: Callable[[Point], Point]) -> None:
@@ -633,6 +641,8 @@ def _map_objects(change: Change, objects: Iterable[int], place: Callable[[Point]
 def rotate(
     change: Change, atoms: Iterable[int], center: Point, angle: float, objects: Iterable[int] = ()
 ) -> None:
+    atoms, objects = set(atoms), {*objects}
+    objects |= attachments.carried(change.sketch, atoms)
     c, s = math.cos(angle), math.sin(angle)
 
     def turn(p: Point) -> Point:
@@ -650,7 +660,7 @@ def flip(
 ) -> None:
     """Mirror atoms and *objects* about the center of the atoms' box (Ketcher Alt+H, Alt+V), or
     of the objects' when there are no atoms."""
-    ids, others = list(atoms), list(objects)
+    ids, others = list(atoms), {*objects}
     if not ids and not others:
         return
     x0, y0, x1, y1 = subset(change.sketch, ids, () if ids else others).bounds()
@@ -658,6 +668,7 @@ def flip(
     def mirror(p: Point) -> Point:
         return (x0 + x1 - p[0], p[1]) if horizontal else (p[0], y0 + y1 - p[1])
 
+    others |= attachments.carried(change.sketch, ids)
     for aid in ids:
         change.move_atom(aid, *mirror(change.sketch.atoms[aid].pos))
     _map_objects(change, others, mirror)

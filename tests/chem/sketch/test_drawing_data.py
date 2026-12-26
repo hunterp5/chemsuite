@@ -23,8 +23,10 @@ from enum import Enum
 
 import pytest
 
-from chemsuite.chem.sketch import annotations, convert, drawing_data, reaction
+from chemsuite.chem.sketch import annotations, attachments, convert, drawing_data, reaction
 from chemsuite.chem.sketch.annotations import Text
+from chemsuite.chem.sketch.edits import Change
+from chemsuite.chem.sketch.mechanisms import CurvedArrow, LonePair
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     Arrow,
@@ -69,7 +71,11 @@ def everything() -> Sketch:
     }  # fmt: skip
     sketch.annotations = {
         30: Text(1.5, -2.0, (("H", ""), ("2", "d"), ("O\nµ", "bi")), 12.0, "center", "#0040d0"),
+        31: LonePair(sketch.atoms[1].x, sketch.atoms[1].y, 1, 0.5, "#d00000"),
+        32: CurvedArrow(1, 2, 3, 4, pair=31, end=(2, 3), via=((0.3, 0.2), (0.6, 0.1)), half=True),
+        33: CurvedArrow(1, 2, 3, 4, start=(2,), color="#d00000"),
     }
+    attachments.settle(Change(sketch, ""))
     return sketch
 
 
@@ -118,6 +124,9 @@ BAD = {
     "a group of nothing": lambda d: d["groups"][0][1].update(atoms=[]),
     "an unknown annotation": lambda d: d["annotations"][0].__setitem__(1, "poem"),
     "an unknown face": lambda d: d["annotations"][0][2].update(runs=[["x", "q"]]),
+    "a pair on no atom": lambda d: d["annotations"][1][2].update(atom=999),
+    "an arrow of odd points": lambda d: d["annotations"][2][2].update(via=[[0.5, 0.5]]),
+    "an arrow from no pair": lambda d: d["annotations"][2][2].update(pair=30),
     "text of no size": lambda d: d["annotations"][0][2].update(size=0),
     "text that says nothing": lambda d: d["annotations"][0][2].update(runs=[[" ", ""]]),
     "a store of numbers": lambda d: d.update(atoms=3),

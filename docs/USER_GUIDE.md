@@ -810,6 +810,8 @@ C, V, A) and on the drawing's right-click menu.
 | Reaction plus | Place a plus sign between two components | — |
 | Atom map | On a mapped atom: clear its map number | From an atom to the same atom on the other side of the arrow: both get the next free map number |
 | Text | Write there, or change the text you click (see below) | — |
+| Curved arrow, fishhook arrow | On a curved arrow: curve it to the other side | From the electrons (a lone pair, a bond or an atom) to the atom or bond they go to |
+| Lone pair | On an atom: two dots on its freest side | — |
 
 **Keys over an atom or bond.** Point at an atom or bond and press a key. The keys are ChemDraw's
 (version 21). **Help ▸ Shortcuts and Hotkeys** (F1 on Windows, or `?` with nothing under the
@@ -879,8 +881,17 @@ when it is turned or flipped. All text is in one font. It never changes the stru
 of the arrow and of what is already there. Clean Structure makes the arrow long enough for it, and
 moves a number written beside a molecule along with the molecule.
 
+**Mechanisms.** A curved arrow moves two electrons, a fishhook arrow one. An end dropped on an atom, a
+bond or a lone pair is attached to it: it follows when the atom moves, and the arrow goes when the
+atom or bond is erased. An end dropped anywhere else stays where it is. Select an arrow by itself to
+see its handles: drag the middle one to bend it, or an end to attach it somewhere else. Its
+right-click menu changes it between **Two Electrons** and **One Electron (Fishhook)**, and has **Flip
+Curve**, **Color** and **Delete**. Drag a lone pair with Select to turn it round its atom. Both are
+drawing only: a lone pair changes no charge, hydrogens or valence, and a curved arrow makes nothing a
+reaction.
+
 **What a table cell keeps.** A cell shows and exports only the structure or reaction. What you drew
-beyond it, such as text, colors, bond styles, and a reaction's layout and kind of arrow, is saved in the
+beyond it, such as text, curved arrows, lone pairs, colors, bond styles, and a reaction's layout and kind of arrow, is saved in the
 document beside the cell and is there when you open the cell in the sketcher again. It goes when the
 cell is changed any other way, and pasting the cell elsewhere copies the structure alone. Where a
 drawing cannot be kept, as in a search query, the line under the drawing says so.
@@ -1017,9 +1028,11 @@ round. On macOS use files: ChemDraw's clipboard is not read there.
 
 - *Kept both ways:* atoms, charges, isotopes, stereo with its and/or groups, bond orders and
   bond queries, atom lists, R-groups, abbreviations as labels, arrows, plus signs, atom maps,
-  polymer brackets, colors, bold, dashed and hashed bonds, and text with its size, color and faces.
+  polymer brackets, colors, bold, dashed and hashed bonds, text with its size, color and faces,
+  curved arrows with one arrowhead, and lone pairs. A curved arrow comes back from a ChemDraw file
+  where it was drawn, attached to nothing.
   Text over or under a reaction arrow is saved as that step's conditions. Saved drawings use the ACS Document 1996 sizes.
-- *Not kept, and named by the sketcher when it happens:* curved arrows, shapes,
+- *Not kept, and named by the sketcher when it happens:* curves without an arrowhead, shapes,
   pictures, underlined or turned text, attached data and repeat counts on brackets.
 - Stereocenters that ChemDraw shows without a wedge, in a ring in perspective or with a hydrogen
   dot, get a wedge that means the same.

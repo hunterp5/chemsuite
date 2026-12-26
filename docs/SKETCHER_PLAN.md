@@ -278,7 +278,13 @@ one store of the drawing.
   conditions by where it is, along the arrow, as agents are; nothing marks it.
 - *ChemDraw:* a caption is placed by its bounding box, or by its first baseline without one. ChemDraw
   keeps one size and color per run and we keep one per text; what differs is named.
-- *Not built yet:* curved arrows and lone pairs, brackets and shapes, multi-step schemes.
+- *Curved arrows and lone pairs* (`mechanisms.py`, built 2026-12-26) name the atoms they are attached
+  to, and `attachments.py` puts them back in place after every edit. A curve's points are kept along
+  and across the line between its ends, so its shape follows them.
+- *Checked against files ChemDraw 19 to 26 wrote* (public ones, looked at and not kept): the width we
+  give text is that of ChemDraw's boxes (300 captions, median 1.00); a curve has three points per node;
+  arrows in mechanisms are arcs as often as curves; a lone pair is 7.9 points from its atom.
+- *Not built yet:* brackets and shapes, multi-step schemes.
 
 Not planned: structure to name, NMR prediction, OLE embedding. Later: HELM, R-group logic,
 name to structure (OPSIN needs Java).

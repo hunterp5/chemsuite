@@ -129,6 +129,12 @@ _PROPERTIES: dict[int, tuple[str, str, int, dict[int, str]]] = {
               6: "Best"}),
     0x0823: ("LabelJustification", "int", 1,
              {-1: "Right", 0: "Left", 1: "Center", 2: "Full", 3: "Above", 4: "Below", 5: "Auto"}),
+    0x0A01: ("LineType", "bits", 2, {1: "Dashed", 2: "Bold", 4: "Wavy"}),
+    0x0A08: ("CurveType", "int", 2, {}),
+    0x0A23: ("CurvePoints", "points", 0, {}),
+    0x020D: ("Center3D", "point3", 12, {}),
+    0x020E: ("MajorAxisEnd3D", "point3", 12, {}),
+    0x020F: ("MinorAxisEnd3D", "point3", 12, {}),
     0x0A00: ("GraphicType", "int", 2,
              _names("Undefined", "Line", "Arc", "Rectangle", "Oval", "Orbital", "Bracket",
                     "Symbol")),
@@ -175,6 +181,7 @@ _PROPERTIES: dict[int, tuple[str, str, int, dict[int, str]]] = {
 }  # fmt: skip
 _NUMBERS = {row[0]: tag for tag, row in _PROPERTIES.items()}
 _SUPERSEDED = 0x0012
+_REPRESENTS = 0x000E  # an object's id and the number of the property of it that this one shows
 _FONT_TABLE = 0x0100
 _COLOR_TABLE = 0x0300  # a count, then red, green and blue of each, 0 to 65535
 _LABEL_STYLE, _CAPTION_STYLE = 0x080A, 0x080B
@@ -245,6 +252,12 @@ def _read_property(element: ET.Element, tag: int, raw: bytes) -> None:
     if tag == _SUPERSEDED and len(raw) == 4:
         element.set("SupersededBy", str(int.from_bytes(raw, "little")))
         return
+    if tag == _REPRESENTS:
+        for at in range(0, len(raw) - 5, 6):
+            oid, shown = struct.unpack_from("<IH", raw, at)
+            name = _PROPERTIES[shown][0] if shown in _PROPERTIES else str(shown)
+            ET.SubElement(element, "represent", attribute=name, object=str(oid))
+        return
     if tag == _COLOR_TABLE:
         table = ET.SubElement(element, "colortable")
         for at in range(2, len(raw) - 5, 6):
@@ -297,6 +310,12 @@ def _value(kind: str, raw: bytes, names: dict[int, str]) -> str | None:  # noqa:
         return " ".join(map(str, struct.unpack_from(f"<{count}I", raw, 2)))
     if kind == "ids":
         return " ".join(map(str, struct.unpack_from(f"<{len(raw) // 4}I", raw)))
+    if kind == "bits":
+        return " ".join(name for bit, name in names.items() if number & bit) or "Solid"
+    if kind == "points":  # a count, then y and x of each
+        (count,) = struct.unpack_from("<H", raw)
+        flat = struct.unpack_from(f"<{2 * count}i", raw, 2)
+        return " ".join(map(_coordinate, (flat[i ^ 1] for i in range(2 * count))))
     values = struct.unpack_from(f"<{len(raw) // 4}i", raw)
     if kind == "point" and len(values) >= 2:  # stored y, x
         values = (values[1], values[0])
@@ -378,6 +397,11 @@ def _write_object(out: bytearray, element: ET.Element) -> None:
             tag = _NUMBERS[name]
             _name, kind, size, names = _PROPERTIES[tag]
             _property(out, tag, _raw(kind, size, value, names))
+    shown = element.findall("represent")
+    if shown:
+        _property(out, _REPRESENTS, b"".join(
+            struct.pack("<IH", int(r.get("object", "0")), _NUMBERS[r.get("attribute", "")])
+            for r in shown))  # fmt: skip
     if element.tag == "t":
         _write_text(out, element)
     for child in element:
@@ -414,7 +438,13 @@ def _raw(kind: str, size: int, value: str, names: dict[int, str]) -> bytes:
         ids = [int(v) for v in value.split()]
         head = struct.pack("<H", len(ids)) if kind == "counted" else b""
         return head + struct.pack(f"<{len(ids)}I", *ids)
+    if kind == "bits":
+        bits = {name: bit for bit, name in names.items()}
+        return struct.pack("<h", sum(bits.get(word, 0) for word in value.split()))
     values = [round(float(v) * 65536) for v in value.split()]
+    if kind == "points":
+        swapped = [values[i ^ 1] for i in range(len(values))]
+        return struct.pack(f"<H{len(values)}i", len(values) // 2, *swapped)
     if kind == "point":
         values = [values[1], values[0]]
     elif kind == "rect":

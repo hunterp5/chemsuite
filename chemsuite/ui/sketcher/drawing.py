@@ -47,6 +47,7 @@ from chemsuite.chem.sketch.annotations import (
     Text,
 )
 from chemsuite.chem.sketch.model import Sketch, enhanced_text
+from chemsuite.chem.sketch.outline import Outline, sampled
 from chemsuite.chem.sketch.stereo import StereoLabels
 
 Point = tuple[float, float]
@@ -170,6 +171,8 @@ def draw(p: QPainter, page: Page) -> None:
         _stroke(p, page, a, b, page.ink)
     for a, b in scene.brackets:
         _stroke(p, page, a, b, page.ink)
+    for _nid, given, line in scene.outlines:
+        _outline(p, page, line, QColor(given) if given else page.ink)
     for wavy in [*scene.wavy, *scene.stubs]:
         points = [page.at(q) for q in wavy.points]
         path = QPainterPath(points[0])
@@ -227,6 +230,30 @@ def _stroke(
     ends = page.at(a), page.at(b)
     p.drawLine(*ends)
     page.cover(ends, pen.widthF() / 2)
+
+
+def outline_path(at: Callable[[Point], QPointF], line: Outline) -> QPainterPath:
+    points = [at(q) for q in line.points]
+    path = QPainterPath(points[0])
+    for i in range(1, len(points) - 2, 3):
+        path.cubicTo(*points[i : i + 3])
+    if line.closed:
+        path.closeSubpath()
+    return path
+
+
+def _outline(p: QPainter, page: Page, line: Outline, color: QColor) -> None:
+    path = outline_path(page.at, line)
+    if line.filled:
+        p.fillPath(path, color)
+    else:
+        pen = _pen(page, color)
+        if line.dashed:
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            pen.setDashPattern([(page.dash or 0.1 * page.scale) / pen.widthF()] * 2)
+        p.strokePath(path, pen)
+    spare = 0.0 if line.filled else page.line / 2
+    page.cover([page.at(q) for q in sampled(line.points)], spare)
 
 
 def _centered(

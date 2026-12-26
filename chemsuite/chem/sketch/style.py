@@ -24,7 +24,9 @@ import math
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
 
+from chemsuite.chem.sketch.annotations import Text
 from chemsuite.chem.sketch.edits import Change
+from chemsuite.chem.sketch.mechanisms import CurvedArrow, LonePair
 from chemsuite.chem.sketch.model import Look, Order, Sketch, Stereo
 
 POINTS_PER_CM = 72 / 2.54
@@ -145,6 +147,9 @@ def lost(sketch: Sketch) -> list[str]:
         out.append("colors")
     if any(b.look is not Look.PLAIN for b in sketch.bonds.values()):
         out.append("bold, dashed and hashed bonds")
-    if sketch.annotations:
+    notes = sketch.annotations.values()
+    if any(isinstance(n, Text) for n in notes):
         out.append("text")
+    if any(isinstance(n, CurvedArrow | LonePair) for n in notes):
+        out.append("curved arrows and lone pairs")
     return out

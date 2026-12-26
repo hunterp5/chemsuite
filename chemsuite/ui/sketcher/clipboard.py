@@ -24,7 +24,15 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QMimeData, QPointF
 from PySide6.QtGui import QGuiApplication, QImage
 
-from chemsuite.chem.sketch import chemdraw, convert, drawing_data, edits, losses, reaction
+from chemsuite.chem.sketch import (
+    attachments,
+    chemdraw,
+    convert,
+    drawing_data,
+    edits,
+    losses,
+    reaction,
+)
 from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.widgets.structure_clipboard import (
     CHEMDRAW_FORMAT,
@@ -45,7 +53,8 @@ IMAGE_DPI = 300
 def chosen(canvas: SketchCanvas) -> Sketch:
     """The selection, or the whole drawing when nothing is selected."""
     if canvas.selected_atoms or canvas.selected_objects:
-        return edits.subset(canvas.sketch, canvas.selected_atoms, canvas.selected_objects)
+        carried = attachments.carried(canvas.sketch, canvas.selected_atoms)
+        return edits.subset(canvas.sketch, canvas.selected_atoms, canvas.selected_objects | carried)
     return canvas.sketch
 
 

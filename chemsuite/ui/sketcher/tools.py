@@ -39,7 +39,7 @@ from chemsuite.chem.sketch.model import (
     Stereo,
     next_rgroup,
 )
-from chemsuite.ui.sketcher import text_editor
+from chemsuite.ui.sketcher import handles, text_editor
 
 Point = tuple[float, float]
 #: the kinds of hit that are neither an atom nor a bond
@@ -56,6 +56,7 @@ def _free_angle(event) -> bool:
 class Tool:
     name = "tool"
     cursor = Qt.CursorShape.CrossCursor
+    shows_handles = False  # of the annotation selected
 
     def __init__(self):
         self.start: Point | None = None
@@ -131,6 +132,7 @@ class SelectTool(Tool):
     """
 
     cursor = Qt.CursorShape.ArrowCursor
+    shows_handles = True
 
     def __init__(self, lasso: bool = False):
         super().__init__()
@@ -141,6 +143,7 @@ class SelectTool(Tool):
         self.box_end: Point | None = None
         self.path: list[Point] = []
         self.rotating: tuple[set[int], Point] | None = None
+        self.pulling: tuple[int, int] | None = None  # an annotation and its handle
         self.angle = 0.0
         self.tip: Point | None = None
 
@@ -159,6 +162,9 @@ class SelectTool(Tool):
     def press(self, canvas, pos, hit, event) -> None:
         super().press(canvas, pos, hit, event)
         self.rotating, self.path, self.angle = None, [], 0.0
+        self.pulling = handles.at(canvas, event.position())
+        if self.pulling is not None:
+            return
         found = self.handle(canvas)
         if found is not None:
             at, center = found
@@ -189,7 +195,10 @@ class SelectTool(Tool):
         return angle if _free_angle(event) else geometry.snap_angle(angle)
 
     def dragged(self, canvas, pos, event) -> None:
-        if self.rotating is not None:
+        if self.pulling is not None:
+            canvas.cancel_preview()  # the handle is dragged from where it was
+            canvas.preview("Reshape", handles.pull(canvas, *self.pulling, pos))
+        elif self.rotating is not None:
             atoms, center = self.rotating
             angle = self.angle = self._rotation(pos, event)
             self.box_end = None
@@ -230,7 +239,10 @@ class SelectTool(Tool):
             canvas.select_objects(objects)
 
     def finish_drag(self, canvas, pos, event) -> None:
-        if self.rotating is not None:
+        if self.pulling is not None:
+            canvas.commit_preview()
+            self.pulling = None
+        elif self.rotating is not None:
             atoms, center = self.rotating
             angle = self._rotation(pos, event)
             objects = set(canvas.selected_objects)

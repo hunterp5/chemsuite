@@ -36,31 +36,22 @@ from xml.etree import ElementTree as ET
 
 from rdkit import Chem
 
-from chemsuite.chem.sketch import abbrev, cdx, layout, style, valence
-from chemsuite.chem.sketch.annotations import (
-    CENTER,
-    LEFT,
-    SIZE_LIMITS,
-    Text,
-    as_formula,
-    joined,
-)
+from chemsuite.chem.sketch import abbrev, attachments, cdx, chemdraw_notes, layout, style, valence
+from chemsuite.chem.sketch.annotations import SIZE_LIMITS, Annotation, Text
+from chemsuite.chem.sketch.chemdraw_notes import BOND, ChemDrawError
+from chemsuite.chem.sketch.chemdraw_notes import numbers as _numbers
 from chemsuite.chem.sketch.chemdraw_write import (
     _COPOLYMERS,
     _ORDERS,
     _PATTERNS,
     _USAGES,
-    ASCENT,
-    BOND,
-    FACE_BITS,
     LOOK_NAMES,
-    ChemDrawError,
     Written,
-    _numbers,
     write,
 )
 from chemsuite.chem.sketch.convert import SketchError, atom_order, to_rdkit
 from chemsuite.chem.sketch.edits import Change, subset
+from chemsuite.chem.sketch.mechanisms import LonePair
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     Arrow,
@@ -93,13 +84,11 @@ _PUNCTUATION = re.compile(r"(?<=\w|\))(\s*[,;.]\s*(and|or)?)+\s*$")
 
 #: What is reported for page objects the drawing has no place for.
 _OTHER_OBJECTS = {
-    "curve": "curves and curved arrows", "embeddedobject": "pictures", "table": "tables",
+    "embeddedobject": "pictures", "table": "tables",
     "tlcplate": "TLC plates", "stoichiometrygrid": "stoichiometry grids",
     "bioshape": "biology drawings", "plasmidmap": "plasmid maps", "sequence": "sequences",
     "altgroup": "R-group definitions",
 }  # fmt: skip
-_FORMULA_FACE = 96  # sub- and superscript together: ChemDraw's Formula style
-_OTHER_FACES = 4 | 8 | 16  # underline, outline, shadow
 _QUERY_LIMITS = (
     "FreeSites", "SubstituentsUpTo", "SubstituentsExactly", "RingBondCount", "UnsaturatedBonds",
     "ImplicitHydrogens", "RxnStereo",
@@ -198,6 +187,7 @@ class _Reader:
             crowded = set(self.sketch.atoms) if self.unplaced else self._crowded()
             if crowded:
                 layout.clean(Change(self.sketch, "Lay out"), crowded)
+            attachments.settle(Change(self.sketch, "Lone pairs"))  # labels may have taken atoms
             self._undrawn_stereo()
             self._check_hydrogens()
         except SketchError as err:
@@ -458,68 +448,30 @@ class _Reader:
                 self.lose(phrase)
         for arrow in _outside(self.root, "arrow", inside):
             self._arrow(arrow)
+        for curve in self.root.iter("curve"):
+            self._keep(chemdraw_notes.curve(curve, self._color(curve), self.lose))
         for graphic in _outside(self.root, "graphic", inside):
             if not graphic.get("SupersededBy"):
                 self._graphic(graphic)
+        self._lone_pairs()
         for caption in _outside(self.root, "t", inside):
             words = _text(caption).strip()
             at = _numbers(caption.get("p"))
             if words == "+" and len(at) >= 2:
                 self.sketch.pluses[self.sketch.new_id()] = Plus(at[0] + 2.9, 3.6 - at[1])
             elif words:
-                self._caption(caption)
+                self._keep(chemdraw_notes.caption(caption, self._color, self.lose))
 
-    def _caption(self, caption: ET.Element) -> None:
-        runs = []
-        for part in caption.findall("s"):
-            face = _integer(part, "face")
-            faces = "".join(letter for letter, bit in FACE_BITS.items() if face & bit)
-            if face & _FORMULA_FACE == _FORMULA_FACE:  # counts below the line, by themselves
-                runs += as_formula([(part.text or "", faces.strip("du"))])
-            else:
-                runs.append((part.text or "", faces))
-            if face & _OTHER_FACES:
-                self.lose("underlined, outlined and shadowed text")
-        sizes = [max(_numbers(s.get("size")), default=10.0) for s in caption.findall("s")]
-        if len(set(sizes)) > 1:
-            self.lose("text of several sizes in one place")
-        if len({self._color(s, caption) for s in caption.findall("s")}) > 1:
-            self.lose("text of several colors in one place")
-        if any(_numbers(caption.get("RotationAngle"))):
-            self.lose("the turn of some text")
-        if any(_numbers(caption.get("WordWrapWidth"))):
-            self.lose("the line breaks of wrapped text")
-        side = caption.get("CaptionJustification") or caption.get("Justification") or "Left"
-        if side in ("Right", "Full") and any("\n" in text for text, _faces in runs):
-            self.lose("the alignment of some text")
-        low, high = SIZE_LIMITS
-        note = Text(
-            0.0,
-            0.0,
-            joined(runs),
-            min(high, max(low, sizes[0])),
-            CENTER if side == "Center" else LEFT,
-            self._color(caption.find("s"), caption),
-        )
-        x0, y0, x1, y1 = (v * BOND for v in note.box())  # as large as it prints there
-        box, at = _numbers(caption.get("BoundingBox")), _numbers(caption.get("p"))
-        if len(box) >= 4 and box[2] > box[0] and box[3] > box[1]:
-            x = (box[0] + box[2]) / 2 if note.align == CENTER else box[0]
-            y = (box[1] + box[3]) / 2
-        elif len(at) >= 2:
-            x = at[0] - (x1 - x0 if side == "Right" else 0.0)
-            y = at[1] - ASCENT * note.size + (y1 - y0) / 2
-        else:
-            self.lose("text")
-            return
-        self.sketch.annotations[self.sketch.new_id()] = replace(note, x=x, y=-y)
+    def _keep(self, note: Annotation | None) -> None:
+        if note is not None:
+            self.sketch.annotations[self.sketch.new_id()] = note
 
     def _arrow(self, arrow: ET.Element) -> None:
         head, tail = _numbers(arrow.get("Head3D")), _numbers(arrow.get("Tail3D"))
         if len(head) < 2 or len(tail) < 2:
             return
         if _numbers(arrow.get("AngularSize"))[:1] not in ([], [0.0]):
-            self.lose("curves and curved arrows")
+            self._keep(chemdraw_notes.arc_arrow(arrow, self._color(arrow), self.lose))
             return
         at_head, at_tail = arrow.get("ArrowheadHead"), arrow.get("ArrowheadTail")
         none = (None, "None", "Unspecified")
@@ -561,10 +513,33 @@ class _Reader:
                 self.lose("the style of some arrows")
             # a line's box runs from its head to its tail
             self._add_arrow(box[2:4], box[:2], styles.get(name, ArrowKind.PLAIN))
+        elif kind == "Symbol" and symbol in chemdraw_notes.LONE_PAIRS:
+            pass  # read by themselves: most are inside a molecule
         elif kind == "Symbol":
             self.lose("symbols such as lone pairs and charges drawn beside atoms")
         else:
             self.lose("lines and shapes")
+
+    def _lone_pairs(self) -> None:
+        """Lone pairs, on the atom each names, or else on the one it is beside."""
+        lengths = _numbers(self.root.get("BondLength")) or [BOND]
+        for graphic in self.root.iter("graphic"):
+            if graphic.get("SymbolType") not in chemdraw_notes.LONE_PAIRS:
+                continue
+            named = [self.ids.get(r.get("object", "")) for r in graphic.iter("represent")]
+            ends = _numbers(graphic.get("BoundingBox"))
+            if len(ends) < 4:
+                continue
+            middle = (ends[0] + ends[2]) / 2, -(ends[1] + ends[3]) / 2
+            aid = next((a for a in named if a is not None), None)
+            if aid is None:
+                aid = self.sketch.atom_at(*middle, within=lengths[0])
+            if aid is None:
+                self.lose("lone pairs beside no atom")
+                continue
+            atom = self.sketch.atoms[aid]
+            pair = LonePair(atom.x, atom.y, aid, color=self._color(graphic))
+            self._keep(pair.aimed(middle))
 
     def _brackets(self) -> None:
         kinds = {usage: kind for kind, usage in _USAGES.items()}
@@ -630,8 +605,11 @@ class _Reader:
             sketch.pluses[pid] = Plus(p.x / unit, p.y / unit)
         low, high = SIZE_LIMITS
         for nid, n in sketch.annotations.items():  # as large beside the bonds as it was
-            size = min(high, max(low, round(n.size * BOND / unit, 1)))
-            sketch.annotations[nid] = replace(n, x=n.x / unit, y=n.y / unit, size=size)
+            if isinstance(n, Text):
+                size = min(high, max(low, round(n.size * BOND / unit, 1)))
+                sketch.annotations[nid] = replace(n, x=n.x / unit, y=n.y / unit, size=size)
+            else:
+                sketch.annotations[nid] = n.mapped(lambda p: (p[0] / unit, p[1] / unit))
 
     def _abbreviate(self) -> None:
         """Atoms that only had a label (F3C, tBu) become the abbreviation it names."""

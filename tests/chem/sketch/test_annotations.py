@@ -24,7 +24,6 @@ import pytest
 from rdkit import Chem
 
 from chemsuite.chem.sketch import (
-    annotations,
     checks,
     chemdraw,
     convert,
@@ -277,4 +276,3 @@ def test_lines_and_colors_text_cannot_keep_are_named():
 def test_only_real_text_is_held():
     assert words("x").holds()
     assert not any(n.holds() for n in (words(" \n"), words("x", size=1000), words("x", align="up")))
-    assert set(annotations.KINDS.values()) == {Text}

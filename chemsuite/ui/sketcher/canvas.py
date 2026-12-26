@@ -31,7 +31,8 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QLineEdit, QToolTip, QWidget
 
-from chemsuite.chem.sketch import edits, render, stereo, valence
+from chemsuite.chem.sketch import attachments, edits, outline, render, stereo, valence
+from chemsuite.chem.sketch.annotations import Text
 from chemsuite.chem.sketch.edits import Change, History
 from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.sketcher import (
@@ -52,6 +53,7 @@ BOND_PX = 40.0
 #: How close (in bond lengths) the pointer must be to pick an atom or a bond.
 ATOM_PICK = 0.3
 BOND_PICK = 0.22
+NOTE_PICK = 0.16  # the lines of annotations
 OBJECT_PICK = 0.3  # reaction arrows and plus signs
 #: A press that moves less than this many pixels is a click.
 CLICK_SLOP = 4.0
@@ -173,7 +175,7 @@ class SketchCanvas(QWidget):
             self.history.discard(self._preview)
         self._preview = self.history.change(name)
         apply(self._preview)
-        self._preview.settle_sgroups()
+        self._preview.settle()
         self.recompute()
 
     @property
@@ -269,9 +271,12 @@ class SketchCanvas(QWidget):
         arrow = self.sketch.arrow_at(*p, within=OBJECT_PICK)
         if arrow is not None:
             return Hit("arrow", arrow)
-        for nid in reversed(self.sketch.annotations):  # the last drawn is on top
+        for nid, note in reversed(self.sketch.annotations.items()):  # the last drawn is on top
             x0, y0, x1, y1 = self.annotation_box(nid)
-            if x0 <= p[0] <= x1 and y0 <= p[1] <= y1:
+            if not isinstance(note, Text):  # beside its lines, not anywhere in its box
+                if outline.distance(note.outlines(), p) <= NOTE_PICK:
+                    return Hit("annotation", nid)
+            elif x0 <= p[0] <= x1 and y0 <= p[1] <= y1:
                 return Hit("annotation", nid)
         return NOTHING
 
@@ -283,13 +288,16 @@ class SketchCanvas(QWidget):
         """Where an annotation is on the canvas, whose letters are smaller beside the bonds than
         printed ones; in the drawing's lengths."""
         note = self.sketch.annotations[nid]
+        if not isinstance(note, Text):
+            return note.box()
         box = drawing.text_rect(drawing.Lettering(self.font()), note, self.label_px())
         x0, y0 = note.x + box.left() / self.scale, note.y - box.bottom() / self.scale
         return x0, y0, x0 + box.width() / self.scale, y0 + box.height() / self.scale
 
     def text_at(self, hit: Hit) -> int | None:
         """The text a hit is on, if it is on one."""
-        return hit.id if hit.kind == "annotation" else None
+        found = self.sketch.annotations.get(hit.id) if hit.kind == "annotation" else None
+        return hit.id if isinstance(found, Text) else None
 
     def finish_text(self) -> None:
         """Keep the text being typed, if any."""
@@ -626,6 +634,7 @@ class SketchCanvas(QWidget):
 
         def apply(ch: Change) -> str:
             problem = layout.clean(ch, atoms)
+            attachments.make_room(ch, self.report.hydrogens)
             if not problem and atoms is None and len(self.sketch.arrows) == 1:
                 unmoved.append(reaction.line_up(ch))
             return problem

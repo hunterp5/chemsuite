@@ -35,7 +35,7 @@ from chemsuite.chem.sketch import render
 from chemsuite.chem.sketch.model import ATOM_LIST, QUERY_ATOMS, RGROUP
 from chemsuite.ui.shell.look import error_color, warning_color
 from chemsuite.ui.shell.theme import is_dark
-from chemsuite.ui.sketcher import drawing
+from chemsuite.ui.sketcher import drawing, handles
 from chemsuite.ui.sketcher.tools import OBJECT_KINDS
 
 if TYPE_CHECKING:
@@ -107,6 +107,7 @@ def paint(canvas: SketchCanvas) -> None:
         p.setPen(QPen(warn, max(1.0, 0.03 * s), Qt.PenStyle.DotLine))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(mid, 0.42 * s, 0.42 * s)
+    handles.paint(canvas, p)
     canvas.tool.paint(canvas, p)
     p.end()
 
@@ -165,7 +166,10 @@ def _paint_highlights(canvas: SketchCanvas, p: QPainter, highlight: QColor) -> N
                 p.drawLine(canvas.to_screen(a), canvas.to_screen(b))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(color)
-        for nid in objects & set(canvas.sketch.annotations):
+        for nid, _color, line in canvas.scene.outlines:
+            if nid in objects:
+                p.strokePath(drawing.outline_path(canvas.to_screen, line), QPen(color, 0.2 * s))
+        for nid in {nid for nid, _note in canvas.scene.texts} & objects:
             x0, y0, x1, y1 = canvas.annotation_box(nid)
             around = QRectF(canvas.to_screen((x0, y1)), canvas.to_screen((x1, y0)))
             p.drawRoundedRect(around.adjusted(-3, -1, 3, 1), 4, 4)

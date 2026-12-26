@@ -148,6 +148,25 @@ def _text_tool(p: QPainter) -> None:
         p.drawLine(QPointF(*a), QPointF(*b))
 
 
+def _curved(half: bool) -> Callable[[QPainter], None]:
+    def draw(p: QPainter) -> None:
+        path = QPainterPath(QPointF(3.5, 15))
+        path.cubicTo(QPointF(4, 4), QPointF(15, 3), QPointF(16, 12))
+        p.drawPath(path)
+        p.setBrush(p.pen().color())
+        corners = [QPointF(16.2, 16), QPointF(18.2, 10.5), QPointF(16, 11.6)]
+        p.drawPolygon(QPolygonF(corners if half else [*corners, QPointF(13.6, 11)]))
+
+    return draw
+
+
+def _lone_pair(p: QPainter) -> None:
+    p.drawLine(QPointF(3, 17), QPointF(7.5, 12.5))
+    p.setBrush(p.pen().color())
+    for spot in (QPointF(10, 6.5), QPointF(14, 10.5)):
+        p.drawEllipse(spot, 1.1, 1.1)
+
+
 def label_font() -> QFont:
     font = QFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont))
     font.setPixelSize(LABEL_PX)
@@ -238,6 +257,11 @@ TOOLS: list[tuple[str, str, Callable[[QPainter], None], Callable[[], tools.Tool]
      tools.MapTool),
     ("text", "Text: click to write; over or under a reaction arrow, its conditions", _text_tool,
      annotation_tools.TextTool),
+    ("curved-arrow", "Curved arrow, two electrons: drag from a lone pair, bond or atom to where "
+     "they go", _curved(False), annotation_tools.CurvedArrowTool),
+    ("fishhook", "Fishhook arrow, one electron: drag from a bond or atom to where it goes",
+     _curved(True), lambda: annotation_tools.CurvedArrowTool(half=True)),
+    ("lone-pair", "Lone pair: click an atom", _lone_pair, annotation_tools.LonePairTool),
 ]  # fmt: skip
 
 
@@ -289,6 +313,8 @@ def tool_key(tool: tools.Tool) -> str:
         return f"template:{tool.template.name}"
     if isinstance(tool, tools.ChargeTool):
         return "plus" if tool.delta > 0 else "minus"
+    if isinstance(tool, annotation_tools.CurvedArrowTool):
+        return tool.name
     if isinstance(tool, tools.SelectTool):
         return "lasso" if tool.lasso else "select"
     return {
@@ -298,6 +324,7 @@ def tool_key(tool: tools.Tool) -> str:
         tools.PlusTool: "rxn-plus",
         tools.MapTool: "map",
         annotation_tools.TextTool: "text",
+        annotation_tools.LonePairTool: "lone-pair",
     }.get(type(tool), "")
 
 

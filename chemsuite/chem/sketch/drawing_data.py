@@ -34,7 +34,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 from rdkit import Chem
 
-from chemsuite.chem.sketch import annotations, convert, periodic_table, reaction, style
+from chemsuite.chem.sketch import annotations, attachments, convert, periodic_table, reaction, style
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     QUERY_ATOMS,
@@ -206,7 +206,8 @@ def _holds_together(sketch: Sketch) -> bool:
         if len(pair) != 2 or not pair <= atoms or pair in pairs:
             return False
         pairs.add(pair)
-    if not all(note.holds() for note in sketch.annotations.values()):
+    notes = sketch.annotations.values()
+    if not all(note.holds() for note in notes) or not attachments.together(sketch):
         return False
     painted = [*sketch.atoms.values(), *sketch.bonds.values(), *sketch.annotations.values()]
     if any(item.color and not style.is_color(item.color) for item in painted):

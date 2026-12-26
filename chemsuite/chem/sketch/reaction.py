@@ -46,7 +46,7 @@ from dataclasses import dataclass, field, replace
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
-from chemsuite.chem.sketch import convert, edits
+from chemsuite.chem.sketch import attachments, convert, edits
 from chemsuite.chem.sketch.annotations import CENTER, Text
 from chemsuite.chem.sketch.edits import Change
 from chemsuite.chem.sketch.model import Arrow, ArrowKind, Atom, Group, Plus, Sketch
@@ -153,6 +153,8 @@ def conditions(sketch: Sketch) -> tuple[list[int], list[int]]:
         raise ReactionError("The reaction arrow has no length.")
     sides: tuple[list[tuple[float, int]], list[tuple[float, int]]] = ([], [])
     for nid, note in sketch.annotations.items():
+        if not isinstance(note, Text):
+            continue
         a, b, c, d = note.box()
         x, y = (a + c) / 2 - x0, (b + d) / 2 - y0
         along = (x * (x1 - x0) + y * (y1 - y0)) / length
@@ -326,7 +328,8 @@ def _captions(sketch: Sketch, sides: Iterable[list[list[int]]], notes: set[int])
     """The text beside each component, under the component's first atom: it moves with it."""
     boxes = [(part[0], _extent(sketch, part)) for parts in sides for part in parts]
     out: dict[int, list[int]] = {}
-    for nid in sorted(notes):
+    attached = attachments.carried(sketch, sketch.atoms)
+    for nid in sorted(notes - attached):
         a, b, c, d = sketch.annotations[nid].box()
         gaps = [
             (math.hypot(max(x0 - c, a - x1, 0.0), max(y0 - d, b - y1, 0.0)), first)

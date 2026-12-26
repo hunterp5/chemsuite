@@ -18,14 +18,13 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from xml.etree import ElementTree as ET
 
 from rdkit import Chem
 
-from chemsuite.chem.sketch import cdx, render, valence
-from chemsuite.chem.sketch.annotations import BOLD, CENTER, ITALIC, SUB, SUPER, Text
+from chemsuite.chem.sketch import cdx, chemdraw_notes, render, valence
+from chemsuite.chem.sketch.chemdraw_notes import BOND, decimal, numbers
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     Arrow,
@@ -40,10 +39,7 @@ from chemsuite.chem.sketch.model import (
     parse_enhanced,
 )
 
-ChemDrawError = cdx.CdxError
-
 #: ACS Document 1996, ChemDraw's usual style: sizes in points, font 3 is Arial.
-BOND = 14.4
 STYLE = {
     "BondSpacing": "18", "BondLength": "14.4", "BoldWidth": "2", "LineWidth": "0.6",
     "MarginWidth": "1.6", "HashSpacing": "2.5", "ChainAngle": "120", "LabelFont": "3",
@@ -51,9 +47,6 @@ STYLE = {
     "CaptionFace": "0",
 }  # fmt: skip
 MARGIN = 54.0  # points from the page's corner to the drawing
-ASCENT = 0.93  # from the top of a line of text to its baseline, in text sizes
-#: ChemDraw's text faces for those of a run
-FACE_BITS = {BOLD: 1, ITALIC: 2, SUB: 32, SUPER: 64}
 _FORMULA = "96"  # a ChemDraw text face: digits in an atom label go below the line
 _DOCTYPE = (
     '<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM '
@@ -80,16 +73,6 @@ _COPOLYMERS = {"ALT": "CopolymerAlternating", "RAN": "CopolymerRandom", "BLO": "
 _PATTERNS = {"HT": "HeadToTail", "HH": "HeadToHead", "EU": "EitherUnknown"}
 
 
-def _numbers(text: str | None) -> list[float]:
-    try:
-        values = [float(v) for v in (text or "").split()]
-    except ValueError as err:
-        raise ChemDrawError("This ChemDraw file has a position that is not a number.") from err
-    if not all(math.isfinite(v) for v in values):
-        raise ChemDrawError("This ChemDraw file has a position that is not a number.")
-    return values
-
-
 # -- writing ----------------------------------------------------------------------------------
 
 
@@ -112,11 +95,6 @@ def write(sketch: Sketch) -> Written:
     return _Writer(sketch).write()
 
 
-def _number(value: float) -> str:
-    text = f"{value:.2f}".rstrip("0").rstrip(".")
-    return "0" if text in ("-0", "") else text
-
-
 class _Writer:
     def __init__(self, sketch: Sketch):
         self.sketch = sketch
@@ -137,7 +115,7 @@ class _Writer:
         return str(self.next)
 
     def at(self, x: float, y: float) -> str:
-        return f"{_number(x * BOND + self.dx)} {_number(self.dy - y * BOND)}"
+        return f"{decimal(x * BOND + self.dx)} {decimal(self.dy - y * BOND)}"
 
     def write(self) -> Written:
         root = ET.Element("CDXML", STYLE)
@@ -164,7 +142,7 @@ class _Writer:
         pluses = [self._plus(page, p) for p in self.sketch.pluses.values()]
         arrows = [self._arrow(page, a) for a in self.sketch.arrows.values()]
         for nid, note in self.sketch.annotations.items():
-            self._caption(page, nid, note)
+            chemdraw_notes.write(page, nid, note, self.at, self.colors)
         lost = self._brackets(page)
         if len(arrows) == 1:
             self._scheme(page, arrows, pluses)
@@ -232,7 +210,7 @@ class _Writer:
         """An atom's label. ChemDraw places it by its baseline, at the near edge of the letter
         that sits on the atom (about 3.6 by 3.9 points off for Arial 10)."""
         x, y = (float(v) for v in self.at(*atom.pos).split())
-        at = f"{_number(x + 3.6 if right else x - 3.6)} {_number(y + 3.9)}"
+        at = f"{decimal(x + 3.6 if right else x - 3.6)} {decimal(y + 3.9)}"
         side = "Right" if right else "Left"
         label = ET.SubElement(parent, "t", id=self.new(), p=at, LabelJustification=side)
         color = self.colors.get(atom.color, "0")
@@ -242,7 +220,7 @@ class _Writer:
         """Attachment point *number* beside *atom*."""
         point = self.new()
         x, y = (float(v) for v in self.at(*atom.pos).split())
-        ET.SubElement(fragment, "n", id=point, p=f"{_number(x - BOND)} {_number(y)}",
+        ET.SubElement(fragment, "n", id=point, p=f"{decimal(x - BOND)} {decimal(y)}",
                       NodeType="ExternalConnectionPoint",
                       ExternalConnectionNum=str(number))  # fmt: skip
         ET.SubElement(fragment, "b", id=self.new(), B=node.get("id", ""), E=point)
@@ -288,25 +266,9 @@ class _Writer:
 
     def _plus(self, page: ET.Element, plus: Plus) -> str:
         x, y = (float(v) for v in self.at(*plus.pos).split())
-        box = " ".join(map(_number, (x - 3.5, y - 3.5, x + 3.5, y + 3.5)))
+        box = " ".join(map(decimal, (x - 3.5, y - 3.5, x + 3.5, y + 3.5)))
         return ET.SubElement(page, "graphic", id=self.new(), BoundingBox=box,
                              GraphicType="Symbol", SymbolType="Plus").get("id", "")  # fmt: skip
-
-    def _caption(self, page: ET.Element, nid: int, note: Text) -> None:
-        """Text, placed by the baseline of its first line (CDX reference, 2D Position)."""
-        x0, y0, x1, y1 = note.box()
-        (left, top), (right, foot) = _numbers(self.at(x0, y1)), _numbers(self.at(x1, y0))
-        centered = note.align == CENTER
-        at = ((left + right) / 2 if centered else left, top + ASCENT * note.size)
-        caption = ET.SubElement(
-            page, "t", id=str(nid), p=" ".join(map(_number, at)),
-            BoundingBox=" ".join(map(_number, (left, top, right, foot))),
-            CaptionJustification="Center" if centered else "Left",
-        )  # fmt: skip
-        for text, faces in note.runs:
-            face = sum(bit for letter, bit in FACE_BITS.items() if letter in faces)
-            ET.SubElement(caption, "s", font="3", size=_number(note.size), face=str(face),
-                          color=self.colors.get(note.color, "0")).text = text  # fmt: skip
 
     def _arrow(self, page: ET.Element, arrow: Arrow) -> str:
         heads = {
@@ -319,8 +281,8 @@ class _Writer:
                                        "ArrowShaftSpacing": "500"},
         }[arrow.kind]  # fmt: skip
         head, tail = self.at(*arrow.head), self.at(*arrow.tail)
-        (hx, hy), (tx, ty) = _numbers(head), _numbers(tail)
-        box = " ".join(map(_number, (min(hx, tx), min(hy, ty) - 3, max(hx, tx), max(hy, ty) + 3)))
+        (hx, hy), (tx, ty) = numbers(head), numbers(tail)
+        box = " ".join(map(decimal, (min(hx, tx), min(hy, ty) - 3, max(hx, tx), max(hy, ty) + 3)))
         return ET.SubElement(
             page, "arrow", id=self.new(), BoundingBox=box, FillType="None", HeadSize="1000",
             ArrowheadCenterSize="875", ArrowheadWidth="250", Head3D=f"{head} 0",
@@ -349,11 +311,11 @@ class _Writer:
                 element.set("PolymerRepeatPattern", connect)
             crossed = sgroups.crossing(self.sketch, group)
             for k, (top, foot, _lip) in enumerate(sgroups.brackets(self.sketch, group)):
-                (x0, y0), (x1, y1) = _numbers(self.at(*top)), _numbers(self.at(*foot))
+                (x0, y0), (x1, y1) = numbers(self.at(*top)), numbers(self.at(*foot))
                 left = k == 0
                 box = (x0, y0, x1, y1) if left else (x1, y1, x0, y0)
                 graphic = ET.SubElement(page, "graphic", id=self.new(),
-                                        BoundingBox=" ".join(map(_number, box)),
+                                        BoundingBox=" ".join(map(decimal, box)),
                                         GraphicType="Bracket", BracketType="Square",
                                         BracketUsage=usage)  # fmt: skip
                 holder = ET.SubElement(element, "bracketattachment", id=self.new(),

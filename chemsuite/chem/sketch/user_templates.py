@@ -73,7 +73,7 @@ def of_drawing(sketch: Sketch, name: str, attach: int | None = None) -> Template
     if sketch.arrows or sketch.pluses:
         raise TemplateError("A template cannot be a reaction.")
     if sketch.annotations:
-        raise TemplateError("A template cannot hold text.")
+        raise TemplateError("A template cannot hold text, curved arrows or lone pairs.")
     bonds = [b for _, b in sorted(sketch.bonds.items())]
     if any(a.is_query or a.attach for a in atoms) or any(b.topology for b in bonds):
         raise TemplateError("A template cannot hold query features, R-groups or attachment points.")
