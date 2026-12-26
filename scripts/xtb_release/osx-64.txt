@@ -1,0 +1,20 @@
+# The conda-forge packages chemsuite's xtb archive for osx-64 is built from (scripts/build_xtb_release.py):
+# URL, SHA-256 and license. Solved 2026-12-26 with: conda create --dry-run -c conda-forge xtb=6.7.1
+https://conda.anaconda.org/conda-forge/osx-64/_openmp_mutex-4.5-8_kmp_llvm.conda 09ba32614a1512b729e3cb608b0714c24654f37b5d0f8239bdb77d7be0ede4f7 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/osx-64/cpcm-x-1.1.0-gfortran_h538282a_1.conda 4a6c4e6d086afbc206a68b634ea111ee81543526e67d5839a20748beb5d56a25 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/osx-64/dftd4-4.2.0-gfortran_h7141999_1.conda 63aac50eb4718cb7b35261c57284d4e9f1a4d2326c6fa944ad6009c690a0f191 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/osx-64/jonquil-0.3.2-gfortran_he40f8e4_0.conda 28145c045a374d30e0ed5d5000080db0887a300e195d9bf2eaf071846f111a5a Apache-2.0_OR_MIT
+https://conda.anaconda.org/conda-forge/osx-64/libblas-3.11.0-12_he492b99_openblas.conda 14825c7b54cba4e827ecf66661a5908aadd48cbd4c556a9f81cc86c17d0ae87c BSD-3-Clause
+https://conda.anaconda.org/conda-forge/osx-64/libgcc-16.2.0-h13771c8_10.conda 9e90ffdfd0c329cb4f3a4783cefba1c8ccb4e4b11008a359f152610e74188110 GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/osx-64/libgfortran-16.2.0-h7e5c614_10.conda 7957cbf31756068cd33a5da9758342ec1319f219579842270ea9be8b12080457 GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/osx-64/libgfortran5-16.2.0-h2539e6c_10.conda 8ae22325dbf49ad16eaae3d5d9e04df1375bcbda3042752a0320ea44e6d2405a GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/osx-64/liblapack-3.11.0-12_h859234e_openblas.conda 73e89e6ef5a682cb109d71e2506d9ee0adb3becf9862c5c6ad0ed8d886fce1b4 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/osx-64/libopenblas-0.3.34-openmp_h5c7ac21_1.conda 0c12ff69cf8e62948ffdf92845cf61119a19f5d78dca44deb5d4e4c441383d55 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/osx-64/llvm-openmp-23.1.7-h6158462_0.conda 127c799086f485fb6d742cd15d6c0645b490d5ceb49da0a007a6822578f38fc1 Apache-2.0_WITH_LLVM-exception
+https://conda.anaconda.org/conda-forge/osx-64/mctc-lib-0.5.2-gfortran_h160aa53_0.conda 87b5720db38338d0a11902c59b3145eca7063a1e3192f78d56cc8b033860f3d3 Apache-2.0
+https://conda.anaconda.org/conda-forge/osx-64/multicharge-0.5.0-gfortran_h7141999_2.conda e45fe85278166e0cb734d2f8b44ab2727f5e3645dd02d8da0b8a85012a17647a Apache-2.0
+https://conda.anaconda.org/conda-forge/osx-64/numsa-0.2.0-gfortran_he40f8e4_2.conda b501f7d7a331bd98947c2c330878b51e3f6316a2ce5e6f80c37a81cbd5e34d38 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/osx-64/simple-dftd3-1.4.0-gfortran_h160aa53_1.conda 0af56c6d5e78cfe044678eae3e76befeb14931e383059fd19cbbe7a20e48cb87 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/osx-64/tblite-0.6.0-gfortran_h7141999_0.conda 0b3ed17d705ff18d0f3bd30da243311d875ff8580ed3746f45f363aa6b1e3e4c LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/osx-64/toml-f-0.5.2-gfortran_he40f8e4_0.conda 6d198b55a94f30783ff6d269f9f3e611de98b563a81614378e3d119221937325 Apache-2.0_OR_MIT
+https://conda.anaconda.org/conda-forge/osx-64/xtb-6.7.1-gfortran_h7141999_5.conda 2945f0ffa63ad5369ac7e32449c9e195b4204c9a2f57557a174f187d1f4ad2fa LGPL-3.0-or-later

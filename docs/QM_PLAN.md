@@ -130,9 +130,10 @@ Four details that are not obvious and are the reason the driver is its own code 
   molecules in parallel itself and a thread count that varies by machine is a number that varies by
   machine.
 
-**`install.ARCHIVES` is deliberately unpinned.** Every platform's `sha256` is `""` and `archive()`
-refuses with a message telling the chemist to install xtb themselves, so an unpinned download cannot
-happen. The digests are filled when the `qm-xtb-1` release is cut from the build X0 measures.
+**`install.ARCHIVES` pins only builds that were run.** The `qm-xtb-1` release (2026-12-26) has
+macOS's two; `scripts/build_xtb_release.py` builds them from conda-forge's packages. Windows' and
+Linux's `sha256` is still `""`, and `archive()` refuses there with a message telling the chemist to
+install xtb themselves, so an unpinned download cannot happen.
 
 ## What X0 measured, and what it still owes
 
@@ -148,8 +149,8 @@ drug-sized optimization inside a second (in the SCF or the optimizer's own step;
 6.7.1 does all of them; single points are fine on both. `install.VERSION` already reads `6.7.1`,
 and the pin is not to be moved to a newer release without running the benchmark again.
 
-Still owed: **the PC's half of gate 4** (the same 50 ligands, compared across machines), and the
-`qm-xtb-1` release with the digests in `install.ARCHIVES`, cut from 6.7.1.
+Still owed: **the PC's half of gate 4** (the same 50 ligands, compared across machines), and
+Windows' and Linux's archives in the `qm-xtb-1` release, once each has been run.
 
 Benchmark set: **LigBoundConf 2.0** (the set the StrainRelief paper used), fetched into git-ignored
 `samples/qm/`, never committed. Its Hugging Face card states **Apache-2.0**, which is the first

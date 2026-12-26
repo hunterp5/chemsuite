@@ -110,9 +110,12 @@ to look at by hand is under "Owed by hand".
   together, as `tests/core/test_suite.py` requires. `config.program` looks in Settings, then
   chemsuite's downloaded copy, then `PATH` — the last is how `scripts/review/qm_bench.py` finds the
   xtb it measures.
-- **`install.ARCHIVES` is deliberately unpinned:** every platform's `sha256` is `""` and
-  `archive()` refuses, so no unpinned download can happen. The digests are filled when the
-  `qm-xtb-1` release is cut from **6.7.1**. The release does not exist yet.
+- **The `qm-xtb-1` release is out (2026-12-26) with the two macOS archives of 6.7.1**, pinned in
+  `install.ARCHIVES` and built by `scripts/build_xtb_release.py`. **Owed: Windows and Linux.** The
+  script builds theirs, but nobody has run them, so they are not uploaded and Download… says "not
+  published yet" there. On each machine: build, unpack, optimize a dozen drug-sized ligands against
+  the Mac's energies, then upload and pin. Before Windows': check that Microsoft's terms allow
+  passing on the `VCRUNTIME140.dll` its OpenBLAS needs. The Intel archive ran only under Rosetta.
 - **Owed on the PC — the only measurement X0 is still missing:** gate 4's other half. With xtb 6.7.1
   on `PATH` and the set fetched there, run
   `python scripts/review/qm_bench.py repeat samples/qm/ligboundconf/ligboundconf_2_raw.sdf samples/qm --limit 50`
@@ -139,8 +142,7 @@ to look at by hand is under "Owed by hand".
   Rescore with MM/GBSA on a prepared protein: panel, tooltip, clipboard and Copy to Table.
 - **Ligand Strain (X1):** measure a run's poses with xtb 6.7.1 on `PATH` — the column, the tooltip,
   the clipboard, a cancel partway (the finished poses stay), and save/reopen. Then Settings ▸
-  External: Test with no path, with one, and Download… while nothing is pinned (it must report
-  "not published yet" and fetch nothing). Only the tests have seen these so far.
+  External: Test with no path and with one, and Download….
 - **Ligand Strain in the table (X2):** measured ([docs/qm/x2-review.md](docs/qm/x2-review.md)) and run
   offscreen with the real xtb. Left to look at: the optional Moved/Settled columns, a cancel by hand,
   and the dialog's refusal with xtb's path cleared.

@@ -109,7 +109,7 @@ class XtbRow(ToolsPage):
     def download_xtb(self) -> None:
         """Ask, then fetch xtb into the cache and set its path.
 
-        While no ``qm-xtb-1`` release has been cut the archive is unpinned, and
+        Where the ``qm-xtb-1`` release has no build (Windows and Linux) nothing is pinned, and
         :func:`~chemsuite.chem.qm.install.archive` refuses by name rather than fetching
         anything whose digest is not known. That refusal is what this reports.
         """

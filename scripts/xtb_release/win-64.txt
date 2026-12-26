@@ -1,0 +1,25 @@
+# The conda-forge packages chemsuite's xtb archive for win-64 is built from (scripts/build_xtb_release.py):
+# URL, SHA-256 and license. Solved 2026-12-26 with: conda create --dry-run -c conda-forge xtb=6.7.1 'libblas=*=*openblas'
+https://conda.anaconda.org/conda-forge/win-64/_openmp_mutex-4.5-20_gnu.conda 8a1cee28bd0ee7451ada1cd50b64720e57e17ff994fc62dd8329bef570d382e4 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/win-64/cpcm-x-1.1.0-gfortran_hca11032_1.conda 2e6788bcbaf3157be285b39d9d4795d5d09f98b0aec6ff885e9b03c6b82ea895 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/win-64/dftd4-4.2.0-gfortran_hca11032_1.conda a5192a616cb1c6d09e58a9e939c33eaeb34ff8bda74f540e39d0c495f926bb26 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/win-64/jonquil-0.3.2-gfortran_hee28707_0.conda 544bd7cc704491bd45868dac59565ad5602f2d53329b97f0484e509029900ab6 Apache-2.0_OR_MIT
+https://conda.anaconda.org/conda-forge/win-64/libblas-3.11.0-12_h0adab6e_openblas.conda e019adbf481a7b84de39b535a9dd4beafcb2afad772a5f34d7bf6b360d90e9ee BSD-3-Clause
+https://conda.anaconda.org/conda-forge/win-64/libgcc-16.2.0-h110b43a_10.conda cd2bcb9da5c9e96a50df0c2d2b6da98139ba723e11d095da91822458b5e8e942 GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/win-64/libgfortran-16.2.0-h719f0c7_10.conda 58d1aa0d2fafccd181220a2857d892fe03931183116172664c421d499f120a34 GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/win-64/libgfortran5-16.2.0-h7c9de5e_10.conda 1db15e974141402e39891638a27972ca3119f34bb09b82e93212ab219952699a GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/win-64/libgomp-16.2.0-h8ee18e1_10.conda 065d3299166a7556071ff1fcdc89cdeb6930682d8c196c99337d2ba81030f072 GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/win-64/liblapack-3.11.0-12_hd232482_openblas.conda 2cd61d177472f91a50087c07a44609086fc3aa5f18b7b4c49f3bb487117fa2b9 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/win-64/libopenblas-0.3.34-pthreads_h952cde7_2.conda 138056f68cf8f92cb1830fe1ed950d70856cc840f5f4b2569f9e849cb109bf7e BSD-3-Clause
+https://conda.anaconda.org/conda-forge/win-64/libwinpthread-12.0.0.r688.g6b2176247.1-h57928b3_0.conda bab5558663cb0e964988b859abd69d0f2380b6ea9f140495ab543e51af13635d MIT
+https://conda.anaconda.org/conda-forge/win-64/mctc-lib-0.5.2-gfortran_hee28707_0.conda 38e0ec93423d211d9cff9cf6832bd2b79172805bd27a59da599d3fe8df74b02d Apache-2.0
+https://conda.anaconda.org/conda-forge/win-64/multicharge-0.5.0-gfortran_hca11032_2.conda f207d89838480e32e47197533e5f8cc9306b2eb93962a053755a6736afe30f3b Apache-2.0
+https://conda.anaconda.org/conda-forge/win-64/numsa-0.2.0-gfortran_hee28707_2.conda e8ccd69b93b0d73d87983813cd158273e8cdd5f72918590fa7cebf0f860a5534 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/win-64/simple-dftd3-1.4.0-gfortran_hee28707_1.conda af232186e15e31c405f860955eaf7f752f9bff24df6a507a7ba8a391419507f1 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/win-64/tblite-0.6.0-gfortran_hca11032_0.conda f65b1302b7f98cb0200157f6e4eee8bd024b7f3c42d45057a37d1aad58482905 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/win-64/toml-f-0.5.2-gfortran_hee28707_0.conda 3516b3ec07c7ec1d41e020c6451b7c42f474f439547892b12872c2b6632ff2e6 Apache-2.0_OR_MIT
+https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.28000.0-h57928b3_0.conda 46c94185993682f9173d51757b10e4d1856b5c32bc9e4fc77f6be5bba9a14e77 LicenseRef-MicrosoftWindowsSDK10
+https://conda.anaconda.org/conda-forge/win-64/vc-14.5-h17caf24_46.conda 791a1c2304b9bf130e83e9a2bf623271453d4d1ad3add64aeef573cca9664245 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda 8291fefd950b3cab8770327ce3db243bb9c6cbe9a4fb9e635dd260bb2bb514d7 LicenseRef-MicrosoftVisualCpp2015-2022Runtime
+https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda a4f93f374563607c7411bd1538e49bcfee42f82fb07bfd7891cb692937aafff8 LicenseRef-MicrosoftVisualCpp2015-2022Runtime
+https://conda.anaconda.org/conda-forge/win-64/xtb-6.7.1-gfortran_hca11032_5.conda a00b7ab9b5eea26780ba16a2fe54c525b23ef118ccd331ab4ed772f22fa4ffec LGPL-3.0-or-later

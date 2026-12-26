@@ -150,4 +150,5 @@ after the run was measured, the unmeasured poses stayed blank, and no affinity o
 - **The PC's half of gate 4**, from X0, unchanged.
 - **The `qm-xtb-1` release and the digests in `install.ARCHIVES`**, cut from 6.7.1. Until then
   every platform is unpinned, `archive()` refuses by name, and Download… reports that refusal
-  rather than fetching anything whose digest is not known.
+  rather than fetching anything whose digest is not known. **Done for macOS on 2026-12-26**;
+  Windows and Linux are still owed.

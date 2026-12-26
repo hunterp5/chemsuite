@@ -475,15 +475,16 @@ def test_both_applications_offer_xtbs_row_and_its_download(qtbot) -> None:
     assert folders[0] == folders[1], "one download serves both applications"
 
 
-def test_the_xtb_download_refuses_while_no_build_is_pinned(qtbot) -> None:
-    """Every platform's digest is still "", so nothing unpinned can be fetched: the button says
-    so instead of downloading (``docs/qm/x1-review.md``)."""
+def test_the_xtb_download_refuses_where_no_build_is_pinned(qtbot, monkeypatch) -> None:
+    """A platform whose build nobody has run has no digest, so nothing unpinned can be fetched: the
+    button says so instead of downloading (``docs/qm/x1-review.md``)."""
     from chemsuite.apps.viewer.ui.external import ViewerTools
     from chemsuite.chem.qm import install
     from chemsuite.core import suite
     from chemsuite.ui.shell.settings_dialog import SettingsDialog
 
-    assert not any(archive.pinned for archive in install.ARCHIVES.values())
+    unpinned = {key: install.Archive(a.name, 0, "") for key, a in install.ARCHIVES.items()}
+    monkeypatch.setattr(install, "ARCHIVES", unpinned)
     dialog = SettingsDialog(app=suite.VIEWER, tools=ViewerTools)
     qtbot.addWidget(dialog)
     tools = dialog.tools

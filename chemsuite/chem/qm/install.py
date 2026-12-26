@@ -87,12 +87,21 @@ class Archive:
         return bool(self.sha256)
 
 
-#: ``(sys.platform, machine)`` → the archive to fetch. The digests are filled from the release
-#: ``docs/qm/x0-review.md`` measured; until then every platform is unpinned and the download is
-#: refused with a message saying so.
+#: ``(sys.platform, machine)`` → the archive to fetch. ``scripts/build_xtb_release.py`` builds
+#: the archives and prints their sizes and digests. It builds Windows' and Linux's too, but nobody
+#: has run those, so they are not in the release and stay unpinned: the download is refused there
+#: with a message saying so.
 ARCHIVES: dict[tuple[str, str], Archive] = {
-    ("darwin", "arm64"): Archive(f"xtb-{VERSION}-macos-arm64.tar.gz", 0, ""),
-    ("darwin", "amd64"): Archive(f"xtb-{VERSION}-macos-x86_64.tar.gz", 0, ""),
+    ("darwin", "arm64"): Archive(
+        f"xtb-{VERSION}-macos-arm64.tar.gz",
+        21_044_371,
+        "4cde0f14a5fae8aae42149213ec420b08b3e02bf44c68c118bcca27e41ee7811",
+    ),
+    ("darwin", "amd64"): Archive(
+        f"xtb-{VERSION}-macos-x86_64.tar.gz",
+        45_643_858,
+        "1c8978a6ce13de784fbe833d2ab118ded1192cce95f57843241d3038c47e44d0",
+    ),
     ("linux", "amd64"): Archive(f"xtb-{VERSION}-linux-x86_64.tar.gz", 0, ""),
     ("linux", "arm64"): Archive(f"xtb-{VERSION}-linux-aarch64.tar.gz", 0, ""),
     ("win32", "amd64"): Archive(f"xtb-{VERSION}-windows-x86_64.tar.gz", 0, ""),
@@ -217,11 +226,11 @@ def _verify(path: Path, wanted: Archive, cancel: CancelToken | None) -> None:
 def _unpack(held: Path, folder: Path) -> Path:
     """Unpack the checked archive into *folder*, flattening its one top-level directory.
 
-    The archive holds ``xtb-<version>/bin/xtb`` and ``xtb-<version>/share/xtb/…``; what is wanted
-    is ``bin`` and ``share`` directly inside *folder*, so that :func:`.program.beside` finds the
-    parameters from the binary. ``filter="data"`` refuses a member that would write outside the
-    folder it is unpacked into — the digest has already been checked, so this is only the second
-    lock on the same door.
+    The archive holds ``xtb-<version>/bin/xtb``, its libraries in ``lib`` (on Windows they are in
+    ``bin``) and ``share/xtb/…``; what is wanted is those three directly inside *folder*, so that
+    xtb finds its libraries and :func:`.program.beside` the parameters from the binary.
+    ``filter="data"`` refuses a member that would write outside the folder it is unpacked into —
+    the digest has already been checked, so this is only the second lock on the same door.
     """
     into = folder / "unpacking"
     if into.exists():
@@ -244,10 +253,14 @@ def _unpack(held: Path, folder: Path) -> Path:
 
 
 def _move(into: Path, folder: Path) -> None:
-    """Move ``bin`` and ``share`` out of the archive's top-level directory into *folder*."""
+    """Move the archive's folders out of its top-level directory into *folder*.
+
+    ``bin`` goes last: :func:`installed` looks for the binary, so a move broken off halfway is not
+    taken for an xtb that is ready.
+    """
     roots = [child for child in into.iterdir() if child.is_dir()]
     top = roots[0] if len(roots) == 1 and not (into / "bin").is_dir() else into
-    for name in ("bin", "share"):
+    for name in ("lib", "share", "bin"):
         source = top / name
         if not source.is_dir():
             continue

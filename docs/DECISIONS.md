@@ -76,8 +76,9 @@ version, the upstream tag and where its corresponding source is go in the folder
 `apps/viewer/dock/bin` does for Vina. **Nothing of xtb ships in the installer**: it is downloaded on
 request from a release of chemsuite's own, pinned by SHA-256, or pointed at in Settings ▸ External —
 upstream publishes no macOS binary at all, and a bundle would cost tens of MB per platform against
-the size check in `ROADMAP.md` §1. Until that release is cut, every platform in
-`install.ARCHIVES` is unpinned and the download refuses, so an unpinned download cannot happen.
+the size check in `ROADMAP.md` §1. The release holds conda-forge's own
+files, and only for a platform whose build has been run (macOS so far): any other is unpinned in
+`install.ARCHIVES` and the download refuses.
 Cite Bannwarth, Ehlert & Grimme (*JCTC* 2019, 15, 1652) and, for GFN-FF, Spicher & Grimme
 (*Angew. Chem. Int. Ed.* 2020, 59, 15665). **It is a semi-empirical layer, not a QM stack**: no DFT,
 no basis sets, no Gaussian, GAMESS or ORCA, and pyscf stays the build-time WSL script `MD_PLAN.md`

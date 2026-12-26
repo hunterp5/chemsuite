@@ -1,0 +1,20 @@
+# The conda-forge packages chemsuite's xtb archive for linux-aarch64 is built from (scripts/build_xtb_release.py):
+# URL, SHA-256 and license. Solved 2026-12-26 with: conda create --dry-run -c conda-forge xtb=6.7.1
+https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda a2527b1d81792a0ccd2c05850960df119c2b6d8f5fdec97f2db7d25dc23b1068 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/linux-aarch64/cpcm-x-1.1.0-gfortran_hcd2ce30_1.conda 93ca818527b07a3dc40099f383c3acbc730925eb624a55f6a749e5db47dce0ae LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/linux-aarch64/dftd4-4.2.0-gfortran_hcd2ce30_1.conda d9b31b3da333a242c810720518c9584d25bd74b8185b9810eebaac73bb65f8d5 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/linux-aarch64/jonquil-0.3.2-gfortran_h3c8294e_0.conda 3f121b4b91a62d87c06aa475ca1e1ff40cbcf899e896eead03aa4e79c2dddefc Apache-2.0_OR_MIT
+https://conda.anaconda.org/conda-forge/linux-aarch64/libblas-3.11.0-12_haddc8a3_openblas.conda f31b1191a08776fb8980730dbafbda04f8232b0bb0d7900dd88f27a3348828c3 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/linux-aarch64/libgcc-16.2.0-h205dda4_10.conda 38a4745c743e4bb6b3bf2aaa8f9945674326389199f51c15d1ee870ea9efc1a3 GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/linux-aarch64/libgfortran-16.2.0-he9431aa_10.conda d9cbd9220872f4d853876220345f72834fdd3c676771c1731e4534c598fa12af GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/linux-aarch64/libgfortran5-16.2.0-hc864f27_10.conda 27317b820721186eb7909c0bce3ad9c4af01579a5bde683709201cfed9d0eabe GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/linux-aarch64/libgomp-16.2.0-h8acb6b2_10.conda c10c513e44fd295b05f2f5528aa2b9beb564ecf377823f8cbde475e30447f590 GPL-3.0-only_WITH_GCC-exception-3.1
+https://conda.anaconda.org/conda-forge/linux-aarch64/liblapack-3.11.0-12_h88aeb00_openblas.conda 26e4c57b1aa5023f4b48f43f817c18e206cecf20dc319c06ff2c4e1bd99c13c2 BSD-3-Clause
+https://conda.anaconda.org/conda-forge/linux-aarch64/libopenblas-0.3.34-pthreads_h4148b7d_2.conda afa7b72bf42a8f02298f2688c07413a93614897fbf5c0f55c9326f61da02ad9a BSD-3-Clause
+https://conda.anaconda.org/conda-forge/linux-aarch64/mctc-lib-0.5.2-gfortran_h3c8294e_0.conda 1071e4e81778649ad05bb2b1c64ed834c6babd790e8ae76ac1c65e18820056f7 Apache-2.0
+https://conda.anaconda.org/conda-forge/linux-aarch64/multicharge-0.5.0-gfortran_hcd2ce30_2.conda 3a2f80cd9c19635f8f343f6b69587d307a6bf62e86612e80ff525772a98cce57 Apache-2.0
+https://conda.anaconda.org/conda-forge/linux-aarch64/numsa-0.2.0-gfortran_h3c8294e_2.conda 1ea311f8dfdd2e245ab790bef7401d1a02031f001c9cbed7492f67f1ce2c6206 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/linux-aarch64/simple-dftd3-1.4.0-gfortran_h3c8294e_1.conda 756dffce95fe164c2c64495a1f02aa983d32f9805ad157a1afc942f76391e80e LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/linux-aarch64/tblite-0.6.0-gfortran_hcd2ce30_0.conda abd130adc8b3971359f6b6bf5b43cecb6080e0d8941bc3d2a998f061c342a496 LGPL-3.0-or-later
+https://conda.anaconda.org/conda-forge/linux-aarch64/toml-f-0.5.2-gfortran_h3c8294e_0.conda ac1785dbeef40bb79e6ca6975db982b37165888aeae5c5f122707f79d245f8a2 Apache-2.0_OR_MIT
+https://conda.anaconda.org/conda-forge/linux-aarch64/xtb-6.7.1-gfortran_hcd2ce30_5.conda 9250f0d4996ce2df63d3bf6ee90554f26de6b96d3fb12863cb7f5fdc5068073b LGPL-3.0-or-later

@@ -186,7 +186,7 @@ measured and ships nothing, which closes the layer.
   refused by name. Two things came out of running the real binary: a failure that was really a
   non-convergence used to report a Fortran backtrace, and **xtb 6.8.0's macOS build cannot optimize
   a drug-sized molecule at all** (6.7.1 does; the pin stays there). Owed by hand: the PC's half of
-  gate 4, and the `qm-xtb-1` release.
+  gate 4, and Windows' and Linux's archives in the `qm-xtb-1` release (macOS's are out).
 - **X1 is done: Simulation ▸ Ligand Strain…, measured on 2026-12-24**
   ([qm/x1-review.md](qm/x1-review.md)). A Strain column per pose in the Poses pane, xtb's row in
   Settings ▸ External with Download… and a warning on the build the review found broken. Its one

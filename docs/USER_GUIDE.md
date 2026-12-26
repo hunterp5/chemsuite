@@ -4436,7 +4436,8 @@ is turned away with a line pointing at **Structure ▸ Prepare…**.
 - **Box ▸ Around** is where the search box comes from: the **Ligand** the viewer has active,
   the **Selection** there, a **Pocket** found in the protein, the whole **Protein**, or **Typed**
   numbers of your own. **Padding** is the room left around those atoms. The center and size are
-  shown either way, in ångströms.
+  shown either way, in ångströms. The dialog is not modal, so the ligand can be focused or the
+  atoms selected while it is open: the box follows what the viewer shows.
   - **Pocket** lists what **Structure ▸ Find Pockets…** found in the chosen protein, best first,
     and puts the box around that pocket's alpha spheres, which fill it, rather than around the
     atoms lining it. It is offered only for a protein that has been searched and not edited since
@@ -4672,7 +4673,9 @@ download and the cache folder, so xtb fetched in one is xtb in the other:
 
 - **xtb** — the binary. Its path, or just `xtb` if it is on your `PATH`. A build from
   conda-forge (`conda install -c conda-forge xtb`) or a package manager works; so does the one
-  **Download…** fetches, which is kept in chemsuite's own cache and pinned by SHA-256.
+  **Download…** fetches, which is kept in chemsuite's own cache and pinned by SHA-256. Download…
+  has xtb for macOS only so far (21 MB on Apple silicon, 46 MB on Intel); on Windows and Linux it
+  says that the build is not published yet, and xtb has to be installed and its path set here.
 - **Test** starts it and reports the build it is (`xtb 6.7.1`). **It also warns about a build
   chemsuite has measured and found broken**: xtb **6.8.0 on macOS** fails every drug-sized
   geometry optimization within a second, where 6.7.1 does all of them, so strain does not work

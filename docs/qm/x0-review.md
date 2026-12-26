@@ -301,7 +301,9 @@ Written down because each was a real choice and each is cheap to re-litigate lat
   `samples/qm/`).
 - **The `qm-xtb-1` release and the digests in `install.ARCHIVES`**, cut from **6.7.1** and not from
   the current release. Every platform's `sha256` is still `""` and `archive()` refuses until they
-  are filled, so nothing unpinned can be downloaded meanwhile.
+  are filled, so nothing unpinned can be downloaded meanwhile. **Done for macOS on 2026-12-26**:
+  the Apple silicon archive is the builds measured here, and on 12 ligands of 45 to 64 atoms the
+  Intel one (under Rosetta) agreed with it to 0.001 kcal/mol. Windows and Linux are still owed.
 - **Nothing else.** The gates are measured; X1 starts when they are approved.
 
 ## Decided on this review (2026-12-24)

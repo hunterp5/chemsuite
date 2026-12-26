@@ -28,10 +28,12 @@ from chemsuite.chem.qm.errors import NotInstalled, QmError
 
 
 def built(folder: Path, *, binary: str = "bin/xtb", top: str = "xtb-6.7.1") -> Path:
-    """An archive shaped like the release's: a top folder holding ``bin`` and ``share``."""
+    """An archive shaped like the release's: a top folder of ``bin``, ``lib`` and ``share``."""
     tree = folder / "tree" / top
     (tree / Path(binary).parent).mkdir(parents=True, exist_ok=True)
     (tree / binary).write_text("#!/bin/sh\necho xtb version 6.7.1\n")
+    (tree / "lib").mkdir()
+    (tree / "lib" / "libxtb.6.dylib").write_text("library")
     (tree / "share" / "xtb").mkdir(parents=True, exist_ok=True)
     (tree / "share" / "xtb" / "param_gfn2-xtb.txt").write_text("parameters")
     archive = folder / "xtb.tar.gz"
@@ -50,13 +52,16 @@ def pin(monkeypatch, archive: Path, key=("darwin", "arm64")) -> install.Archive:
     return entry
 
 
-def test_nothing_is_pinned_yet_so_nothing_can_be_downloaded() -> None:
-    """The release is not cut; until its digests are here, every platform refuses by design."""
-    assert install.ARCHIVES, "the platforms are still listed"
-    assert not any(entry.pinned for entry in install.ARCHIVES.values())
-    for key in install.ARCHIVES:
-        with pytest.raises(NotInstalled, match="not published yet"):
-            install.archive(key)
+def test_only_the_builds_that_were_run_can_be_downloaded() -> None:
+    """Windows' and Linux's have not been, so they refuse by design until they are."""
+    for key, entry in install.ARCHIVES.items():
+        if key[0] == "darwin":
+            assert install.archive(key) is entry
+            assert len(entry.sha256) == 64
+            assert install.megabytes(entry) > 0
+        else:
+            with pytest.raises(NotInstalled, match="not published yet"):
+                install.archive(key)
 
 
 def test_an_unknown_machine_says_which_one() -> None:
@@ -80,6 +85,7 @@ def test_a_checked_archive_is_unpacked_and_runnable(tmp_path, monkeypatch) -> No
     binary = install.install(archive, folder)
     assert binary == folder / "bin" / program.BINARY
     assert binary.is_file()
+    assert (folder / "lib" / "libxtb.6.dylib").is_file(), "xtb does not start without it"
     assert (folder / "share" / "xtb" / "param_gfn2-xtb.txt").is_file()
     if os.name != "nt":
         assert os.access(binary, os.X_OK), "a tarball can lose the permission on the way through"
