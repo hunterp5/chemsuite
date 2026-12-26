@@ -56,6 +56,7 @@ from .scale_controls import RangeEdit, gradient_icon, side_by_side
 from .series_controls import can_shape, make_series_controls
 from .spec import BARRED, DOSE, HEATMAP, LOG_AXES, OBSPRED, SET_AXES, SHARED_Y, PlotSpec
 from .split_controls import can_split, make_split_controls
+from .template_button import TemplateButton
 
 NONE = "(none)"
 KINDS = {
@@ -242,6 +243,8 @@ class PlotControls(QObject):
             self.aggregate,
             chars=16,
         )
+        self.template = TemplateButton(self)
+        form.addRow("Template:", self.template)
         form.addRow("Plot:", self.kind)
         form.addRow("Title:", self.plot_title)
         self.labels: dict[QWidget, QLabel] = {}

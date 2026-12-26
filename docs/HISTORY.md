@@ -2715,10 +2715,18 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    pan step takes 15 ms with shapes, 25 ms with 5,000 means and up to 27 ms with two axes (Mac).
    Not built: error bars on MedChem and Observed vs Predicted, SEM or CI on the Bar Chart,
    asymmetric bars, a log scale on one Y axis only, and colors or shapes picked by hand.
-7. **The rest of the shared settings**: point labels from a column, placed without overlap;
-   reference lines and bands with text notes, and a confidence band on fits; axis control
-   (fixed range, reversed, number format); export to PDF with size and DPI, and copy to the
-   clipboard; saved plot templates (from §5).
+7. ✅ **The rest of the shared settings** (done 2026-12-25): the range, direction and number format of
+   each axis (`apps/table/plotdata/axis_range.py`); reference lines and bands with notes
+   (`apps/table/plots/references.py`) and the 95% confidence band of a fit
+   (`apps/table/statistics/fit_band.py`); points labeled from a column, up to 300, never over each
+   other or a point (`apps/table/plotdata/label_places.py`); export at a chosen size and resolution
+   as PNG, TIFF, SVG or PDF, and Copy (`apps/table/plots/export.py`); templates of a plot's settings,
+   columns matched by name (`apps/table/plotdata/templates.py`). pyqtgraph's pens keep their width
+   in pixels, so a large picture widens them as it draws. At 50,000 points a pan step takes 14 ms
+   with labels (Mac), and placing them about 110 ms once the plot is still. Not built: dragging
+   reference lines, sloped lines, free text and arrows, prediction bands, labels on 3D plots, tick
+   spacing by hand, export at another shape than the plot's, sharing templates as files, and a
+   default template.
 8. **The high-value kinds**: points over the Box Plot (violin, strip, swarm); the scatter
    matrix as a kind (`apps/table/plots/pair_scatter.py` exists, not offered as one); parallel
    coordinates, brushed and selectable.

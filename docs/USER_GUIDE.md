@@ -1596,6 +1596,17 @@ popup:
   cover the plot). Hover still works.
 - The card settings are saved with the plot.
 
+**Template**, at the top of the popup, keeps a plot's settings for other plots and documents.
+**Save as Template…** saves them under a name; choose the name in the menu to apply it. **Rename…** and
+**Delete…** ask which template. Saving under a name that exists replaces that template.
+
+- Templates are yours, not the document's: every table you open on this computer offers them.
+- Columns are matched by name. Where the table has no such column, or one of the wrong type, the plot
+  keeps its own column, and with it that axis's title, log scale, range and reference lines, or the
+  color or size range.
+- The plot's name, its card settings, the direction you look at a 3D plot from and the map of a GTM
+  Landscape are not part of a template.
+
 ### Working with a plot
 
 The toolbar in the plot's header has six buttons:
