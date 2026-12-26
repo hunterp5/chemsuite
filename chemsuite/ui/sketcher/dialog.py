@@ -119,11 +119,12 @@ class SketcherDialog(QDialog):
         grid.setRowStretch(1, 1)
         layout.addLayout(grid, 1)
         layout.addWidget(self.info)
-        self.resize(760, 560)
+        self.resize(760, 600)
 
         self.toolbar.picked.connect(self.canvas.set_tool)
         self.toolbar.library_requested.connect(self.open_library)
         self.canvas.library_requested.connect(self.open_library)
+        self.toolbar.elements_requested.connect(self.open_elements)
         self.canvas.shortcuts_requested.connect(self.open_shortcuts)
         self.canvas.tool_changed.connect(lambda _n: self.toolbar.show_tool(self.canvas.tool))
         self.canvas.changed.connect(self._update)
@@ -148,6 +149,19 @@ class SketcherDialog(QDialog):
         window.chosen.connect(
             lambda name: self.canvas.set_tool(TemplateTool(library.template(name)))
         )
+        window.rejected.connect(lambda: self.toolbar.show_tool(self.canvas.tool))
+        window.finished.connect(lambda _r: window.deleteLater())
+        window.open()
+        return window
+
+    def open_elements(self):
+        """The periodic table; the element picked becomes the drawing tool."""
+        from chemsuite.ui.sketcher.periodic import PeriodicTable
+        from chemsuite.ui.sketcher.tools import AtomTool
+
+        tool = self.canvas.tool
+        window = PeriodicTable(self, tool.label if isinstance(tool, AtomTool) else "")
+        window.chosen.connect(lambda symbol: self.canvas.set_tool(AtomTool(symbol)))
         window.rejected.connect(lambda: self.toolbar.show_tool(self.canvas.tool))
         window.finished.connect(lambda _r: window.deleteLater())
         window.open()

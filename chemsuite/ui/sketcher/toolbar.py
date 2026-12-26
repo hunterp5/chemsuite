@@ -299,6 +299,7 @@ class SketchToolBar(QWidget):
 
     picked = Signal(object)
     library_requested = Signal()  # the ring bar's last button: the template library
+    elements_requested = Signal()  # the button under the elements: the periodic table
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -333,6 +334,7 @@ class SketchToolBar(QWidget):
             "Template Library: rings and ring systems (Shift+T)",
             _library,
             None,
+            self.library_requested,
         )
         bottom.addStretch(1)
         for symbol in ATOMS:
@@ -343,6 +345,14 @@ class SketchToolBar(QWidget):
                 _text(symbol),
                 lambda s=symbol: tools.AtomTool(s),
             )
+        self._add(
+            side,
+            "elements",
+            "Periodic Table: any other element",
+            _text("…"),
+            None,
+            self.elements_requested,
+        )
         side.addSpacing(10)
         for symbol, tip in QUERY_TOOLS:
             self._add(
@@ -351,7 +361,7 @@ class SketchToolBar(QWidget):
         side.addStretch(1)
         self.buttons["select"].setChecked(True)
 
-    def _add(self, layout, key, tip, draw, factory) -> None:
+    def _add(self, layout, key, tip, draw, factory, opens=None) -> None:
         button = QToolButton()
         button.setCheckable(True)
         button.setAutoRaise(True)
@@ -360,8 +370,8 @@ class SketchToolBar(QWidget):
         button.setToolTip(tip)
         button.setIconSize(QSize(int(GRID), int(GRID)))
         button.setObjectName(f"sketch-tool-{key}")
-        if factory is None:  # opens a window rather than picking a tool directly
-            button.clicked.connect(lambda _c=False: self.library_requested.emit())
+        if opens is not None:  # a window rather than picking a tool directly
+            button.clicked.connect(lambda _c=False: opens.emit())
         else:
             button.clicked.connect(lambda _c=False, k=key: self.picked.emit(self._factories[k]()))
         self.group.addButton(button)
@@ -388,6 +398,8 @@ class SketchToolBar(QWidget):
 
             if tool.template.name in BY_NAME:  # drawing with a library template
                 button = self.buttons["library"]
+        if button is None and isinstance(tool, tools.AtomTool):  # an element without a button
+            button = self.buttons["elements"]
         if button is not None:
             button.setChecked(True)
 

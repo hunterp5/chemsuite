@@ -777,7 +777,8 @@ Every sketcher window has four menus instead of buttons:
   move whole molecules, arrows and plus signs: Align needs two of them, Distribute three.
 - **Help:** **Shortcuts and Hotkeys** lists every key.
 
-Drawing tools are along the top, elements down the left and rings along the bottom. Done,
+Drawing tools are along the top, elements down the left and rings along the bottom. The **…** under
+the elements opens the periodic table, for any other element. Done,
 Add and Save are available only when every atom has a valid valence; a line under the drawing
 says what is wrong.
 

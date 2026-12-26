@@ -29,6 +29,7 @@ from chemsuite.chem.sketch.reaction import from_text as reaction_from_text
 from chemsuite.chem.sketch.reaction import to_smiles as reaction_smiles
 from chemsuite.ui.sketcher import SketcherDialog
 from chemsuite.ui.sketcher.composition_line import formula_html
+from chemsuite.ui.sketcher.periodic import PeriodicTable
 from tests.gui import gui
 
 pytestmark = gui
@@ -115,3 +116,23 @@ def test_clean_with_a_selection_leaves_the_arrow_alone(dialog):
     canvas.select_atoms(canvas.sketch.fragment(min(canvas.sketch.atoms)))
     canvas.clean()
     assert canvas.sketch.arrows == arrows
+
+
+# -- the periodic table ----------------------------------------------------------------------------
+
+
+def test_an_element_picked_from_the_periodic_table_is_drawn_with(dialog):
+    buttons = dialog.toolbar.buttons
+    window = dialog.open_elements()
+    window.buttons["Pd"].click()
+    assert dialog.canvas.tool.label == "Pd" and buttons["elements"].isChecked()
+    assert not window.isVisible()
+    assert dialog.open_elements().buttons["Pd"].isChecked()
+
+
+def test_closing_the_periodic_table_leaves_the_tool(dialog):
+    buttons = dialog.toolbar.buttons
+    buttons["atom:N"].click()
+    buttons["elements"].click()  # checks itself until something is picked
+    dialog.findChild(PeriodicTable).reject()
+    assert dialog.canvas.tool.label == "N" and buttons["atom:N"].isChecked()
