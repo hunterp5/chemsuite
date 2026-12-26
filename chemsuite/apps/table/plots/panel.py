@@ -89,12 +89,13 @@ from .radar import RadarRenderer
 from .references import ReferenceLines
 from .renderers import RENDERERS
 from .right_axis import RightAxis
-from .spec import DOSE, HEATMAP, MATRIX, OBSPRED, PARALLEL, Hover, PlotSpec
+from .spec import DOSE, HEATMAP, MATRIX, OBSPRED, PARALLEL, WATERFALL, Hover, PlotSpec
 from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
 from .theme_ink import paint_axes, plot_ink, saved_on_paper
 from .titles import automatic_title
 from .trellis import Trellis
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
+from .waterfall import WaterfallRenderer
 
 #: what the first mode button does and looks like, in 2D and in 3D
 MOVE_MODE = {
@@ -122,6 +123,7 @@ DRAWN_BY[PARALLEL] = ParallelRenderer
 DRAWN_BY[DOSE] = DoseRenderer
 DRAWN_BY[HEATMAP] = HeatmapRenderer
 DRAWN_BY[OBSPRED] = ObsPredRenderer
+DRAWN_BY[WATERFALL] = WaterfallRenderer
 #: what finds the data of the kinds that are computed before they draw
 FOUND_BY: dict[str, type[Finder]] = {CONSTELLATION: CoreFinder, TMAP: GraphFinder}
 FOUND_BY[NETWORK] = GraphFinder

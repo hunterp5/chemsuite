@@ -20,10 +20,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 
 from chemsuite.apps.table.plotdata.colored_bars import STACKS
 from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
+from chemsuite.apps.table.plotdata.waterfall import ORDERS
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
 from chemsuite.apps.table.statistics.columns import CORRELATION_METHODS
 from chemsuite.ui.widgets.flow_layout import compact
@@ -146,6 +147,25 @@ def make_bar_stack() -> QComboBox:
         "stacked to the same height so the shares compare (Count and Sum only)"
     )
     return combo
+
+
+@dataclass(frozen=True)
+class WaterfallControls:
+    order: QComboBox
+    baseline: QDoubleSpinBox
+
+
+def make_waterfall_controls() -> WaterfallControls:
+    order = QComboBox()
+    for key, title in ORDERS.items():
+        order.addItem(title, key)
+    order.setToolTip("Which end the bars start at; rows of equal value keep the table's order")
+    baseline = QDoubleSpinBox()
+    baseline.setRange(-1e9, 1e9)
+    baseline.setDecimals(3)
+    baseline.setToolTip("The value the bars stand on, for differences about a reference")
+    compact(order, chars=16)
+    return WaterfallControls(order, baseline)
 
 
 def make_correlation() -> QComboBox:

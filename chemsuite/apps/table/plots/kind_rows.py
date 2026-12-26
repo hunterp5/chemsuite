@@ -43,6 +43,7 @@ from .spec import (
     PARALLEL,
     PARALLEL_COLUMNS,
     SET_AXES,
+    WATERFALL,
 )
 
 if TYPE_CHECKING:
@@ -55,6 +56,7 @@ KINDS = {
     "histogram": "Histogram",
     "bar": "Bar Chart",
     "box": "Box Plot",
+    WATERFALL: "Waterfall",
     "density": "Density",
     MATRIX: "Scatter Matrix",
     "radar": "Radar",
@@ -80,7 +82,7 @@ CONSTELLATION = "constellation"
 #: kinds coloring their points by a column
 COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED, MATRIX, PARALLEL)
 #: kinds colored by a text column alone (their colors are groups, never a scale)
-TEXT_COLORED = ("bar",)
+TEXT_COLORED = ("bar", WATERFALL)
 #: kinds sizing their points by a column
 SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds drawn from a structure column
@@ -132,6 +134,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         "histogram": groupable,
         "bar": texts or groupable,  # the grouping column
         "box": [NONE, *texts],  # the grouping column (optional)
+        WATERFALL: [],
         "radar": [],
         DOSE: [],
         MATRIX: [],
@@ -210,6 +213,7 @@ def show_rows(controls: PlotControls) -> None:
             controls.boxes.box_shape,
             controls.boxes.box_points,
         ),
+        WATERFALL: (controls.y, controls.color, controls.order, controls.baseline),
         "radar": (controls.axes_button,),
         DOSE: (),
         MATRIX: (controls.axes_button, controls.correlation, controls.color),
@@ -295,7 +299,8 @@ def show_rows(controls: PlotControls) -> None:
         controls.form.setRowVisible(widget, widget in shown)
     controls.labels[controls.x].setText("Group by:" if kind in ("box", "bar") else "X:")
     y_title = "pActivity:" if kind in MEDCHEM else "Y:"
-    controls.labels[controls.y].setText("Values:" if kind in ("box", "bar") else y_title)
+    values = kind in ("box", "bar", WATERFALL)
+    controls.labels[controls.y].setText("Values:" if values else y_title)
     controls.labels[controls.z].setText("Height:" if kind == "landscape" else "Z:")
     controls.labels[controls.axes_button].setText("Axes:" if kind == "radar" else "Columns:")
     controls.axes_button.setToolTip(COLUMN_TIPS.get(kind, COLUMN_TIPS["radar"]))

@@ -49,7 +49,7 @@ Each document has its own window. From top to bottom:
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
   | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves, Review Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
-  | Plot | Scatter, Line; Bar Chart, Histogram, Box Plot, Density; Heatmap, Radar; 3D Scatter, 3D Landscape; Dose-Response, Observed vs Predicted, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
+  | Plot | Scatter, Line; Bar Chart, Histogram, Box Plot, Waterfall, Density; Heatmap, Radar; 3D Scatter, 3D Landscape; Dose-Response, Observed vs Predicted, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
   | Plot ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
@@ -1360,6 +1360,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Histogram** | Rows per value range (numbers) or per value (text). |
 | **Bar Chart** | The mean, median, sum, minimum or maximum of a number column per group, or the row count, with optional ± SD error bars. A text column as **Color** splits each bar, side by side or stacked (see below). |
 | **Box Plot** | The spread of a number column per group, as boxes or violins, with a point per row (see below). |
+| **Waterfall** | One bar per compound, ranked by a number column: where the actives stop and a series falls away (see below). |
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
 | **Scatter Matrix** | Several number columns against each other: scatters, histograms and correlations (see below). |
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (center: lowest, rim: highest). Shows the mean of the plotted rows in gray, and each selected row (up to 12) in its own color. |
@@ -1386,6 +1387,15 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
   would overlap, and **None** leaves them out. A swarm is laid out for the plot's size, and again after
   you resize it; zooming does not move the points. In a group too crowded for its room, points overlap.
 - With **None**, click a box or a violin to select its group's rows. The selected rows are still marked.
+
+**Waterfall.** **Values** is the number column the compounds are ranked by, one bar each.
+
+- **Order** starts at the highest or the lowest value; compounds of equal value keep the table's order.
+- **Baseline** is the value the bars stand on (0 by default), for differences about a reference: bars
+  below it hang downwards.
+- **Color** (a text column) gives each series its own color, with a legend.
+- Rows without a value are left out and counted in the status line. Click a bar to select its compound,
+  or drag a box or a lasso across the tops of the bars for a run of them.
 
 **Bar Chart, split by a column.** Choosing a text column as **Color** gives each group one bar per
 value of it, in the legend's colors. **Bars** then says how they stand:

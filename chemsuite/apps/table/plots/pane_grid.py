@@ -48,6 +48,10 @@ from .right_axis import RightAxis
 from .scatter import ScatterRenderer
 from .spec import DOSE, Hover, PlotSpec
 from .view_box import ZOOM, SelectViewBox
+from .waterfall import WaterfallRenderer
+
+#: the renderers that say what their colors mean, so a split plot can gather one legend
+LEGENDED = (ScatterRenderer, HistogramRenderer, WaterfallRenderer)
 
 MARGIN = 6.0  # round the whole grid
 GAP = 8.0  # between panes
@@ -251,7 +255,7 @@ class PaneGrid(LiveView):
         """The panes' legends as one: they agree but for a pane without some value."""
         found: dict[tuple[type, str], Section] = {}
         for pane in self.panes:
-            if not isinstance(pane.renderer, ScatterRenderer | HistogramRenderer):
+            if not isinstance(pane.renderer, LEGENDED):
                 continue
             for section in pane.renderer.sections:
                 key = (type(section), section.title)

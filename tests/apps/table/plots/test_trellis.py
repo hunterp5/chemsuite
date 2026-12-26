@@ -311,3 +311,13 @@ def test_a_dark_theme_is_saved_on_white(panel, tmp_path) -> None:
     panel.export(tmp_path / "grid.png")
     assert QImage(str(tmp_path / "grid.png")).pixelColor(2, 2).lightness() == 255
     assert panel.trellis.backgroundBrush().color().lightness() < 60
+
+
+def test_a_waterfall_splits_into_a_pane_per_value(data) -> None:
+    panel = data.open_tool("waterfall")
+    panel.set_spec(y="pIC50", split="Series")
+    grid = panel.grid()
+    assert [pane.facet.label for pane in grid.panes] == ["Alpha", "Beta", "Gamma"]
+    first = grid.panes[0].renderer
+    assert first.y.tolist() == sorted(first.y.tolist(), reverse=True)  # ranked within its pane
+    assert len(first.y) == 8 and first.whole is not None  # the colors agree across the panes

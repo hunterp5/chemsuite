@@ -477,6 +477,8 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "aggregate": "mean",
         "errors": False,
         "stack": "grouped",
+        "order": "high",
+        "baseline": 0.0,
         "columns": ["MW", "pIC50"],
         "z": None,
         "drop": False,
@@ -1124,3 +1126,45 @@ def test_a_split_bar_chart_keeps_its_settings_and_marks_the_selection(data) -> N
     assert panel.renderer.colored._overlay is not None
     panel.set_spec(**{k: v for k, v in state.items() if k != "camera"})
     assert panel.renderer.segments.share is not None
+
+
+def test_a_waterfall_ranks_every_compound_as_a_bar(data) -> None:
+    panel = data.open_tool("waterfall")
+    panel.set_spec(y="pIC50", color=None, order="high", baseline=0.0)
+    renderer = panel.renderer
+    assert renderer.y.tolist() == [9.0, 8.0, 7.0, 6.0, 5.0]
+    assert ids(data, renderer.oids) == ["A", "B", "C", "D", "E"]
+    assert panel.title() == "Waterfall: pIC50"
+    assert ids(data, renderer.hit_point(0.0, 4.0, 1, 1)) == ["E"]  # the tallest bar, rank 1
+    hover = renderer.hover(data.workspace.table, 0.0, 4.0, 1, 1)
+    assert hover.lines[0] == "pIC50: 9" and hover.lines[1] == "Rank 1"
+    panel.set_spec(order="low")
+    assert panel.renderer.y.tolist() == [5.0, 6.0, 7.0, 8.0, 9.0]
+    assert "Compounds, lowest first" == panel.plot.getAxis("bottom").labelText
+
+
+def test_a_waterfall_leaves_blank_rows_out_and_counts_them(data) -> None:
+    panel = data.open_tool("waterfall")
+    panel.set_spec(y="MW")
+    assert len(panel.renderer.ranking) == 4  # E has no MW
+    assert "1 blank or not a number" in panel.summary.text()
+
+
+def test_a_waterfall_stands_on_its_baseline_and_selects_by_box(data) -> None:
+    panel = data.open_tool("waterfall")
+    panel.set_spec(y="pIC50", baseline=7.0)
+    renderer = panel.renderer
+    assert renderer.ranking.bottom.tolist() == [7.0] * 5
+    assert ids(data, renderer.hit_point(4.0, 6.0, 1, 1)) == ["A"]  # its bar hangs below 7
+    assert ids(data, renderer.hit_box(-0.5, 7.5, 1.5, 10.0)) == ["D", "E"]
+    data.workspace.selection.set([int(data.workspace.table.oids[4])], "test")
+    assert len(renderer._overlay.getData()[0]) == 1
+
+
+def test_a_waterfall_colors_its_bars_by_a_text_column(data) -> None:
+    panel = data.open_tool("waterfall")
+    panel.set_spec(y="pIC50", color="Series")
+    renderer = panel.renderer
+    assert len(renderer._items) == 3  # one path per series
+    assert [s.title for s in renderer.sections] == ["Series"]
+    assert renderer.hover(data.workspace.table, 0.0, 4.0, 1, 1).lines[-1] == "Series: x"

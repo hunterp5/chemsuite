@@ -17,49 +17,87 @@
 
 It names the columns drawn ("pIC50 vs MW", "Histogram: MW"), so it follows the settings; a plot
 the user has named keeps that name (:attr:`~.panel.PlotPanel.custom_title`).
+
+:data:`TITLES` holds one function per kind, which returns None while the kind has nothing to
+name yet; the kind's own name is then used. A kind without an entry is always called by name.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.plotdata.stats import AGGREGATES
 from chemsuite.apps.table.sar.constellation import SUMMARIES
 
-from .graph import GRAPH_KINDS, TMAP
+from .graph import NETWORK, TMAP
 from .gtm import GTM
 from .kind_rows import CONSTELLATION, KINDS
-from .spec import PlotSpec
+from .spec import WATERFALL, PlotSpec
+
+
+def _both(spec: PlotSpec, how: str) -> str | None:
+    return how.format(x=spec.x, ys=", ".join(spec.ys)) if spec.x and spec.y else None
+
+
+def _bar(spec: PlotSpec) -> str | None:
+    if not spec.x:
+        return None
+    if spec.y:
+        return f"{AGGREGATES[spec.aggregate]} {spec.y} by {spec.x}"
+    return f"Rows by {spec.x}"
+
+
+def _box(spec: PlotSpec) -> str | None:
+    if not spec.y:
+        return None
+    return f"{spec.y} by {spec.x}" if spec.x else f"Box Plot: {spec.y}"
+
+
+def _in_3d(spec: PlotSpec) -> str | None:
+    if not (spec.x and spec.y and spec.z):
+        return None
+    if spec.kind == "landscape":
+        return f"Landscape: {spec.z} over {spec.x}, {spec.y}"
+    return f"3D: {spec.x}, {spec.y}, {spec.z}"
+
+
+def _graph(spec: PlotSpec) -> str | None:
+    if not spec.structure:
+        return None
+    what = "TMAP" if spec.kind == TMAP else "Network"
+    return f"{what}: {spec.color}" if spec.color else f"{what}: {spec.structure}"
+
+
+def _constellation(spec: PlotSpec) -> str | None:
+    if not spec.structure:
+        return None
+    if spec.color:
+        return f"Constellation: {SUMMARIES[spec.summary]} {spec.color}"
+    return f"Constellation: {spec.structure}"
+
+
+#: how each kind names itself from the columns it draws
+TITLES: dict[str, Callable[[PlotSpec], str | None]] = {
+    "scatter": lambda spec: _both(spec, "{ys} vs {x}"),
+    "line": lambda spec: _both(spec, "{ys} by {x}"),
+    "density": lambda spec: _both(spec, "Density: {ys} vs {x}"),
+    "histogram": lambda spec: f"Histogram: {spec.x}" if spec.x else None,
+    "bar": _bar,
+    "box": _box,
+    WATERFALL: lambda spec: f"Waterfall: {spec.y}" if spec.y else None,
+    "scatter3d": _in_3d,
+    "landscape": _in_3d,
+    TMAP: _graph,
+    NETWORK: _graph,
+    GTM: lambda spec: f"GTM: {spec.gtm_value}" if spec.gtm_value else "GTM: Density",
+    CONSTELLATION: _constellation,
+}
 
 
 def automatic_title(spec: PlotSpec) -> str:
     """The title from the plotted columns; the kind's own name when it draws nothing yet."""
     if spec.kind in GUIDES:
         return GUIDES[spec.kind].title
-    if spec.kind == "scatter" and spec.x and spec.y:
-        return f"{', '.join(spec.ys)} vs {spec.x}"
-    if spec.kind == "scatter3d" and spec.x and spec.y and spec.z:
-        return f"3D: {spec.x}, {spec.y}, {spec.z}"
-    if spec.kind == "landscape" and spec.x and spec.y and spec.z:
-        return f"Landscape: {spec.z} over {spec.x}, {spec.y}"
-    if spec.kind == "box" and spec.y:
-        return f"{spec.y} by {spec.x}" if spec.x else f"Box Plot: {spec.y}"
-    if spec.kind == "histogram" and spec.x:
-        return f"Histogram: {spec.x}"
-    if spec.kind == "line" and spec.x and spec.y:
-        return f"{', '.join(spec.ys)} by {spec.x}"
-    if spec.kind == "density" and spec.x and spec.y:
-        return f"Density: {spec.y} vs {spec.x}"
-    if spec.kind == "bar" and spec.x:
-        if spec.y:
-            return f"{AGGREGATES[spec.aggregate]} {spec.y} by {spec.x}"
-        return f"Rows by {spec.x}"
-    if spec.kind in GRAPH_KINDS and spec.structure:
-        what = "TMAP" if spec.kind == TMAP else "Network"
-        return f"{what}: {spec.color}" if spec.color else f"{what}: {spec.structure}"
-    if spec.kind == GTM:
-        return f"GTM: {spec.gtm_value}" if spec.gtm_value else "GTM: Density"
-    if spec.kind == CONSTELLATION and spec.structure:
-        if spec.color:
-            return f"Constellation: {SUMMARIES[spec.summary]} {spec.color}"
-        return f"Constellation: {spec.structure}"
-    return KINDS[spec.kind]
+    named = TITLES.get(spec.kind)
+    return (named and named(spec)) or KINDS[spec.kind]

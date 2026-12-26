@@ -102,6 +102,10 @@ def _needs_points(table: Table) -> str:
     return NEEDS_POINTS if points_column(table.column_names) is None else ""
 
 
+def _needs_number(table: Table) -> str:
+    return "" if number_columns(table) else "Needs a number column"
+
+
 def _needs_numbers(table: Table) -> str:
     return "" if len(number_columns(table)) >= 2 else "Needs at least two number columns"
 
@@ -157,6 +161,15 @@ TOOLS = [
         menu=("Plot",),
         open=lambda ctx: _open(ctx, "box"),
         tip="Compare the spread of a number column across groups (e.g. pIC50 by series).",
+    ),
+    Tool(
+        id="waterfall",
+        title="Waterfall",
+        menu=("Plot",),
+        open=lambda ctx: _open(ctx, "waterfall"),
+        needs=_needs_number,
+        tip="A bar per compound, ranked by a column: where the actives stop and the series "
+        "fall away.",
     ),
     Tool(
         id="density",
