@@ -29,7 +29,11 @@ import pyqtgraph as pg
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.model.table.columns import NUMBER
+from chemsuite.apps.table.model.table.columns import NUMBER, TEXT
+from chemsuite.apps.table.plotdata.colored_bars import STACKABLE, Segments, place
+from chemsuite.apps.table.plotdata.data import (
+    Categories as Grouping,
+)
 from chemsuite.apps.table.plotdata.data import (
     categories,
     log_values,
@@ -41,6 +45,7 @@ from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.stats import (
     AGGREGATES,
     aggregate,
+    aggregate_series,
     bin_of,
     density_edges,
     density_grid,
@@ -51,12 +56,16 @@ from chemsuite.apps.table.plotdata.style import (
     COLOR_MAPS,
     DEFAULT_COLOR,
     DEFAULT_MAP,
+    category_color,
 )
 
 from .box import BoxRenderer
+from .colored_bars import ColoredBars
+from .legend import Categories, PlotLegend, Section
 from .scatter import (
     HIGHLIGHT,
     POINT_SIZE,
+    SPECIAL,
     LineRenderer,
     ScatterRenderer,
     any_chosen,
@@ -91,6 +100,14 @@ class HistogramRenderer:
         self._overlay: pg.BarGraphItem | None = None
         self._curve: pg.PlotDataItem | None = None
         self.whole: np.ndarray | None = None  # as ScatterRenderer.whole
+        #: what a legend says of these bars (a split bar chart's colors), as a scatter's
+        self.sections: list[Section] = []
+        self._legend: PlotLegend | None = None
+
+    @property
+    def legend(self) -> PlotLegend | None:
+        """The legend drawn in the plot's corner, if any."""
+        return self._legend
 
     def clear(self) -> None:
         for item in (self._bars, self._overlay, self._curve):
@@ -98,6 +115,10 @@ class HistogramRenderer:
                 self.plot.removeItem(item)
         self._bars = self._overlay = self._curve = None
         self.plot.getAxis("bottom").setTicks(None)
+        self.sections = []
+        if self._legend is not None:
+            self._legend.detach()
+            self._legend = None
 
     def build(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> str:
         self.clear()
@@ -216,9 +237,19 @@ def picked(selected: frozenset[int] | np.ndarray) -> np.ndarray:
     return np.fromiter(selected, dtype=np.int64) if isinstance(selected, frozenset) else selected
 
 
+def _splitting(table: Table, spec: PlotSpec) -> bool:
+    """Whether a bar chart's bars are split by its Color column (a text column of the table)."""
+    return bool(spec.color) and spec.color in table and table.kind(spec.color) == TEXT
+
+
 class BarRenderer(HistogramRenderer):
     """One bar per group of a column: the mean (median, sum…) of a number column, or the row
-    count. Clicking, boxing or lassoing a bar selects its rows."""
+    count. Clicking, boxing or lassoing a bar selects its rows.
+
+    With a text column as Color each group's bar is split into one segment per value of it,
+    side by side or stacked (:mod:`.colored_bars`); a segment is then what is hovered and
+    what a click selects.
+    """
 
     MAX_GROUPS = 40
 
@@ -229,12 +260,21 @@ class BarRenderer(HistogramRenderer):
         self.spread = np.empty(0)
         self.members = np.empty(0, dtype=np.int64)
         self._errors: pg.ErrorBarItem | None = None
+        #: the segments of a split bar chart (None: one bar per group)
+        self.segments: Segments | None = None
+        self.series = np.empty(0, dtype=np.int64)  # series per oid
+        self.series_labels: list[str] = []
+        self.series_colors: list[tuple[int, int, int]] = []
+        self.colored = ColoredBars(plot)
 
     def clear(self) -> None:
         super().clear()
         if self._errors is not None:
             self.plot.removeItem(self._errors)
             self._errors = None
+        self.colored.clear()
+        self.segments = None
+        self.series_labels = []
 
     def build(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> str:
         self.clear()
@@ -248,6 +288,8 @@ class BarRenderer(HistogramRenderer):
         positions = np.arange(len(cats.labels), dtype=float)
         self.left, self.right = positions - 0.4, positions + 0.4
         values = numbers(table, spec.y, oids) if self.how != "count" else None
+        if _splitting(table, spec):
+            return self._build_split(table, spec, oids, values, cats)
         groups = aggregate(values, self.bins, len(cats.labels), self.how)
         self.counts = np.nan_to_num(groups.value)  # bar heights
         self.spread, self.members = groups.spread, groups.count
@@ -284,7 +326,82 @@ class BarRenderer(HistogramRenderer):
                 status += f" · {blank:,} blank or not a number"
         return status
 
+    # -- split by a second column ---------------------------------------------------------------
+    def _build_split(
+        self,
+        table: Table,
+        spec: PlotSpec,
+        oids: np.ndarray,
+        values: np.ndarray | None,
+        cats: Grouping,
+    ) -> str:
+        """The bars of each group split by *spec*'s Color column, side by side or stacked."""
+        series = categories(table, spec.color, oids, among=self.whole)
+        self.series, self.series_labels = series.codes, series.labels
+        self.series_colors = [
+            category_color(code, label, special=SPECIAL) for code, label in enumerate(series.labels)
+        ]
+        cells = aggregate_series(
+            values, self.bins, len(cats.labels), self.series, len(series.labels), self.how
+        )
+        mode = spec.stack if self.how in STACKABLE else "grouped"
+        self.segments = place(cells.value, cells.count, cells.spread, mode)
+        self.counts = np.nan_to_num(cells.value).sum(axis=1)  # the group totals
+        self.spread, self.members = cells.spread, cells.count
+        grouped = mode == "grouped"
+        self.colored.draw(
+            self.segments,
+            self.series_colors,
+            errors=spec.errors and self.how == "mean" and grouped,
+        )
+        if spec.legend:
+            items = tuple(
+                (self.series_colors[code], f"{label} ({series.counts[code]:,})")
+                for code, label in enumerate(series.labels)
+            )
+            self.sections = [Categories(spec.color, items)]
+            self._legend = PlotLegend(self.sections)
+            self._legend.attach(self.plot)
+        self._name_axes(spec, cats.labels, percent=mode == "percent")
+        status = (
+            f"{len(oids):,} rows in {len(cats.labels)} groups × "
+            f"{len(series.labels)} {spec.color} values"
+        )
+        if self.how != "count":
+            blank = len(oids) - int(self.members.sum())
+            if blank:
+                status += f" · {blank:,} blank or not a number"
+        if self.segments.unshared:
+            status += f" · {self.segments.unshared:,} groups add up to nothing, drawn empty"
+        return status
+
+    def _name_axes(self, spec: PlotSpec, labels: list[str], *, percent: bool) -> None:
+        self.plot.getAxis("bottom").setTicks([[(i, label[:18]) for i, label in enumerate(labels)]])
+        self.plot.setLabel("bottom", spec.x)
+        counted = self.how == "count"
+        what = "Rows" if counted else f"{AGGREGATES[self.how]} {spec.y}"
+        self.plot.setLabel(
+            "left", f"Share of {'rows' if counted else spec.y} (%)" if percent else what
+        )
+
+    def _cells_of(self, chosen: np.ndarray) -> np.ndarray:
+        """A ``(groups, series)`` mask of the segments holding any of these rows."""
+        shape = self.segments.shape if self.segments is not None else (0, 0)
+        cells = np.zeros(shape, dtype=bool)
+        mask = np.isin(self.oids, chosen) & (self.bins >= 0)
+        if mask.any():
+            cells[self.bins[mask], self.series[mask]] = True
+        return cells
+
+    def _segment_rows(self, group: int, series: int) -> np.ndarray:
+        return self.oids[(self.bins == group) & (self.series == series)]
+
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
+        if self.segments is not None:
+            chosen = picked(selected)
+            dimmed = any_chosen(chosen, self.oids, self.whole)
+            self.colored.show_selected(self._cells_of(chosen), dimmed)
+            return
         chosen = picked(selected)
         if self._overlay is not None:
             self.plot.removeItem(self._overlay)
@@ -315,7 +432,15 @@ class BarRenderer(HistogramRenderer):
         height = float(self.counts[i])
         return i if min(0.0, height) <= y <= max(0.0, height) or height == 0 else None
 
+    def hit_point(self, x: float, y: float, sx: float, sy: float) -> np.ndarray:
+        if self.segments is None:
+            return super().hit_point(x, y, sx, sy)
+        cell = self.segments.at(x, y)
+        return self._segment_rows(*cell) if cell else np.empty(0, dtype=np.int64)
+
     def hover(self, table: Table, x: float, y: float, sx: float, sy: float) -> Hover | None:
+        if self.segments is not None:
+            return self._hover_segment(x, y)
         i = self._bar_at(x, y)
         if i is None:
             return None
@@ -326,6 +451,26 @@ class BarRenderer(HistogramRenderer):
         if self.how == "mean" and np.isfinite(self.spread[i]):
             value += f" ± {self.spread[i]:.3g} (SD)"
         return Hover(None, self.labels[i], (value, f"{int(self.members[i]):,} of {rows:,} rows"))
+
+    def _hover_segment(self, x: float, y: float) -> Hover | None:
+        """One segment of a split bar: its group, its value, and its share where stacked."""
+        segments = self.segments
+        cell = segments.at(x, y) if segments is not None else None
+        if cell is None or segments is None:
+            return None
+        group, series = cell
+        rows = int(segments.count[group, series])
+        title = f"{self.labels[group]} · {self.series_labels[series]}"
+        if self.how == "count":
+            lines = [f"{rows:,} rows"]
+        else:
+            value = f"{AGGREGATES[self.how]}: {segments.value[group, series]:.4g}"
+            if self.how == "mean" and np.isfinite(segments.spread[group, series]):
+                value += f" ± {segments.spread[group, series]:.3g} (SD)"
+            lines = [value, f"{rows:,} rows"]
+        if segments.share is not None:
+            lines.append(f"{segments.share[group, series]:.3g}% of {self.labels[group]}")
+        return Hover(None, title, tuple(lines))
 
 
 class DensityRenderer:

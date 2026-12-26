@@ -43,7 +43,7 @@ from .live_resize import LiveView
 from .log_axis import PlotAxis
 from .point_labels import PointLabels
 from .references import ReferenceLines
-from .renderers import DensityRenderer
+from .renderers import DensityRenderer, HistogramRenderer
 from .right_axis import RightAxis
 from .scatter import ScatterRenderer
 from .spec import DOSE, Hover, PlotSpec
@@ -251,7 +251,7 @@ class PaneGrid(LiveView):
         """The panes' legends as one: they agree but for a pane without some value."""
         found: dict[tuple[type, str], Section] = {}
         for pane in self.panes:
-            if not isinstance(pane.renderer, ScatterRenderer):
+            if not isinstance(pane.renderer, ScatterRenderer | HistogramRenderer):
                 continue
             for section in pane.renderer.sections:
                 key = (type(section), section.title)

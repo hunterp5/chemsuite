@@ -50,6 +50,7 @@ from .fit_controls import FitControls
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, gtm_maps
 from .kind_controls import (
+    make_bar_stack,
     make_box_controls,
     make_constellation_controls,
     make_correlation,
@@ -65,6 +66,7 @@ from .kind_rows import (
     NONE,
     SIZED,
     STRUCTURED,
+    TEXT_COLORED,
     XY_KINDS,
     chosen,
     fill_columns,
@@ -105,6 +107,7 @@ STATE_KEYS = (
     "curve",
     "aggregate",
     "errors",
+    "stack",
     "columns",
     "z",
     "drop",
@@ -250,6 +253,7 @@ class PlotControls(QObject):
             ("Shape", self.boxes.box_shape),
             ("Points", self.boxes.box_points),
             ("Summary", self.aggregate),
+            ("Bars", self.stack),
             ("Axes", self.axes_button),
             ("Correlation", self.correlation),
             ("Cluster", self.heat_cluster),
@@ -295,9 +299,16 @@ class PlotControls(QObject):
         form.addRow("", self.legend)
         self.fill_columns(initial=True)
         self._fill_obspred()
+        self._connect()
+
+    def _connect(self) -> None:
+        """Every control says when it changed, so the panel redraws."""
         self.kind.currentIndexChanged.connect(self._kind_changed)
-        for combo in (self.y, self.z, self.curve, self.aggregate, self.cmap):
+        for combo in (self.y, self.z, self.curve, self.cmap):
             combo.currentIndexChanged.connect(self.changed)
+        # the summary decides whether the bars may be stacked, and stacking hides the error bars
+        for combo in (self.aggregate, self.stack):
+            combo.currentIndexChanged.connect(self._column_changed)
         # a histogram's X decides whether it can be logarithmic; log X hides its Curve
         self.x.currentIndexChanged.connect(self._column_changed)
         self.log_x.toggled.connect(self._column_changed)
@@ -393,6 +404,7 @@ class PlotControls(QObject):
         self.heat_scaling, self.row_labels = heat.heat_scaling, heat.row_labels
         self.gtm_map, self.gtm_value = gtm.gtm_map, gtm.gtm_value
         self.boxes, self.correlation = make_box_controls(), make_correlation()
+        self.stack = make_bar_stack()
 
     def fill_maps(self) -> None:
         """The document's maps, the newest chosen when the current one is gone."""
@@ -435,6 +447,7 @@ class PlotControls(QObject):
             self.fits.band,
             self.curve,
             self.aggregate,
+            self.stack,
             self.errors,
             self.drop,
             self.cmap,
@@ -495,7 +508,7 @@ class PlotControls(QObject):
         several = self.series.several(kind)
         more = [n for n in self.series.more_y.names if n != y] if several else []
         right = [n for n in self.series.right_y.names if n != y] if several else []
-        colored = kind in (*COLORED, CONSTELLATION) and not (more or right)
+        colored = kind in (*COLORED, CONSTELLATION, *TEXT_COLORED) and not (more or right)
         errors = self.series.error_bars.currentData() if kind in BARRED else None
         grouped = kind == "scatter" and errors not in (None, "column")
         replicates = self.series.replicates.currentData() if grouped else None
@@ -526,6 +539,7 @@ class PlotControls(QObject):
             curve=self.curve.currentData() if kind == "histogram" and not log_x else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
+            stack=self.stack.currentData() if kind == "bar" else "grouped",
             columns=tuple(self.axes_button.names) if kind in COLUMN_KINDS else (),
             z=chosen(self.z) if kind in KINDS_3D else None,
             drop=self.drop.isChecked() and kind == "scatter3d",
@@ -614,6 +628,7 @@ class PlotControls(QObject):
             "curve": spec.curve,
             "aggregate": self.aggregate.currentData(),
             "errors": self.errors.isChecked(),
+            "stack": self.stack.currentData(),
             "columns": list(self.axes_button.names),
             "z": spec.z,
             "drop": self.drop.isChecked(),
@@ -685,6 +700,7 @@ class PlotControls(QObject):
             pick["heat_cluster"], pick["heat_linkage"] = self.heat_cluster, self.heat_linkage
             pick["heat_scaling"], pick["correlation"] = self.heat_scaling, self.correlation
             pick["box_shape"], pick["box_points"] = self.boxes.box_shape, self.boxes.box_points
+            pick["stack"] = self.stack
             checks = {"fit_band": self.fits.band}
             checks["labels_selected"] = self.series.selected_only
             checks |= {"fit": self.fit, "errors": self.errors, "drop": self.drop}

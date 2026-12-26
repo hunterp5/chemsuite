@@ -23,7 +23,9 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QComboBox, QWidget
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import NUMBER, STRUCTURE, TEXT
+from chemsuite.apps.table.plotdata.colored_bars import STACKABLE
 from chemsuite.apps.table.plotdata.data import colorable_columns, number_columns
 
 from .graph import GRAPH_KINDS, NETWORK, TMAP
@@ -77,6 +79,8 @@ XY_KINDS = ("scatter", "line", "density", OBSPRED, *KINDS_3D)
 CONSTELLATION = "constellation"
 #: kinds coloring their points by a column
 COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED, MATRIX, PARALLEL)
+#: kinds colored by a text column alone (their colors are groups, never a scale)
+TEXT_COLORED = ("bar",)
 #: kinds sizing their points by a column
 SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds drawn from a structure column
@@ -146,7 +150,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         controls.x: x_choices,
         controls.y: [NONE, *numbers] if kind == "bar" else numbers,
         controls.z: numbers,
-        controls.color: [NONE, *(numbers if kind == CONSTELLATION else colorable_columns(table))],
+        controls.color: _color_choices(table, kind, numbers, texts),
         controls.structure: [n for n in table.column_names if table.kind(n) == STRUCTURE],
         controls.size: [NONE, *numbers],
         controls.edge_groups: [NONE, *groupable],
@@ -199,7 +203,7 @@ def show_rows(controls: PlotControls) -> None:
         "line": (controls.x, controls.y, controls.color),
         "density": (controls.x, controls.y, controls.bins),
         "histogram": (controls.x, controls.bins, controls.curve),
-        "bar": (controls.x, controls.y, controls.aggregate, controls.errors),
+        "bar": _bar_rows(controls),
         "box": (
             controls.x,
             controls.y,
@@ -306,6 +310,26 @@ def show_rows(controls: PlotControls) -> None:
     )
 
 
+def _color_choices(table: Table, kind: str, numbers: list[str], texts: list[str]) -> list[str]:
+    """What may color *kind*'s points: a number column, a text column, or text alone."""
+    if kind == CONSTELLATION:
+        return [NONE, *numbers]
+    if kind in TEXT_COLORED:
+        return [NONE, *texts]
+    return [NONE, *colorable_columns(table)]
+
+
+def _bar_rows(controls: PlotControls) -> tuple[QWidget, ...]:
+    """A bar chart's rows: Bars only once its bars are split and the summary may be stacked."""
+    rows: tuple[QWidget, ...] = (controls.x, controls.y, controls.aggregate, controls.color)
+    split = chosen(controls.color) is not None
+    if split and controls.aggregate.currentData() in STACKABLE:
+        rows += (controls.stack,)
+    stacked = split and controls.stack.currentData() != "grouped"
+    stacked = stacked and controls.aggregate.currentData() in STACKABLE
+    return rows if stacked else (*rows, controls.errors)
+
+
 def _heat_rows(controls: PlotControls) -> tuple[QWidget, ...]:
     clustered = controls.heat_cluster.currentData() != "none"
     rows: tuple[QWidget, ...] = (controls.axes_button, controls.heat_cluster)
@@ -321,7 +345,7 @@ def _medchem_rows(controls: PlotControls, kind: str) -> tuple[QWidget, ...]:
 
 def _has_legend(controls: PlotControls, kind: str) -> bool:
     """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""
-    colored = kind in COLORED and controls.color.currentText() in controls.table
+    colored = kind in (*COLORED, *TEXT_COLORED) and controls.color.currentText() in controls.table
     colored = colored or controls.series.several(kind)
     sized = kind in SIZED and _is_number(controls, controls.size)
     shaped = can_shape(kind) and chosen(controls.series.shape) is not None

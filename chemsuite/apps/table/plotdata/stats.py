@@ -217,6 +217,24 @@ def aggregate(values: np.ndarray | None, codes: np.ndarray, groups: int, how: st
     return GroupValues(value, spread, count)
 
 
+def aggregate_series(
+    values: np.ndarray | None,
+    codes: np.ndarray,
+    groups: int,
+    series: np.ndarray,
+    kinds: int,
+    how: str,
+) -> GroupValues:
+    """Sum up *values* per group *and* series, for bars split by a second column: each field is
+    ``(groups, kinds)``. *codes* index the groups and *series* the kinds; -1 is left out."""
+    together = np.where((codes >= 0) & (series >= 0), codes * kinds + series, -1)
+    cells = aggregate(values, together, groups * kinds, how)
+    shape = (groups, kinds)
+    return GroupValues(
+        cells.value.reshape(shape), cells.spread.reshape(shape), cells.count.reshape(shape)
+    )
+
+
 def mean_by_x(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The mean Y at each distinct X, in X order (finite pairs only)."""
     ok = np.isfinite(x) & np.isfinite(y)

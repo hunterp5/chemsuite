@@ -1358,7 +1358,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Scatter** (Ctrl+Shift+P) | One number column against another, colored and sized by others. |
 | **Line** | Points joined in X order, one line per category. Rows sharing an X value (replicates, a time point) are joined through their mean. |
 | **Histogram** | Rows per value range (numbers) or per value (text). |
-| **Bar Chart** | The mean, median, sum, minimum or maximum of a number column per group, or the row count, with optional ± SD error bars. |
+| **Bar Chart** | The mean, median, sum, minimum or maximum of a number column per group, or the row count, with optional ± SD error bars. A text column as **Color** splits each bar, side by side or stacked (see below). |
 | **Box Plot** | The spread of a number column per group, as boxes or violins, with a point per row (see below). |
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
 | **Scatter Matrix** | Several number columns against each other: scatters, histograms and correlations (see below). |
@@ -1386,6 +1386,17 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
   would overlap, and **None** leaves them out. A swarm is laid out for the plot's size, and again after
   you resize it; zooming does not move the points. In a group too crowded for its room, points overlap.
 - With **None**, click a box or a violin to select its group's rows. The selected rows are still marked.
+
+**Bar Chart, split by a column.** Choosing a text column as **Color** gives each group one bar per
+value of it, in the legend's colors. **Bars** then says how they stand:
+
+- **Grouped** sets them side by side from zero, and is the only layout for Mean, Median, Minimum and
+  Maximum: a stacked mean would add up to nothing. Error bars stand on each bar.
+- **Stacked** sits them on each other, positives up and negatives down, and **Stacked to 100%** scales
+  each group to the same height so that the shares compare. Both are offered for Count and Sum only.
+  A group whose values do not add up to a positive total is drawn empty and counted in the status line.
+- A segment, not the whole bar, is what the card describes and what a click selects; dragging a box or
+  a lasso across a bar still selects every row of the group. Stacked, the card also gives the share.
 
 **Scatter Matrix.** Each number column under **Columns** (2 to 8; a new plot starts with the first 5)
 gets a row and a column of cells:
@@ -1457,7 +1468,8 @@ takes Color, Shape, More Y and Right Y, Density also takes Bins).
 | Fit | A least-squares curve: Polynomial (pick its **Degree**; 1 is a straight line), Exponential, Logarithmic or Power. One per category when colored by text. **95% band** shades where the curve itself lies with 95% confidence; it says nothing of where a new point would fall | — | — |
 
 A **bar chart** has **Group by** (a text column), **Values** (a number column, or (none) to
-count rows), **Summary** (Mean, Median, Sum, Minimum, Maximum or Count) and **Error bars**.
+count rows), **Summary** (Mean, Median, Sum, Minimum, Maximum or Count), **Color** (a text
+column, which splits each bar) and **Error bars**.
 A **radar plot** has **Axes**: tick the number columns to draw as spokes.
 
 **Log scale.** Tick **X axis** or **Y axis** to draw that axis on a log₁₀ scale, for IC50s,

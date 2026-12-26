@@ -54,6 +54,7 @@ def data(window):
             "MW": ["100", "200", "300", "400", ""],
             "pIC50": ["5", "6", "7", "8", "9"],
             "Series": ["x", "y", "x", "z", "x"],
+            "Letter": ["early", "late", "early", "late", "late"],
         },
         undoable=False,
     )
@@ -475,6 +476,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "curve": None,
         "aggregate": "mean",
         "errors": False,
+        "stack": "grouped",
         "columns": ["MW", "pIC50"],
         "z": None,
         "drop": False,
@@ -1068,3 +1070,57 @@ def test_3d_that_fails_when_drawn_falls_back_to_2d(cube, gpu, monkeypatch) -> No
     item = panel.kind.model().item(panel.kind.findData("landscape"))
     assert not item.isEnabled() and item.toolTip() == f"⚠ {graphics.NO_GPU}"
     assert graphics.problem() == graphics.NO_GPU
+
+
+def test_a_bar_chart_splits_its_bars_by_a_text_column(data) -> None:
+    panel = data.open_tool("bar")
+    panel.set_spec(x="Series", y=None, color="Letter", aggregate="count", stack="grouped")
+    renderer = panel.renderer
+    assert renderer.labels == ["x", "y", "z"]
+    assert renderer.series_labels == ["late", "early"]  # the commonest value first
+    segments = renderer.segments
+    assert segments.count.tolist() == [[1, 2], [1, 0], [1, 0]]  # x: E late, A and C early
+    assert segments.bottom.tolist() == [[0.0, 0.0]] * 3  # grouped: all from zero
+    # a click selects one segment, not the whole bar
+    x, y = float(segments.x0[0, 1] + 0.01), 1.0
+    assert ids(data, renderer.hit_point(x, y, 1, 1)) == ["A", "C"]
+    hover = renderer.hover(data.workspace.table, x, y, 1, 1)
+    assert hover.title == "x · early" and hover.lines == ("2 rows",)
+    assert [s.title for s in renderer.sections] == ["Letter"]
+    assert renderer.legend is not None
+
+
+def test_stacked_bars_sit_on_each_other_and_can_be_shown_as_shares(data) -> None:
+    panel = data.open_tool("bar")
+    panel.set_spec(x="Series", y=None, color="Letter", aggregate="count", stack="stacked")
+    segments = panel.renderer.segments
+    assert segments.top[0].tolist() == [1.0, 3.0] and segments.bottom[0].tolist() == [0.0, 1.0]
+    panel.set_spec(stack="percent")
+    segments = panel.renderer.segments
+    assert segments.top[0, -1] == 100.0
+    hover = panel.renderer.hover(data.workspace.table, 0.0, 50.0, 1, 1)
+    assert hover.lines[-1] == "66.7% of x"
+    assert panel.plot.getAxis("left").labelText == "Share of rows (%)"
+
+
+def test_stacking_is_offered_for_count_and_sum_alone(data) -> None:
+    panel = data.open_tool("bar")
+    panel.set_spec(x="Series", y="pIC50", color="Letter", aggregate="mean", stack="stacked")
+    # a stacked mean means nothing: the bars are grouped whatever the setting says
+    assert panel.renderer.segments.bottom.tolist() == [[0.0, 0.0]] * 3
+    form = panel.controls.form
+    assert not form.isRowVisible(panel.controls.stack)
+    assert form.isRowVisible(panel.controls.errors)  # error bars still stand on the means
+    panel.set_spec(aggregate="sum")
+    assert form.isRowVisible(panel.controls.stack)
+
+
+def test_a_split_bar_chart_keeps_its_settings_and_marks_the_selection(data) -> None:
+    panel = data.open_tool("bar")
+    panel.set_spec(x="Series", y=None, color="Letter", stack="percent", aggregate="count")
+    state = panel.state()
+    assert state["stack"] == "percent" and state["color"] == "Letter"
+    data.workspace.selection.set([int(data.workspace.table.oids[0])], "test")
+    assert panel.renderer.colored._overlay is not None
+    panel.set_spec(**{k: v for k, v in state.items() if k != "camera"})
+    assert panel.renderer.segments.share is not None

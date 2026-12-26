@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox
 
+from chemsuite.apps.table.plotdata.colored_bars import STACKS
 from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
 from chemsuite.apps.table.statistics.columns import CORRELATION_METHODS
@@ -133,6 +134,18 @@ def make_box_controls() -> BoxControls:
         "scatters them. With None, click a box or violin to select its rows"
     )
     return BoxControls(box_shape, box_points)
+
+
+def make_bar_stack() -> QComboBox:
+    """How a bar chart's bars stand when a column splits them."""
+    combo = QComboBox()
+    for key, title in STACKS.items():
+        combo.addItem(title, key)
+    combo.setToolTip(
+        "How the bars of a group stand when a column splits them: side by side, stacked, or "
+        "stacked to the same height so the shares compare (Count and Sum only)"
+    )
+    return combo
 
 
 def make_correlation() -> QComboBox:

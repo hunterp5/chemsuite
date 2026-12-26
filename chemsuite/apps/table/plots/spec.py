@@ -105,6 +105,7 @@ class PlotSpec:
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
+    stack: str = "grouped"  # bar, split by Color: a key of plotdata.colored_bars.STACKS
     columns: tuple[str, ...] = ()  # radar, parallel: the axes; heatmap, matrix: the columns
     heat_cluster: str = "none"  # heatmap: a key of plotdata.heatmap.CLUSTERS
     heat_scaling: str = "none"  # heatmap: a key of plotdata.heatmap.SCALINGS
