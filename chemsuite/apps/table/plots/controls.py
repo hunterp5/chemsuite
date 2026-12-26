@@ -51,6 +51,7 @@ from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
 from .kind_controls import make_constellation_controls, make_gtm_controls, make_heat_controls
+from .references_dialog import ReferencesButton, can_reference
 from .scale_controls import RangeEdit, gradient_icon, side_by_side
 from .series_controls import can_shape, make_series_controls
 from .spec import BARRED, DOSE, HEATMAP, LOG_AXES, OBSPRED, SET_AXES, SHARED_Y, PlotSpec
@@ -111,12 +112,14 @@ STATE_KEYS = (
     "log_x",
     "log_y",
     "axes",
+    "references",
     "color",
     "size",
     "bins",
     "fit",
     "fit_model",
     "fit_degree",
+    "fit_band",
     "curve",
     "aggregate",
     "errors",
@@ -218,7 +221,7 @@ class PlotControls(QObject):
         for box in (self.log_x, self.log_y):
             box.setToolTip("Draw this axis on a log scale (rows at or below zero are left out)")
         self.log_row = side_by_side(self.log_x, self.log_y)
-        self.axes_look = AxesButton()
+        self.axes_look, self.references = AxesButton(), ReferencesButton()
         #: Radar's spokes (and, later, a heatmap's columns)
         self.axes_button = ColumnsPicker(lambda: number_columns(self.table))
         self.axes_button.setToolTip("The number columns drawn as spokes (at least three)")
@@ -249,6 +252,7 @@ class PlotControls(QObject):
             ("Z", self.z),
             ("Log scale", self.log_row),
             ("Axes", self.axes_look),
+            ("Reference lines", self.references),
             ("Color", self.color),
             ("Size", self.size),
             ("Shape", self.series.shape),
@@ -341,7 +345,8 @@ class PlotControls(QObject):
         self.fits.changed.connect(self.changed)
         self.series.more_y.changed.connect(self._column_changed)  # Color hides
         self.series.right_y.changed.connect(self._column_changed)
-        for edit in (self.color_range, self.size_range, self.background, self.axes_look):
+        buttons = (self.axes_look, self.references)
+        for edit in (self.color_range, self.size_range, self.background, *buttons):
             edit.changed.connect(self.changed)
 
     def _make_titles(self) -> None:
@@ -435,6 +440,7 @@ class PlotControls(QObject):
             self.fit,
             self.fit_model,
             self.fit_degree,
+            self.fits.band,
             self.curve,
             self.aggregate,
             self.errors,
@@ -447,6 +453,7 @@ class PlotControls(QObject):
             self.large,
             self.background,
             self.axes_look,
+            self.references,
             self.legend,
             self.structure,
             self.core_summary,
@@ -510,6 +517,7 @@ class PlotControls(QObject):
             log_x=log_x,
             log_y=log_y,
             **self.axes_look.looks(),
+            references=self.references.value(),
             color=chosen(self.color) if colored else None,
             size=chosen(self.size) if kind in SIZED else None,
             bins=self.bins.value() or None
@@ -518,6 +526,7 @@ class PlotControls(QObject):
             fit=self.fit.isChecked() and kind in ("scatter", *MEDCHEM),
             fit_model=self.fit_model.currentData(),
             fit_degree=self.fit_degree.value(),
+            fit_band=self.fits.band.isChecked(),
             curve=self.curve.currentData() if kind == "histogram" and not log_x else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
@@ -593,12 +602,14 @@ class PlotControls(QObject):
             "log_x": self.log_x.isChecked(),
             "log_y": self.log_y.isChecked(),
             "axes": self.axes_look.state(),
+            "references": self.references.state(),
             "color": chosen(self.color) if spec.several else spec.color,
             "size": spec.size,
             "bins": spec.bins,
             "fit": spec.fit,
             "fit_model": spec.fit_model,
             "fit_degree": spec.fit_degree,
+            "fit_band": spec.fit_band,
             "curve": spec.curve,
             "aggregate": self.aggregate.currentData(),
             "errors": self.errors.isChecked(),
@@ -665,7 +676,8 @@ class PlotControls(QObject):
             pick["network_fingerprint"] = self.network_fingerprint
             pick["heat_cluster"], pick["heat_linkage"] = self.heat_cluster, self.heat_linkage
             pick["heat_scaling"] = self.heat_scaling
-            checks = {"fit": self.fit, "errors": self.errors, "drop": self.drop}
+            checks = {"fit_band": self.fits.band}
+            checks |= {"fit": self.fit, "errors": self.errors, "drop": self.drop}
             checks["log_x"], checks["log_y"] = self.log_x, self.log_y
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
             checks["singletons"], checks["legend"] = self.singletons, self.legend
@@ -687,6 +699,7 @@ class PlotControls(QObject):
                 "point_sizes": self._set_point_sizes,
                 "background": self.background.set_value,
                 "axes": self.axes_look.set_state,
+                "references": self.references.set_state,
                 "threshold": self.graph.set_threshold,
                 "gtm_value": self._set_gtm_value,
             }
@@ -845,6 +858,10 @@ class PlotControls(QObject):
             right=several and bool(self.series.right_y.names),
             logs=(self.log_x.isChecked() or kind == DOSE, self.log_y.isChecked()),
         )
+        offered = self.axes_look.offered
+        marked = can_reference(kind, offered.numbers)
+        self.references.offer(marked, offered.logs)
+        shown += (self.references,) if marked else ()
         numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)
         numbered = numbered and not several
         sized = self._is_number(self.size) and kind in SIZED
@@ -911,6 +928,7 @@ class PlotControls(QObject):
 
     def close_dialogs(self) -> None:
         self.axes_look.close_dialog()
+        self.references.close_dialog()
 
     def _kind_changed(self) -> None:
         self.fill_columns()

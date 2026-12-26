@@ -122,28 +122,28 @@ class AxesButton(DialogButton):
         super().__init__("Edit…")
         self.setToolTip("The range, direction and numbers of the plot's axes")
         self._looks = dict.fromkeys(AXES, PLAIN)
-        self._offered = Offered()
+        self.offered = Offered()
 
     def offer(self, kind: str, *, x_numbers: bool, right: bool, logs: tuple[bool, bool]) -> None:
         """Follow the plot: its *kind*, and whether X holds numbers, the right axis is used and
         each axis is logarithmic."""
         if kind not in SET_AXES:
-            self._offered = Offered()
+            self.offered = Offered()
             self.close_dialog()
             return
         x, y = SET_AXES[kind]
         numbers = {"x": x and x_numbers, "y": y, **({"right": True} if right else {})}
         can_log = LOG_AXES.get(kind, (kind == "dose", False))
         log_x, log_y = can_log[0] and logs[0], can_log[1] and logs[1]
-        self._offered = Offered(numbers, {"x": log_x, "y": log_y, "right": log_y})
+        self.offered = Offered(numbers, {"x": log_x, "y": log_y, "right": log_y})
         if isinstance(self.dialog, AxesDialog):
-            self.dialog.offer(self._offered)
+            self.dialog.offer(self.offered)
 
     def looks(self) -> dict[str, AxisLook]:
         """The settings as :class:`~.spec.PlotSpec` takes them; those not offered are plain."""
         found = {}
         for key, look in self._looks.items():
-            numbers = self._offered.numbers.get(key)
+            numbers = self.offered.numbers.get(key)
             if numbers is None:
                 look = PLAIN
             elif not numbers:
@@ -164,7 +164,7 @@ class AxesButton(DialogButton):
                 self.close_dialog()
 
     def make_dialog(self, parent: QWidget) -> AxesDialog:
-        dialog = AxesDialog(parent, self._looks, self._offered)
+        dialog = AxesDialog(parent, self._looks, self.offered)
         before = dict(self._looks)
         dialog.changed.connect(lambda: self._take(dialog.looks()))
         dialog.rejected.connect(lambda: self._take(before))

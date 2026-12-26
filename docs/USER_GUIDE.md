@@ -1411,7 +1411,7 @@ takes Color, Shape, More Y and Right Y, Density also takes Bins).
 | Shape | Text column (a marker shape for each value) | — | — |
 | Bins | — | Number of bins, or Auto | — |
 | Curve | — | Overlay a Normal or Log-normal fit | — |
-| Fit | A least-squares curve: Polynomial (pick its **Degree**; 1 is a straight line), Exponential, Logarithmic or Power. One per category when colored by text | — | — |
+| Fit | A least-squares curve: Polynomial (pick its **Degree**; 1 is a straight line), Exponential, Logarithmic or Power. One per category when colored by text. **95% band** shades where the curve itself lies with 95% confidence; it says nothing of where a new point would fall | — | — |
 
 A **bar chart** has **Group by** (a text column), **Values** (a number column, or (none) to
 count rows), **Summary** (Mean, Median, Sum, Minimum, Maximum or Count) and **Error bars**.
@@ -1453,6 +1453,17 @@ their own axes.
 - Setting the range of the right Y axis alone also holds the left one at its data's range, so that
   both axes read as they are labeled.
 - In a split plot every pane takes the range, with or without **Free Y axis**.
+
+**Reference lines.** **Reference lines ▸ Edit…** marks a value on an axis with a dashed line, or a
+range with a shaded band, such as a potency cutoff or a solubility window. **Add** adds a row: its
+axis (X, Y or Right Y), **Line** or **Band**, the value or the two ends, a note and a color. They are
+offered on every axis that holds numbers, the MedChem plots and Observed vs Predicted included.
+
+- They are drawn behind the points and in every pane of a split plot. The note is written inside the
+  plot, at the line's end.
+- They do not change what the view shows: a line beyond the data appears once you zoom out or set the
+  axis's **Range**.
+- On a log axis, type the value itself, not its log.
 
 **Colors and sizes.** These rows appear only where they apply:
 
@@ -1506,7 +1517,7 @@ cells are drawn as ×. A selected point keeps its shape.
   its value, its bar and n. Box and Lasso select the rows whose own points are inside.
 - On a log axis the mean and its bar are those of the logged values (a geometric mean), and the
   card shows where the bar ends. A From Column bar that would reach zero or below has no lower end.
-- A **Fit** is fitted to every row, not to the means.
+- A **Fit** is fitted to every row, not to the means, and so is its band.
 
 **Legend.** When a 2D plot is colored, sized or shaped by a column, a legend in its top right corner
 explains it, each part headed by the column's name. A number column's colors are shown as the

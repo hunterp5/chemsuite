@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from chemsuite.apps.table.plotdata.axis_range import PLAIN, AxisLook
 from chemsuite.apps.table.plotdata.ink import RGB
+from chemsuite.apps.table.plotdata.references import Reference
 from chemsuite.apps.table.plotdata.style import DEFAULT_MAP
 
 Range = tuple[float | None, float | None]
@@ -80,6 +81,7 @@ class PlotSpec:
     x_axis: AxisLook = PLAIN  # a SET_AXES kind: the range, direction and numbers chosen
     y_axis: AxisLook = PLAIN
     right_axis: AxisLook = PLAIN  # its direction is the left one's
+    references: tuple[Reference, ...] = ()  # lines and bands marked on its axes
     color: str | None = None
     size: str | None = None
     shape: str | None = None  # a text column: a marker shape per value (a SHAPED kind)
@@ -90,6 +92,7 @@ class PlotSpec:
     fit: bool = False  # scatter: least-squares curve(s)
     fit_model: str = "polynomial"  # scatter fit: a key of statistics.columns.CURVE_MODELS
     fit_degree: int = 1  # scatter fit, polynomial: 1 is a straight line
+    fit_band: bool = False  # scatter fit: its 95% confidence band
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")

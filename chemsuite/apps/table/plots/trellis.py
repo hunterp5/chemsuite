@@ -45,6 +45,7 @@ from .dose import points_column
 from .legend import ColorScale, PlotLegend, Section
 from .live_resize import LiveView
 from .log_axis import PlotAxis
+from .references import ReferenceLines
 from .renderers import BoxRenderer, DensityRenderer, HistogramRenderer
 from .right_axis import RightAxis
 from .scatter import ScatterRenderer
@@ -122,6 +123,7 @@ class Pane:
     plot: pg.PlotItem
     box: SelectViewBox
     header: Caption
+    references: ReferenceLines
     renderer: object | None = None
     facet: Facet = NOTHING
 
@@ -199,6 +201,7 @@ class Trellis(LiveView):
                 axis.setPen(pg.mkPen(colors.text))
                 axis.setTextPen(pg.mkPen(colors.text))
             dress_axes(pane.plot, spec)
+            pane.references.draw(spec, pane.renderer)
         self._shade()
         self._show_titles(spec)
         self._show_legend(spec)
@@ -245,7 +248,7 @@ class Trellis(LiveView):
         header.setCursor(Qt.CursorShape.PointingHandCursor)
         box.disableAutoRange()  # the panes are fitted together
         box.set_mode(self.mode)
-        pane = Pane(plot, box, header)
+        pane = Pane(plot, box, header, ReferenceLines(plot))
         self._connect(pane)
         return pane
 

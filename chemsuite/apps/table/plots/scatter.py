@@ -116,7 +116,7 @@ class ScatterRenderer:
             pen=pg.mkPen(HIGHLIGHT, width=1.6), brush=brush(HIGHLIGHT, 160), pxMode=True
         )
         self._overlay.setZValue(10)
-        self._fit_lines: list[pg.PlotDataItem] = []
+        self._fit_lines: list = []  # the curves, and their bands
         self.errors = ErrorBars(plot)
         self.point_size = POINT_SIZE
         self._guide_items: list = []
@@ -418,7 +418,14 @@ class ScatterRenderer:
             y = self.several.y
             placings = [self.several.placing_of(code) for code in range(len(groups))]
         lines, notes = draw_fits(
-            self.plot, self.x, y, groups, spec.fit_model, spec.fit_degree, placings
+            self.plot,
+            self.x,
+            y,
+            groups,
+            spec.fit_model,
+            spec.fit_degree,
+            placings,
+            band=spec.fit_band,
         )
         self._fit_lines.extend(lines)
         return notes

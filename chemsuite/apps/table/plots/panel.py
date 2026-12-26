@@ -82,6 +82,7 @@ from .live_resize import LivePlotWidget
 from .log_axis import PlotAxis
 from .obspred import ObsPredRenderer
 from .radar import RadarRenderer
+from .references import ReferenceLines
 from .renderers import RENDERERS
 from .right_axis import RightAxis
 from .spec import DOSE, HEATMAP, OBSPRED, Hover, PlotSpec
@@ -246,6 +247,7 @@ class PlotPanel(ToolPanel):
         self._layout.addWidget(frame, 1)
 
         self.renderer = None
+        self.references = ReferenceLines(self.plot)
         self._rebuild_timer = QTimer(self)
         self._rebuild_timer.setSingleShot(True)
         self._rebuild_timer.setInterval(REBUILD_DELAY_MS)
@@ -380,6 +382,7 @@ class PlotPanel(ToolPanel):
         self.plot.getAxis("bottom").setLogMode(spec.log_x)
         self.plot.getAxis("left").setLogMode(spec.log_y)
         dress_axes(self.plot, spec)
+        self.references.draw(spec, self.renderer)
         color = QColor(*ink().text)
         self.plot.setTitle(spec.plot_title or None, color=color, size=TITLE_SIZE)
         for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):

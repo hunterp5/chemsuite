@@ -26,7 +26,7 @@ from .scale_controls import side_by_side
 
 
 class FitControls(QObject):
-    """Fit, the curve model, and the polynomial's degree, in one row (:attr:`row`)."""
+    """Fit, the curve model, the polynomial's degree and the band, in one row (:attr:`row`)."""
 
     changed = Signal()
 
@@ -42,15 +42,19 @@ class FitControls(QObject):
         self.degree.setRange(1, 6)
         self.degree.setPrefix("Degree ")
         self.degree.setToolTip("1 is a straight line")
-        self.row = side_by_side(self.fit, self.model, self.degree)
+        self.band = QCheckBox("95% band")
+        self.band.setToolTip("Shade where the curve itself lies with 95% confidence")
+        self.row = side_by_side(self.fit, self.model, self.degree, self.band)
         self.fit.toggled.connect(self.enable)
         self.fit.toggled.connect(self.changed)
         self.model.currentIndexChanged.connect(self.enable)
         self.model.currentIndexChanged.connect(self.changed)
         self.degree.valueChanged.connect(self.changed)
+        self.band.toggled.connect(self.changed)
         self.enable()
 
     def enable(self) -> None:
-        """The model needs Fit ticked; the degree, a polynomial too."""
+        """The model and the band need Fit ticked; the degree, a polynomial too."""
         self.model.setEnabled(self.fit.isChecked())
+        self.band.setEnabled(self.fit.isChecked())
         self.degree.setEnabled(self.fit.isChecked() and self.model.currentData() == "polynomial")
