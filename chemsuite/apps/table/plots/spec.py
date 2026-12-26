@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from chemsuite.apps.table.plotdata.axis_range import PLAIN, AxisLook
 from chemsuite.apps.table.plotdata.ink import RGB
+from chemsuite.apps.table.plotdata.parallel import Brush
 from chemsuite.apps.table.plotdata.references import Reference
 from chemsuite.apps.table.plotdata.style import DEFAULT_MAP
 
@@ -28,8 +29,12 @@ Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
 MATRIX = "matrix"  # the Scatter Matrix kind (``matrix.ScatterMatrix``)
 MATRIX_COLUMNS = 8  # the most it draws
+PARALLEL = "parallel"  # the Parallel Coordinates kind (``parallel.ParallelRenderer``)
+PARALLEL_COLUMNS = 20
 HEATMAP = "heatmap"  # the Heatmap kind (``heatmap.HeatmapRenderer``)
 OBSPRED = "obspred"  # Observed vs Predicted (``obspred.ObsPredRenderer``)
+#: the kinds that draw a list of number columns, and have no X or Y column
+COLUMN_KINDS = ("radar", HEATMAP, MATRIX, PARALLEL)
 
 #: the kinds whose X and Y axes can be drawn on a log scale (a histogram's X only for numbers)
 LOG_AXES: dict[str, tuple[bool, bool]] = {
@@ -100,7 +105,7 @@ class PlotSpec:
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
-    columns: tuple[str, ...] = ()  # radar: the axes; heatmap, matrix: the columns
+    columns: tuple[str, ...] = ()  # radar, parallel: the axes; heatmap, matrix: the columns
     heat_cluster: str = "none"  # heatmap: a key of plotdata.heatmap.CLUSTERS
     heat_scaling: str = "none"  # heatmap: a key of plotdata.heatmap.SCALINGS
     heat_linkage: str = "average"  # heatmap: a key of plotdata.heatmap.LINKAGES
@@ -108,6 +113,7 @@ class PlotSpec:
     box_shape: str = "box"  # box: a key of box.SHAPES
     box_points: str = "strip"  # box: a key of box.POINTS
     correlation: str = "pearson"  # matrix: a key of statistics.columns.CORRELATION_METHODS
+    brushes: tuple[Brush, ...] = ()  # parallel: the ranges brushed on its axes
     bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
     z: str | None = None  # 3D: the third axis (the landscape's height)
     drop: bool = False  # 3D scatter: lines from each point down to the floor

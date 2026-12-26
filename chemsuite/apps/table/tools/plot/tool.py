@@ -178,9 +178,18 @@ TOOLS = [
         id="radar",
         title="Radar",
         menu=("Plot",),
-        separator_after=True,
         open=lambda ctx: _open(ctx, "radar"),
         tip="Several properties at once on spokes: the selected compounds against the mean.",
+    ),
+    Tool(
+        id="parallel",
+        title="Parallel Coordinates",
+        menu=("Plot",),
+        separator_after=True,
+        open=lambda ctx: _open(ctx, "parallel"),
+        needs=_needs_numbers,
+        tip="A line per compound across an axis per property; drag along the axes to select the "
+        "compounds within every range.",
     ),
     Tool(
         id="dose",

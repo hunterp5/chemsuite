@@ -2727,9 +2727,20 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    reference lines, sloped lines, free text and arrows, prediction bands, labels on 3D plots, tick
    spacing by hand, export at another shape than the plot's, sharing templates as files, and a
    default template.
-8. **The high-value kinds**: points over the Box Plot (violin, strip, swarm); the scatter
-   matrix as a kind (`apps/table/plots/pair_scatter.py` exists, not offered as one); parallel
-   coordinates, brushed and selectable.
+8. ✅ **The high-value kinds** (done 2026-12-25). The Box Plot draws a box, a violin or both, with a
+   strip, a swarm or no points (`apps/table/plots/box.py`, `apps/table/plotdata/violin.py`,
+   `swarm.py`). The Scatter Matrix (`apps/table/plots/matrix.py`) shares its panes with the split
+   plots (`pane_grid.py`); its cells have no grid lines, which took two thirds of a pan step, and
+   past 150,000 points they are shaded by count. Parallel Coordinates (`apps/table/plots/parallel.py`,
+   `brushes.py`, `apps/table/plotdata/parallel.py`) selects the rows within its brushes. Qt needs
+   about 9 ms for one smooth line wider than a pixel, so `line_picture.py` paints the lines as a
+   picture of the size shown, and as lines in a PDF or SVG. (`pair_scatter.py`, which this list once
+   called a scatter matrix, plots pairs of compounds, for Activity Cliffs.) At 50,000 rows (Mac): a
+   violin with a swarm is drawn in 0.13 s; a matrix of 5 columns opens in 0.3 s and pans in 11 ms a
+   step (28 ms just below the shading); parallel coordinates with 6 axes open in 0.3 s, a brush
+   drags in 39 ms a step and selects in 0.26 s when let go. Not built: colors or split groups within
+   a Box Plot, half violins, significance brackets; log axes, fits and labels in the matrix;
+   reversed or log axes, text columns, curved lines and panes in parallel coordinates.
 9. **The expected kinds**: waterfall; cumulative distribution and Q-Q; ROC, precision-recall
    and enrichment curves; residuals and Bland-Altman; contour and 2D density surfaces; pie or
    donut; stacked and grouped bars.

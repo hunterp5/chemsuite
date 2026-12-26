@@ -30,7 +30,18 @@ from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .gtm import DENSITY, GTM
 from .references_dialog import can_reference
 from .series_controls import can_shape
-from .spec import DOSE, HEATMAP, LOG_AXES, MATRIX, MATRIX_COLUMNS, OBSPRED, SET_AXES
+from .spec import (
+    COLUMN_KINDS,
+    DOSE,
+    HEATMAP,
+    LOG_AXES,
+    MATRIX,
+    MATRIX_COLUMNS,
+    OBSPRED,
+    PARALLEL,
+    PARALLEL_COLUMNS,
+    SET_AXES,
+)
 
 if TYPE_CHECKING:
     from .controls import PlotControls
@@ -45,6 +56,7 @@ KINDS = {
     "density": "Density",
     MATRIX: "Scatter Matrix",
     "radar": "Radar",
+    PARALLEL: "Parallel Coordinates",
     DOSE: "Dose-Response",
     HEATMAP: "Heatmap",
     OBSPRED: "Observed vs Predicted",
@@ -64,7 +76,7 @@ MEDCHEM = tuple(GUIDES)
 XY_KINDS = ("scatter", "line", "density", OBSPRED, *KINDS_3D)
 CONSTELLATION = "constellation"
 #: kinds coloring their points by a column
-COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED, MATRIX)
+COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED, MATRIX, PARALLEL)
 #: kinds sizing their points by a column
 SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds drawn from a structure column
@@ -75,9 +87,13 @@ MAPPED = ("density", "landscape", GTM, HEATMAP)
 HEATMAP_COLUMNS = 12
 #: and a new scatter matrix
 MATRIX_START = 5
+#: and new parallel coordinates
+PARALLEL_START = 6
 #: what the kinds with a list of columns do with them
 COLUMN_TIPS = {
     "radar": "The number columns drawn as spokes (at least three)",
+    PARALLEL: f"The number columns drawn as axes (2 to {PARALLEL_COLUMNS}), left to right in the "
+    "order ticked",
     HEATMAP: "The number columns drawn, left to right in the order ticked",
     MATRIX: f"The number columns drawn against each other (2 to {MATRIX_COLUMNS}), in the order "
     "ticked",
@@ -115,6 +131,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         "radar": [],
         DOSE: [],
         MATRIX: [],
+        PARALLEL: [],
         HEATMAP: [],
         OBSPRED: numbers,
         "scatter3d": numbers,
@@ -167,6 +184,8 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         axes = numbers[:HEATMAP_COLUMNS]
     elif kind == MATRIX and (initial or len(axes) < 2):
         axes = numbers[:MATRIX_START]
+    elif kind == PARALLEL and (initial or len(axes) < 2):
+        axes = numbers[:PARALLEL_START]
     elif initial or (kind == "radar" and len(axes) < 3):
         axes = axes if len(axes) >= 3 else numbers[:6]
     controls.axes_button.set_names(axes)
@@ -190,6 +209,7 @@ def show_rows(controls: PlotControls) -> None:
         "radar": (controls.axes_button,),
         DOSE: (),
         MATRIX: (controls.axes_button, controls.correlation, controls.color),
+        PARALLEL: (controls.axes_button, controls.color),
         HEATMAP: _heat_rows(controls),
         OBSPRED: (controls.x, controls.y, controls.color, controls.size, controls.bands),
         "scatter3d": (
@@ -249,7 +269,7 @@ def show_rows(controls: PlotControls) -> None:
     shown += (controls.color_range,) if numbered or kind == HEATMAP else ()
     shown += (controls.size_range, controls.point_sizes) if sized else ()
     shown += (controls.core_summary,) if numbered and kind == CONSTELLATION else ()
-    if kind not in ("radar", HEATMAP, MATRIX, *GRAPH_KINDS, GTM, *MEDCHEM):  # none, or fixed
+    if kind not in (*COLUMN_KINDS, *GRAPH_KINDS, GTM, *MEDCHEM):  # none, or fixed
         shown += (controls.x_label, controls.y_label)
     shown += (controls.right_label,) if several and controls.series.right_y.names else ()
     shown += (controls.z_label,) if kind in KINDS_3D else ()

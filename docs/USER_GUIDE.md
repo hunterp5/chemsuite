@@ -1363,6 +1363,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
 | **Scatter Matrix** | Several number columns against each other: scatters, histograms and correlations (see below). |
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (center: lowest, rim: highest). Shows the mean of the plotted rows in gray, and each selected row (up to 12) in its own color. |
+| **Parallel Coordinates** | A line per compound across an axis per number column; brush ranges to select (see below). |
 | **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the table's current row (the first 12 plotted when there is none). Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
 | **Heatmap** | The plotted rows × the chosen number columns (**Columns**; Plot ▸ Heatmap starts with the first 12) as colored cells: an assay panel or a selectivity profile at a glance. Blank cells are light gray, and rows with no value in any chosen column are left out. **Cluster** orders the rows, the columns or both by hierarchical clustering (Euclidean distance; **Linkage** Average, Complete or Ward) and draws the trees beside them; blank cells take their column's mean for clustering only, and more than 5,000 rows keep the table's order. **Scaling** puts each column on its own scale before it is colored (None, the default, for columns in the same units; Z-score, Min-max or Robust otherwise). **Row labels** names the rows (up to 60 rows), and the color bar beside the plot gives the scale. Click, box and lasso select rows, which are marked at the left edge; hovering a cell shows its value. Grayed out with fewer than two number columns. |
 | **Observed vs Predicted** | A model's predictions (Y) against the measured values (X), on one range so the y = x line runs at 45°. Opened from Plot ▸ Observed vs Predicted, it picks the first **… Predicted** column, its target and its **… In Domain** column; the QSAR Models panel's **Plot** opens it on the current model. **Bands** shades ±0.5 and ±1 about y = x (log units, for a pActivity). The plot's corner gives n, R², RMSE and MAE. With an **In Domain** column as Color, the points are blue inside the applicability domain and orange outside it. Click, box and lasso select rows as on a Scatter. Grayed out without a **… Predicted** column. |
@@ -1397,6 +1398,22 @@ gets a row and a column of cells:
 - **Color** colors the points by a column. Past 150,000 points over all the scatters (for example 15,000
   rows with 5 columns) they are shaded by how many points fall together, as in Density, and **Color**
   has no effect. Selecting works the same.
+
+**Parallel Coordinates.** Each number column under **Columns** (2 to 20; a new plot starts with the
+first 6) is an upright axis from its lowest to its highest value, and each compound a line across them:
+
+- **Drag along an axis** to brush a range. The compounds inside the brushes of every axis are
+  selected; nothing is hidden. Drag a brush to move it, drag one of its ends to resize it, and click it
+  to remove it. Past 2,000 compounds the plot shows a sample while you drag, and the selection is made
+  when you let go.
+- Selecting something else, here or elsewhere, removes the brushes. So does changing the kind of plot.
+- Click a line to select it. **Box Select** and **Lasso Select** take every line that passes through.
+- Drag a column's name sideways to move its axis.
+- A missing value leaves a gap in the line. A value with a gap on both sides is a dot.
+- **Color** colors the lines by a column. The selected ones are drawn on top and the others fade.
+- The plot does not pan or zoom. An axis whose values are all the same cannot be brushed.
+- The brushes are saved with the document, but not in a template. In a PDF or SVG, more than 5,000
+  lines are saved as a picture.
 
 **Switching plots.** The cog's **Plot** list holds every kind, 2D and 3D. Changing it redraws
 in the same pane: the columns you chose, the title, the point cards and the selection carry

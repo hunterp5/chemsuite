@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 #: settings of one document: a GTM plot's map is an asset of its own
-NOT_KEPT = ("gtm_map",)
+NOT_KEPT = ("gtm_map", "brushes")
 
 
 def template_folder() -> TemplateFolder:

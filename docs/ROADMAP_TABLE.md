@@ -64,13 +64,10 @@ Packaging outranks all of them and is not this file's (see [ROADMAP.md](ROADMAP.
   option (MIT, but Java, so an external interpreter as AiZynthFinder has, or a port). Structure to
   name is declined, below.
 
-## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–7 done)
+## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–8 done)
 
 In this order; each big phase starts in plan mode.
 
-8. **The high-value kinds**: points over the Box Plot (violin, strip, swarm); the scatter matrix as
-   a kind (`apps/table/plots/pair_scatter.py` exists and is not offered as one); parallel
-   coordinates, brushed and selectable.
 9. **The expected kinds**: waterfall; cumulative distribution and Q-Q; ROC, precision-recall and
    enrichment curves; residuals and Bland-Altman; contour and 2D density surfaces; pie or donut;
    stacked and grouped bars.

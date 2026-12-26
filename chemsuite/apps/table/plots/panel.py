@@ -86,12 +86,13 @@ from .log_axis import PlotAxis
 from .matrix import ScatterMatrix
 from .obspred import ObsPredRenderer
 from .pane_grid import PaneGrid
+from .parallel import ParallelRenderer
 from .point_labels import PointLabels
 from .radar import RadarRenderer
 from .references import ReferenceLines
 from .renderers import RENDERERS
 from .right_axis import RightAxis
-from .spec import DOSE, HEATMAP, MATRIX, OBSPRED, Hover, PlotSpec
+from .spec import DOSE, HEATMAP, MATRIX, OBSPRED, PARALLEL, Hover, PlotSpec
 from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
 from .theme_ink import paint_axes, plot_ink, saved_on_paper
 from .trellis import Trellis
@@ -119,6 +120,7 @@ DRAWN_BY = {**RENDERERS, CONSTELLATION: ConstellationRenderer, TMAP: GraphRender
 DRAWN_BY[NETWORK] = GraphRenderer
 DRAWN_BY["radar"] = RadarRenderer
 DRAWN_BY[GTM] = GtmRenderer
+DRAWN_BY[PARALLEL] = ParallelRenderer
 DRAWN_BY[DOSE] = DoseRenderer
 DRAWN_BY[HEATMAP] = HeatmapRenderer
 DRAWN_BY[OBSPRED] = ObsPredRenderer
@@ -395,12 +397,17 @@ class PlotPanel(ToolPanel):
             self.renderer = renderer_type(self.plot)
             if isinstance(self.renderer, BoxRenderer):
                 self.renderer.moved = self.update_pinned
+            if isinstance(self.renderer, ParallelRenderer):
+                self.renderer.brushed = self._on_brushed
+                self.renderer.reordered = self._on_reordered
         oids = self.oids()
         if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
             finder = self.finder(spec.kind)
             self.renderer.data = finder.result(spec, oids)
             self.renderer.waiting = finder.message
         self.summary.setText(self.renderer.build(self.table, spec, oids))
+        if isinstance(self.renderer, ParallelRenderer) and self.renderer.new_brushes:
+            self.selection.set(self.renderer.within().tolist(), self._origin)
         # the renderer drew log10 values; the axes only label them (never PlotItem's own
         # log mode, which would transform its lines a second time)
         self.plot.getAxis("bottom").setLogMode(spec.log_x)
@@ -698,6 +705,17 @@ class PlotPanel(ToolPanel):
     def _on_click(self, x: float, y: float, modifiers) -> None:
         sx, sy = self.view_box.viewPixelSize()
         self._select(self.renderer.hit_point(x, y, sx, sy), modifiers)
+
+    def _on_brushed(self, oids: np.ndarray | None) -> None:
+        """Parallel coordinates were brushed (None: their brushes went, as others were selected)."""
+        self.controls.set_brushes(self.renderer.brush_setting())
+        if oids is not None:
+            self._select(oids, Qt.KeyboardModifier.NoModifier)
+
+    def _on_reordered(self, columns: list[str]) -> None:
+        picker = self.controls.axes_button
+        picker.set_names([*columns, *(n for n in picker.names if n not in columns)])
+        self.rebuild()
 
     # -- hovering -------------------------------------------------------------------------------
     def _on_mouse_moved(self, args) -> None:

@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.plotdata.data import number_columns
+from chemsuite.apps.table.plotdata.parallel import Brush, clean_brushes
 from chemsuite.apps.table.plotdata.stats import AGGREGATES, CURVES
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP
 from chemsuite.apps.table.statistics.agreement import default_columns
@@ -73,7 +74,7 @@ from .kind_rows import (
 from .references_dialog import ReferencesButton
 from .scale_controls import RangeEdit, gradient_icon, side_by_side
 from .series_controls import can_shape, make_series_controls
-from .spec import BARRED, DOSE, HEATMAP, MATRIX, OBSPRED, SHARED_Y, PlotSpec
+from .spec import BARRED, COLUMN_KINDS, DOSE, OBSPRED, PARALLEL, SHARED_Y, PlotSpec
 from .split_controls import can_split, make_split_controls
 from .template_button import TemplateButton
 
@@ -139,6 +140,7 @@ STATE_KEYS = (
     "box_shape",
     "box_points",
     "correlation",
+    "brushes",
     "shape",
     "label_column",
     "labels_selected",
@@ -206,6 +208,7 @@ class PlotControls(QObject):
         self.axes_button = ColumnsPicker(lambda: number_columns(self.table))
         self.axes_button.setToolTip("The number columns drawn as spokes (at least three)")
         self.axes_button.changed.connect(self.changed)
+        self.brushes: tuple[Brush, ...] = ()  # drawn on the plot, not set in a row of the form
         self._make_scale_controls()
         self._make_kind_controls()
         self._make_graph_controls()
@@ -503,7 +506,7 @@ class PlotControls(QObject):
             y_label="" if guide else self.y_label.text().strip(),
             z_label=self.z_label.text().strip(),
             right_label=self.right_label.text().strip(),
-            x=x if kind not in ("radar", DOSE, HEATMAP, MATRIX, *STRUCTURED) else None,
+            x=x if kind not in (*COLUMN_KINDS, DOSE, *STRUCTURED) else None,
             y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
             more_y=tuple(more),
             right_y=tuple(right),
@@ -523,7 +526,7 @@ class PlotControls(QObject):
             curve=self.curve.currentData() if kind == "histogram" and not log_x else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
-            columns=tuple(self.axes_button.names) if kind in ("radar", HEATMAP, MATRIX) else (),
+            columns=tuple(self.axes_button.names) if kind in COLUMN_KINDS else (),
             z=chosen(self.z) if kind in KINDS_3D else None,
             drop=self.drop.isChecked() and kind == "scatter3d",
             cmap=self.cmap.currentData(),
@@ -558,6 +561,7 @@ class PlotControls(QObject):
             box_shape=self.boxes.box_shape.currentData(),
             box_points=self.boxes.box_points.currentData(),
             correlation=self.correlation.currentData(),
+            brushes=self.brushes if kind == PARALLEL else (),
             shape=chosen(self.series.shape) if can_shape(kind) else None,
             label_column=chosen(self.series.label) if can_shape(kind) else None,
             labels_selected=self.series.selected_only.isChecked(),
@@ -568,6 +572,10 @@ class PlotControls(QObject):
             split_panes=self.split.panes.value(),
             free_y=self.split.free_y.isChecked() and kind not in SHARED_Y,
         )
+
+    def set_brushes(self, value: object) -> None:
+        """Parallel coordinates' brushes, as the plot or a saved setting has them."""
+        self.brushes = clean_brushes(value)
 
     def _set_gtm_value(self, value: object) -> None:
         """A column's landscape, or (None, or a column that is gone) the density."""
@@ -641,6 +649,7 @@ class PlotControls(QObject):
             "box_shape": spec.box_shape,
             "box_points": spec.box_points,
             "correlation": spec.correlation,
+            "brushes": [list(brush) for brush in spec.brushes],
             "shape": chosen(self.series.shape),
             "label_column": chosen(self.series.label),
             "labels_selected": self.series.selected_only.isChecked(),
@@ -703,6 +712,7 @@ class PlotControls(QObject):
                 "references": self.references.set_state,
                 "threshold": self.graph.set_threshold,
                 "gtm_value": self._set_gtm_value,
+                "brushes": self.set_brushes,
             }
             for key in self.texts:
                 setters[key] = lambda v, key=key: self._set_text(key, v)
@@ -755,6 +765,7 @@ class PlotControls(QObject):
         self.references.close_dialog()
 
     def _kind_changed(self) -> None:
+        self.brushes = ()
         self.fill_columns()
         self._fill_obspred()
         self.changed.emit()
