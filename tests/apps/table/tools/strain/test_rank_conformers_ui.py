@@ -52,8 +52,8 @@ def _pose(smiles: str) -> bytes:
 
 @pytest.fixture
 def chem(window):
-    """Two rows with ensembles (3 and 2 conformers, one of each outside a 10 kcal/mol window),
-    a pose column beside them, and a third row with no 3D."""
+    """Two rows with ensembles (3 and 2 conformers), a pose column beside them, and a third row
+    with no 3D."""
     from chemsuite.apps.table.document.main_window import Workspace
     from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.model.table.columns import StructureColumn
@@ -96,13 +96,12 @@ def xtb(tmp_path, monkeypatch):
 
 
 def test_the_dialog_opens_on_the_conformer_column_and_states_the_cost(chem, xtb) -> None:
-    """The window does not bound the cost, so the button counts the conformers inside it."""
+    """How many the window keeps is known only once a force field has relaxed them, so the button
+    states the most the run can cost."""
     dialog = chem.open_tool("rank_conformers")
     assert dialog.structure.currentText() == "Conformers"
     assert dialog.measure.currentData() == ""  # None: rank only
-    assert dialog.primary.text() == "Rank 4 Conformers", "one of the five is outside the window"
-    dialog.window.setValue(100.0)
-    assert dialog.primary.text() == "Rank 5 Conformers"
+    assert dialog.primary.text() == "Rank Up to 5 Conformers"
 
 
 def test_global_strain_is_offered_only_with_something_to_measure(chem, xtb) -> None:
@@ -129,7 +128,11 @@ def test_it_says_where_xtb_is_set_up_rather_than_starting_a_job(chem, monkeypatc
     assert dialog.run() is None
 
 
-def test_it_writes_the_ranked_column_with_gfn2s_label(chem, xtb, qtbot) -> None:
+def test_it_writes_the_ranked_column_with_gfn2s_label(chem, xtb, qtbot, monkeypatch) -> None:
+    from chemsuite.chem.qm import ensemble
+
+    given = [0.0, 1.0, 50.0]  # the first row's third conformer is outside the window
+    monkeypatch.setattr(ensemble, "relaxed_energies", lambda mol: given[: mol.GetNumConformers()])
     table = chem.workspace.table
     dialog = chem.open_tool("rank_conformers")
     dialog.run()

@@ -219,8 +219,10 @@ against the real binary.
    - **Its own tool, not another checkbox on Ligand Strain**: it rewrites a structure column,
      which Ligand Strain never does. **One dialog, two columns** — the ensemble to rank and,
      optionally, the poses to measure — so one pass of xtb does both.
-   - **An energy window, not a count**, bounds the cost, with the real conformer total in the
-     button because the window does not bound it by itself.
+   - **An energy window, not a count**, bounds the cost. Since 2026-12-26 it is on energies the
+     force field has **relaxed on a copy**, because the ones CONFORGE writes are mostly clashes
+     ([qm/x3-review.md](qm/x3-review.md)); how many it keeps is then not known beforehand, so the
+     button states the most it can be.
    - **The ranked column holds the relaxed geometries** by default (*As Generated* beside it),
      so each energy belongs to the geometry it is reported for, and **holds only the
      conformers that were ranked**: carrying the rest would put MMFF94 ΔE and GFN2 ΔE in one

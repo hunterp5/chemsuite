@@ -76,11 +76,48 @@ def flat(tmp_path):
 
 
 # -- the window ----------------------------------------------------------------------------
-def test_the_window_keeps_the_conformers_within_it() -> None:
-    mol = ensemble_of(count=4, deltas=[0.0, 2.0, 9.5, 40.0])
-    chosen, windowless = ensemble.within_window(mol, 10.0)
-    assert chosen == [0, 1, 2]
+def test_the_window_keeps_the_conformers_within_it(monkeypatch) -> None:
+    monkeypatch.setattr(ensemble, "relaxed_energies", lambda _mol: [-3.0, 6.5, -5.0, 35.0])
+    chosen, windowless = ensemble.within_window(ensemble_of(count=4), 10.0)
+    assert chosen == [0, 2], "within ten of the lowest, whichever conformer that is"
     assert not windowless
+
+
+def test_a_clashed_conformer_is_not_dropped_for_its_clash() -> None:
+    """CONFORGE writes its conformers unrelaxed, so their ΔE is mostly atoms sitting too close:
+    here two hydrogens nearly touch, which any relaxation lets go of at once."""
+    mol = ensemble_of(count=2)
+    clashed = mol.GetConformer(1)
+    ends = [atom.GetIdx() for atom in mol.GetAtoms() if atom.GetAtomicNum() == 1][:2]
+    one, two = (clashed.GetAtomPosition(at) for at in ends)
+    clashed.SetAtomPosition(ends[0], two + (one - two) * 0.4)
+    before = clashed.GetPositions()
+    field = AllChem.MMFFGetMoleculeProperties(mol)
+    as_made = [AllChem.MMFFGetMoleculeForceField(mol, field, confId=at).CalcEnergy()
+               for at in (0, 1)]  # fmt: skip
+    energies.annotate(mol, as_made, "MMFF94")
+    assert energies.delta_of(mol, 1) > 10.0, "outside the window as it stands"
+    assert ensemble.within_window(mol, 10.0)[0] == [0, 1]
+    assert clashed.GetPositions() == pytest.approx(before), "only a copy is relaxed"
+
+
+def test_an_ensemble_gfn2_ranked_is_windowed_on_its_own_energies(monkeypatch) -> None:
+    monkeypatch.setattr(ensemble, "relaxed_energies", lambda _mol: [0.0, 0.0, 0.0])
+    mol = ensemble_of(count=3)
+    energies.annotate(mol, [0.0, 4.0, 40.0], ensemble.GFN2_LABEL)
+    assert ensemble.within_window(mol, 10.0)[0] == [0, 1]
+
+
+def test_a_molecule_no_force_field_can_do_keeps_the_energies_it_came_with(monkeypatch) -> None:
+    monkeypatch.setattr(ensemble, "relaxed_energies", lambda _mol: [])
+    mol = ensemble_of(count=3, deltas=[0.0, 4.0, 40.0])
+    assert ensemble.within_window(mol, 10.0)[0] == [0, 1]
+
+
+def test_dropping_the_conformer_that_came_first_is_a_reordering(flat, monkeypatch) -> None:
+    monkeypatch.setattr(ensemble, "relaxed_energies", lambda _mol: [40.0, 0.0])
+    found = ensemble.rank(ensemble_of(count=2), flat)
+    assert found.ranked == 1 and found.reordered
 
 
 def test_an_ensemble_with_no_energies_considers_every_conformer() -> None:
@@ -118,10 +155,11 @@ def test_the_ranked_conformers_carry_gfn2_energies_and_the_method_label(flat) ->
     assert sum(row.population for row in rows) == pytest.approx(1.0)
 
 
-def test_conformers_outside_the_window_are_left_out_and_counted(flat) -> None:
+def test_conformers_outside_the_window_are_left_out_and_counted(flat, monkeypatch) -> None:
     """Carrying them would put MMFF94 ΔE and GFN2 ΔE in one list with no way to tell which is
     which, so the ranked ensemble holds what was ranked and the message says the rest."""
-    mol = ensemble_of(count=4, deltas=[0.0, 1.0, 50.0, 60.0])
+    monkeypatch.setattr(ensemble, "relaxed_energies", lambda _mol: [0.0, 1.0, 50.0, 60.0])
+    mol = ensemble_of(count=4)
     found = ensemble.rank(mol, flat, window=10.0)
     assert found.considered == 2 and found.skipped == 2
     assert found.mol.GetNumConformers() == 2

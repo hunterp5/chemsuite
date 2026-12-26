@@ -118,6 +118,20 @@ def _optimize(mol: Chem.Mol, settings: ConformerSettings) -> tuple[list[float], 
     return [float(energy) for _not_converged, energy in results], name
 
 
+def relaxed_energies(mol: Chem.Mol) -> list[float]:
+    """Each conformer's energy (kcal/mol, in stored order) once relaxed with MMFF94, or with UFF
+    where MMFF94 has no parameters. *mol* keeps its geometries: the relaxing is done on a copy.
+
+    Empty when neither field can do the molecule. For comparing conformers whose own energies are
+    mostly atoms sitting too close, as CONFORGE's are, which it writes unrelaxed.
+    """
+    try:
+        found, _name = _optimize(Chem.Mol(mol), ConformerSettings())
+    except _FAILURES:
+        return []
+    return found if all(np.isfinite(found)) else []
+
+
 def _distinct(mol: Chem.Mol, order: list[int], prune_rms: float) -> list[int]:
     """*order* without conformers that optimized onto an earlier (lower-energy) one."""
     if prune_rms <= 0 or len(order) < 2:

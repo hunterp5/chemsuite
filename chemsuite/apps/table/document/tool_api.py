@@ -369,29 +369,18 @@ class ToolContext:
         mol = table.column(column).mol(int(slots[0]))
         return mol is not None and has_3d(mol)
 
-    def conformers_within(
-        self, column: str, oids: Sequence[int] | np.ndarray, window: float
-    ) -> int:
-        """How many of *column*'s conformers, over *oids*, sit within *window* kcal/mol of their
-        own ensemble's lowest force-field energy.
+    def conformer_count(self, column: str, oids: Sequence[int] | np.ndarray) -> int:
+        """How many conformers *column* holds over *oids*: the most Rank Conformers can cost.
 
-        What Rank Conformers costs, which its energy window alone does not say: a rigid molecule
-        has one conformer inside 10 kcal/mol and a floppy one can have fifty. A cell with no
-        stored energies counts every conformer it has, which is what the ranking then relaxes
-        (:func:`chemsuite.chem.qm.ensemble.within_window`).
+        How many its energy window will keep is not known beforehand, since the window is on
+        energies a force field has yet to relax (:func:`chemsuite.chem.qm.ensemble.within_window`).
         """
-        from chemsuite.chem.qm.ensemble import within_window
-
         table = self.table
         if column not in table or table.kind(column) != STRUCTURE:
             return 0
         held = table.column(column)
-        found = 0
-        for slot in table.slots_of(oids).tolist():
-            mol = held.mol(int(slot))
-            if mol is not None and mol.GetNumConformers():
-                found += len(within_window(mol, window)[0])
-        return found
+        found = (held.mol(int(slot)) for slot in table.slots_of(oids).tolist())
+        return sum(mol.GetNumConformers() for mol in found if mol is not None)
 
     def in_display_order(self, oids: Sequence[int] | np.ndarray) -> np.ndarray:
         """*oids* in the order the table shows them: the rows on screen first, top to bottom,

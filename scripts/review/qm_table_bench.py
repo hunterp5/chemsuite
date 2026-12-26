@@ -17,7 +17,8 @@
 """X2's and X3's measurements: the table's own strain and ranking columns, on real ligands.
 
     python scripts/review/qm_table_bench.py column LIGANDS OUT [--limit 20]
-    python scripts/review/qm_table_bench.py rank   LIGANDS OUT [--limit 30] [--jobs 6]
+    python scripts/review/qm_table_bench.py window LIGANDS OUT [--limit 30]   (after rank)
+    python scripts/review/qm_table_bench.py rank   LIGANDS OUT [--limit 30] [--jobs 6] [--clean]
 
 *LIGANDS* and *OUT* are ``qm_bench.py``'s: LigBoundConf 2.0's raw SDF and git-ignored
 ``samples/qm``. Both go through the code the dialogs run (:mod:`chemsuite.chem.qm.batch`,
@@ -27,7 +28,11 @@
   gives the strains of the same ligands with them on, and whether the viewer agrees.
 - ``rank`` — ``docs/qm/x3-review.md``: every conformer of a default ensemble is relaxed once, with
   no window, and the window is applied to the result. So the same run says what the window keeps
-  and whether it throws the global minimum away.
+  and whether it throws the global minimum away. With ``--clean`` the ensemble is relaxed with
+  MMFF94 and stripped of near-duplicates first, and only what is then inside the window is ranked:
+  *gap* against the plain run's says which found the lower minimum, the pose's own being the same.
+- ``window`` — the same review, with no xtb: whether a window on MMFF94-*relaxed* energies would
+  have kept the conformer ``rank`` found best, the geometries GFN2 is given staying as they were.
 """
 
 from __future__ import annotations
@@ -154,18 +159,34 @@ class RankRow:
     gap: float = math.nan
 
 
-def measure_rank(item: tuple[str, Chem.Mol], program, settings) -> RankRow | str:
+def cleaned(mol: Chem.Mol) -> Chem.Mol:
+    """*mol*'s conformers relaxed with MMFF94, lowest first, without those that met."""
+    asked = etkdg.ConformerSettings()
+    out = Chem.Mol(mol)
+    found, name = etkdg._optimize(out, asked)
+    order = sorted(range(len(found)), key=lambda at: found[at])
+    ids = [conformer.GetId() for conformer in out.GetConformers()]
+    kept = etkdg._distinct(out, order, asked.prune_rms)
+    out = ensemble.rebuilt(out, [out.GetConformer(ids[at]) for at in kept])
+    energies.clear(out)
+    energies.annotate(out, [found[at] for at in kept], name)
+    return out
+
+
+def measure_rank(item: tuple[str, Chem.Mol], program, settings, clean=False) -> RankRow | str:
     name, pose = item
     made = etkdg.generate(Chem.MolFromSmiles(bench.key(pose)), defaults.default_settings())
     if made.mol is None:
         return f"{name}: no conformers ({made.error})"
+    if clean:
+        made.mol = cleaned(made.mol)
     stored = energies.rows(made.mol)
     if not stored:
         return f"{name}: the ensemble carries no energies"
     for conformer, row in zip(made.mol.GetConformers(), stored, strict=True):
         conformer.SetDoubleProp(FORCE_FIELD_DELTA, row.delta)
     started = time.monotonic()
-    ranked = ensemble.rank(made.mol, program, settings, math.inf)
+    ranked = ensemble.rank(made.mol, program, settings, ensemble.WINDOW_KCAL if clean else math.inf)
     seconds = time.monotonic() - started
     if ranked.mol is None:
         return f"{name}: nothing ranked ({ranked.refused[0][1]})"
@@ -205,7 +226,7 @@ def do_rank(args: argparse.Namespace) -> None:
     print(defaults.default_settings())
 
     def one(item: tuple[str, Chem.Mol]) -> RankRow | str:
-        found = measure_rank(item, program, settings)
+        found = measure_rank(item, program, settings, args.clean)
         print(f"  {found}", flush=True)
         return found
 
@@ -214,7 +235,7 @@ def do_rank(args: argparse.Namespace) -> None:
     with ThreadPoolExecutor(args.jobs) as pool:
         every = list(pool.map(one, ligands))
     rows = [row for row in every if isinstance(row, RankRow)]
-    bench.write(rows, args.out / "rank.csv")
+    bench.write(rows, args.out / ("rank-clean.csv" if args.clean else "rank.csv"))
     print(f"{len(rows)} of {len(every)} ligands ranked, {sum(r.conformers for r in rows)} "
           f"conformers, {sum(r.refused for r in rows)} refused")  # fmt: skip
     moved = [row for row in rows if row.reordered]
@@ -240,19 +261,51 @@ def do_rank(args: argparse.Namespace) -> None:
     lost = sum(row.window_costs > 0.05 for row in rows)
     print(f"the window throws the global minimum away on {lost}")
     print(f"the pose's own minimum is below the ensemble's on {sum(r.gap < -0.05 for r in rows)}")
-    apart = [abs(r.global_ - r.direct) for r in rows if math.isfinite(r.direct) and r.direct > 0]
+    # a negative gap is counted as none, so there the two differ by design
+    apart = [abs(r.global_ - r.direct) for r in rows if r.gap >= 0]
     print(f"local plus the gap against the direct difference: worst {max(apart):.6f} kcal/mol")
+
+
+def do_window(args: argparse.Namespace) -> None:
+    """X3: which conformers a window on relaxed force-field energies would have kept."""
+    best = {row["name"]: float(row["winner_delta"]) for row in bench.read(args.out / "rank.csv")}
+    found = []  # each ligand: the winner's two energies, then every conformer's
+    for name, pose in drawn(args):
+        if name not in best:
+            continue
+        made = etkdg.generate(Chem.MolFromSmiles(bench.key(pose)), defaults.default_settings())
+        stored = [row.delta for row in energies.rows(made.mol)]
+        # the winner is known by the energy it arrived with, CONFORGE giving the same ones again
+        at = min(range(len(stored)), key=lambda k: abs(stored[k] - best[name])) if stored else -1
+        if at < 0 or abs(stored[at] - best[name]) > 1e-3:
+            print(f"  {name}: its best conformer was not made again")
+            continue
+        values, _name = etkdg._optimize(Chem.Mol(made.mol), etkdg.ConformerSettings())
+        relaxed = [value - min(values) for value in values]
+        print(f"  {name[:22]:<22}{stored[at]:>9.1f}{relaxed[at]:>7.1f}", flush=True)
+        found.append((stored[at], relaxed[at], stored, relaxed))
+    print(f"{'window':<8}{'as made: best kept, conformers':>34}{'relaxed first':>18}")
+    for window in (5.0, 10.0, 15.0, 20.0):
+        counts = [
+            (sum(one[k] <= window for one in found),
+             sum(value <= window for one in found for value in one[k + 2]))
+            for k in (0, 1)
+        ]  # fmt: skip
+        print(f"{window:<8g}{counts[0][0]:>24}{counts[0][1]:>10}{counts[1][0]:>10}"
+              f"{counts[1][1]:>8}  of {len(found)}")  # fmt: skip
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     subs = parser.add_subparsers(required=True)
-    for name, handler, limit in (("column", do_column, 20), ("rank", do_rank, 30)):
+    for name, handler, limit in (("column", do_column, 20), ("rank", do_rank, 30),
+                                 ("window", do_window, 30)):  # fmt: skip
         sub = subs.add_parser(name, help=handler.__doc__.splitlines()[0])
         sub.add_argument("ligands", type=Path)
         sub.add_argument("out", type=Path)
         sub.add_argument("--limit", type=int, default=limit)
         sub.add_argument("--jobs", type=int, default=6)
+        sub.add_argument("--clean", action="store_true", help="rank: MMFF94 before the window")
         sub.set_defaults(run=handler)
     args = parser.parse_args()
     args.run(args)

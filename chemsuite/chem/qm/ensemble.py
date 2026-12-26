@@ -58,6 +58,7 @@ from dataclasses import dataclass, field
 from rdkit import Chem, rdBase
 
 from chemsuite.chem.conformers import energies
+from chemsuite.chem.conformers.etkdg import relaxed_energies
 from chemsuite.core.jobs import Canceled, CancelToken, Progress
 from chemsuite.core.jobs.parallel import child_workers, ordered_map
 from chemsuite.core.mols import has_3d
@@ -73,8 +74,9 @@ log = logging.getLogger(__name__)
 #: written into documents beside the numbers it produced.
 GFN2_LABEL = "GFN2-xTB"
 
-#: how far above the ensemble's lowest force-field energy a conformer may sit and still be
-#: relaxed (kcal/mol). The same default Generate Conformers' own energy window carries.
+#: how far above the ensemble's lowest force-field energy a conformer may sit, once the force
+#: field has relaxed both, and still be ranked (kcal/mol). The same default Generate Conformers'
+#: own energy window carries.
 WINDOW_KCAL = 10.0
 
 
@@ -115,16 +117,26 @@ class Ranked:
 def within_window(mol: Chem.Mol, window: float = WINDOW_KCAL) -> tuple[list[int], bool]:
     """The conformers to relax, by id, and whether the window had nothing to go on.
 
-    A generated ensemble carries each conformer's force-field ΔE, and the window keeps those
-    within *window* kcal/mol of the lowest. **An ensemble with no stored energies has every
-    conformer considered** — an imported SD file of conformers has no ΔE to window on, and
-    quietly ranking only the first few would be a lie about what was compared.
+    **The force field relaxes a copy, and only chooses.** The ΔE a generated ensemble carries is
+    of its conformers as they were made, and CONFORGE's are never relaxed: most of it is atoms
+    sitting too close, which GFN2 relaxes away. A window on it lost GFN2's best conformer on 14 of
+    29 ligands, and on the relaxed energies on 2 (``docs/qm/x3-review.md``). GFN2 is still given the
+    conformers as they came, since starting from the force field's own minima lost the best one too.
+
+    An ensemble GFN2 has ranked already is windowed on what it carries, which is the better
+    number. **An ensemble with no stored energies has every conformer considered** — an imported
+    SD file of conformers is a set somebody chose, and is ranked whole.
     """
     ids = [conformer.GetId() for conformer in mol.GetConformers()]
     rows = energies.rows(mol)
     if len(rows) != len(ids):
         return ids, True
-    return [id for id, row in zip(ids, rows, strict=True) if row.delta <= window], False
+    deltas = [row.delta for row in rows]
+    if len(ids) > 1 and energies.force_field(mol) != GFN2_LABEL:
+        relaxed = relaxed_energies(mol)
+        if relaxed:
+            deltas = [energy - min(relaxed) for energy in relaxed]
+    return [id for id, delta in zip(ids, deltas, strict=True) if delta <= window], False
 
 
 def rank(
@@ -161,7 +173,7 @@ def rank(
     if not measured:
         return found
     measured.sort(key=lambda item: item[0])
-    found.reordered = measured[0][1] != chosen[0]
+    found.reordered = measured[0][1] != mol.GetConformer().GetId()  # the one it arrived showing
     found.hartree = [energy for energy, _id, _conformer in measured]
     found.mol = rebuilt(mol, [conformer for _e, _id, conformer in measured])
     energies.annotate(found.mol, [energy * run.HARTREE_KCAL for energy in found.hartree],

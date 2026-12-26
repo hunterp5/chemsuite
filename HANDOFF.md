@@ -147,10 +147,6 @@ to look at by hand is under "Owed by hand".
 - **Rank Conformers (X3):** measured ([docs/qm/x3-review.md](docs/qm/x3-review.md)) and run offscreen with
   the real xtb. Left: look at the ranked column in the Browser (the tooltips must say GFN2-xTB; a
   right-click on the list's header hides a column), and **time a conformer on an idle machine**.
-- **Rank Conformers' window drops the best conformer** (found 2026-12-26, not fixed): on 12 of 29 ligands
-  the default 10 kcal/mol loses GFN2's lowest, because CONFORGE's conformers are never relaxed and
-  their ΔE is mostly clashes. Proposed: clean up with MMFF94s before the window is applied, measured
-  first.
 - **Trajectory Analysis on 4UJ1:** Ligand Interactions, the Stability preset, PCA and DCCM, play PC1,
   two runs ticked, a count of waters near the ligand.
 - **System Builder:** each new box shape built, drawn and simulated for a few ps.
@@ -190,7 +186,8 @@ to look at by hand is under "Owed by hand".
   template saved from an atom, renamed and used after a restart.
 - **Sketcher, K6:** a cell's drawing after save and reopen; writing text and conditions with a real
   keyboard (⌘B, ⌘Return, an input method), and Clean on a reaction that has them; a mechanism with
-  lone pairs, arrows and fishhooks, then moving its atoms and dragging the arrows' handles.
+  lone pairs, arrows and fishhooks, then moving its atoms and dragging the arrows' handles; brackets
+  and shapes from the two toolbar menus.
 - **ChemDraw:** open what K2 writes (`samples/chemdraw-check`, on the PC) in a real ChemDraw.
 
 ## The two machines

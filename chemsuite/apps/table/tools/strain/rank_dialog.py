@@ -103,9 +103,10 @@ class RankConformersDialog(ToolDialog):
         method.row(
             "Within",
             self.window,
-            help="Only conformers this far above the ensemble's lowest force-field energy are "
-            "relaxed with GFN2; the rest are left out of the ranked column. An ensemble that "
-            "carries no energies has every conformer relaxed.",
+            help="Only conformers this far above the ensemble's lowest are relaxed with GFN2; the "
+            "rest are left out of the ranked column. They are compared by force-field energy, "
+            "each relaxed first on a copy, so a conformer is not dropped for a clash. An "
+            "ensemble that carries no energies has every conformer relaxed.",
         )
         self.geometries = method.row(
             "Geometries",
@@ -160,7 +161,6 @@ class RankConformersDialog(ToolDialog):
             self.rows.changed,
             self.structure.currentIndexChanged,
             self.measure.currentIndexChanged,
-            self.window.valueChanged,
         ):
             signal.connect(lambda *_: self._update())
         self.global_strain.toggled.connect(lambda *_: self.refresh())
@@ -170,9 +170,7 @@ class RankConformersDialog(ToolDialog):
     # -- what will happen ---------------------------------------------------------------------
     def _update(self) -> None:
         name = self.structure.currentText()
-        self._conformers = (
-            self.ctx.conformers_within(name, self.rows.oids(), self.window.value()) if name else 0
-        )
+        self._conformers = self.ctx.conformer_count(name, self.rows.oids()) if name else 0
         measuring = bool(self.measure.currentData())
         self.global_strain.setEnabled(measuring)
         if not measuring:
@@ -187,12 +185,12 @@ class RankConformersDialog(ToolDialog):
         return len(self.rows.oids())
 
     def conformers(self) -> int:
-        """How many conformers the chosen rows hold inside the window: the real cost, which the
-        window alone does not bound — a floppy molecule can have fifty inside 10 kcal/mol.
+        """How many conformers the chosen rows hold: the most the run can cost. The window keeps
+        fewer, but which ones is only known once the force field has relaxed them all, and that
+        is part of the run.
 
-        Counted in :meth:`_update`, which is every time the column, the rows or the window
-        changes, rather than in :meth:`verb` — that is asked on every repaint and this walks a
-        molecule a row.
+        Counted in :meth:`_update`, which is every time the column or the rows change, rather
+        than in :meth:`verb` — that is asked on every repaint and this walks a molecule a row.
         """
         return self._conformers
 
@@ -205,7 +203,7 @@ class RankConformersDialog(ToolDialog):
 
     def verb(self) -> str:
         found = self.conformers()
-        return f"Rank {found:,} Conformers" if found != 1 else "Rank 1 Conformer"
+        return f"Rank Up to {found:,} Conformers" if found != 1 else "Rank 1 Conformer"
 
     def keep_settings(self) -> None:
         global _last_level, _last_window, _last_geometries

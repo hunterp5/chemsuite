@@ -2615,12 +2615,14 @@ is no gap to add.
     ranked column itself — after ranking, its first conformer *is* the global minimum, so the
     number would be zero by construction.
 - **Method:**
-  - **Within:** only conformers this far above the ensemble's lowest force-field energy are
-    relaxed (10 kcal/mol by default); the rest are left out of the ranked column and counted. An
-    ensemble that carries no energies — an imported SD file of conformers — has **every**
-    conformer relaxed, and the message says so. **Raise it when the ensemble is small enough to
-    relax whole**: CONFORGE's conformers are not relaxed, so their ΔE is partly atoms sitting too
-    close, and the conformer GFN2 likes best can start well above 10.
+  - **Within:** only conformers this far above the ensemble's lowest are relaxed with GFN2 (10
+    kcal/mol by default); the rest are left out of the ranked column and counted. The energies
+    compared are MMFF94's **after relaxing a copy of each conformer**, not the ΔE the Browser
+    lists: CONFORGE's conformers are not relaxed, so that ΔE is mostly atoms sitting too close,
+    and the best conformer often has a large one. GFN2 still starts from the conformers as they
+    are. On 29 ligands 10 kcal/mol kept GFN2's best conformer on 27; 5 costs about a third less
+    and kept 23. An ensemble that carries no energies — an imported SD file of conformers — has
+    **every** conformer relaxed, and the message says so.
   - **Geometries:** **Relaxed** (the default) writes the GFN2 minima themselves, so each energy
     belongs to the geometry it is reported for. **As Generated** keeps the coordinates and
     changes only the order.
@@ -2635,8 +2637,9 @@ is no gap to add.
   in place of the force field.
 - **Cost.** Each conformer is a relaxation of a few seconds, several at a time, and
   the energy window does not by itself bound how many there are — a rigid molecule has one
-  conformer inside 10 kcal/mol and a floppy one can have fifty. **The button states the real
-  total before anything starts** (*Rank 847 Conformers*). **Canceling** keeps the rows already
+  conformer inside 10 kcal/mol and a floppy one can have fifty. **The button states the most it can
+  be before anything starts** (*Rank Up to 847 Conformers*), and the message at the end how many
+  were ranked and how many the window left out. **Canceling** keeps the rows already
   ranked.
 - A conformer xtb cannot do honestly is **refused by name** and counted while the rest of the
   ensemble ranks.
