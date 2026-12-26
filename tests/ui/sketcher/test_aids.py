@@ -23,8 +23,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 
+from chemsuite.chem.sketch import edits
 from chemsuite.chem.sketch.convert import from_text
 from chemsuite.chem.sketch.reaction import from_text as reaction_from_text
+from chemsuite.chem.sketch.reaction import to_smiles as reaction_smiles
 from chemsuite.ui.sketcher import SketcherDialog
 from chemsuite.ui.sketcher.composition_line import formula_html
 from tests.gui import gui
@@ -82,3 +84,34 @@ def test_formulas_are_written_as_chemists_write_them():
     assert formula_html("H4N+") == "H<sub>4</sub>N<sup>+</sup>"
     assert formula_html("Ca+2") == "Ca<sup>2+</sup>"
     assert formula_html("C3H2O4-2").endswith("<sup>2−</sup>")
+
+
+# -- cleaning a reaction ---------------------------------------------------------------------------
+
+
+def test_clean_lines_up_a_reaction_as_one_step(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(reaction_from_text("CCO.CC(=O)O>[H+]>CCOC(C)=O"))
+    sketch = canvas.sketch
+    (rid,) = sketch.arrows
+    moved = sorted(sketch.fragment(min(sketch.atoms)))
+    canvas.edit("Move", lambda ch: edits.move(ch, moved, -1.0, 2.0, merge=False))
+    crooked = {a: atom.pos for a, atom in sketch.atoms.items()}
+    smiles = reaction_smiles(sketch)
+    canvas.clear_selection()
+    canvas.clean()
+    assert reaction_smiles(canvas.sketch) == smiles
+    middle = [canvas.sketch.atoms[a].y for a in moved]
+    assert (min(middle) + max(middle)) / 2 == pytest.approx(canvas.sketch.arrows[rid].y0)
+    canvas.undo()
+    assert {a: atom.pos for a, atom in canvas.sketch.atoms.items()} == crooked
+
+
+def test_clean_with_a_selection_leaves_the_arrow_alone(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(reaction_from_text("CCO>>CC=O"))
+    canvas.edit("Move", lambda ch: edits.move_objects(ch, list(canvas.sketch.arrows), 0, 1))
+    arrows = dict(canvas.sketch.arrows)
+    canvas.select_atoms(canvas.sketch.fragment(min(canvas.sketch.atoms)))
+    canvas.clean()
+    assert canvas.sketch.arrows == arrows

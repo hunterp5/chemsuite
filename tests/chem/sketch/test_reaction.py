@@ -175,3 +175,94 @@ def test_map_numbers_keep_clear_of_hydrogen_labels():
     scene = render.build(sketch, valence.check(sketch))
     (x, y) = next(pos for aid, pos, _ in scene.maps if aid == n)
     assert not (x > 0.2 and abs(y) < 0.3)
+
+
+# -- Clean puts a reaction on one line --------------------------------------------------------
+
+
+def _boxes(sketch):
+    found = reaction.components(sketch)
+    return [
+        reaction._extent(sketch, part)
+        for part in (*found.reactants, *found.agents, *found.products)
+    ]
+
+
+def _apart(a, b) -> bool:
+    return a[2] < b[0] or b[2] < a[0] or a[3] < b[1] or b[3] < a[1]
+
+
+def _line_up(sketch) -> str:
+    history = History(sketch)
+    change = history.change("Clean")
+    problem = reaction.line_up(change)
+    history.commit(change)
+    return problem
+
+
+MESSY = {
+    "two and an agent": lambda: _drawn(
+        ("CCN", 0, 2), ("OC(=O)c1ccccc1", 2.6, -1), ("ClCCl", 5.5, 1.2), ("CCO", 8, 3),
+        pluses=[(1.5, 1)],
+    ),
+    "agents on both sides": lambda: _drawn(
+        ("CCN", 0, 0), ("O", 5, 1), ("CN(C)C=O", 6, 1.1), ("[Pd]", 5.5, -1), ("CCO", 9, 0)
+    ),
+    "a salt": lambda: _drawn(("CC[NH3+]", 0, 0), ("[Cl-]", 1.5, 0.4), ("CCO", 10, 0)),
+    "backwards": lambda: _drawn(
+        ("CCN", 0, 0), ("CCO", 10, 0), ("CCS", 14, 1), arrow=(7, 0, 4, 0), pluses=[(12, 0)]
+    ),
+    "vertical": lambda: _drawn(("CCN", 0, 6), ("O", 1.5, 0), ("CCO", 0, -6), arrow=(0, 2, 0, -2)),
+    "retrosynthetic": lambda: _drawn(
+        ("CCN", 0, 0), ("CCO", 10, 0), ("CCS", 13, 1), kind=ArrowKind.RETROSYNTHETIC,
+        pluses=[(11.5, 0)],
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("name", MESSY)
+def test_a_reaction_is_lined_up_and_stays_the_same_reaction(name):
+    sketch = MESSY[name]()
+    before, middle = reaction.to_smiles(sketch), reaction.the_arrow(sketch).center
+    assert _line_up(sketch) == ""
+    arrow = reaction.the_arrow(sketch)
+    # components are listed in drawing order, so the text is the same too
+    assert reaction.to_smiles(sketch) == before
+    assert arrow.center == pytest.approx(middle)
+    assert arrow.y0 == arrow.y1 and arrow.x0 < arrow.x1
+    boxes = _boxes(sketch)
+    assert all(_apart(a, b) for i, a in enumerate(boxes) for b in boxes[:i])
+    assert all(plus.y == arrow.y0 for plus in sketch.pluses.values())
+    once = {aid: atom.pos for aid, atom in sketch.atoms.items()}
+    assert _line_up(sketch) == ""
+    for aid, atom in sketch.atoms.items():
+        assert atom.pos == pytest.approx(once[aid])
+
+
+def test_a_retrosynthetic_target_stays_on_the_left_and_a_salt_together():
+    sketch = MESSY["retrosynthetic"]()
+    target = min(sketch.atoms)
+    _line_up(sketch)
+    assert sketch.atoms[target].x < reaction.the_arrow(sketch).x0
+    assert reaction.the_arrow(sketch).kind is ArrowKind.RETROSYNTHETIC
+    salt = MESSY["a salt"]()
+    ion = next(a for a, atom in salt.atoms.items() if atom.symbol == "Cl")
+    was = salt.atoms[ion].x - salt.atoms[min(salt.atoms)].x
+    _line_up(salt)
+    assert salt.atoms[ion].x - salt.atoms[min(salt.atoms)].x == pytest.approx(was)
+
+
+def test_agents_stay_on_their_side_of_the_arrow():
+    sketch = MESSY["agents on both sides"]()
+    _line_up(sketch)
+    arrow = reaction.the_arrow(sketch)
+    below = next(atom for atom in sketch.atoms.values() if atom.symbol == "Pd")
+    assert below.y < arrow.y0
+    assert sum(atom.y > arrow.y0 + 0.5 for atom in sketch.atoms.values()) >= 6
+
+
+def test_a_stray_plus_leaves_the_reaction_where_it_is():
+    sketch = _drawn(("CCN", 0, 0), ("CCO", 10, 0), pluses=[(2, 0)])
+    before = dict(sketch.atoms)
+    assert _line_up(sketch) == reaction.STRAY_PLUS
+    assert sketch.atoms == before

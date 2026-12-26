@@ -40,23 +40,22 @@ added to an ``rdChemReactions.ChemicalReaction``, and written by RDKit's RXN and
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
 from chemsuite.chem.sketch import convert, edits
+from chemsuite.chem.sketch.edits import Change
 from chemsuite.chem.sketch.model import Arrow, ArrowKind, Atom, Group, Plus, Sketch
+from chemsuite.chem.sketch.reaction_layout import Box, arrange
 from chemsuite.core.reactions import kekule_reaction as _kekule
 from chemsuite.core.reactions import looks_like_reaction, needs_v3000
 from chemsuite.core.reactions import read_reaction as reaction_from_text
 
 #: How far off the arrow's line (in bond lengths) a fragment's center must be to be an agent.
 AGENT_OFFSET = 0.5
-#: Layout of a reaction that is read in, in bond lengths.
-GAP = 0.8  # between a component and a plus sign or the arrow
-MIN_ARROW = 2.5
-AGENT_LIFT = 0.6  # agents sit this far above the arrow
 
 
 class ReactionError(ValueError):
@@ -202,22 +201,36 @@ def _template_sketch(mol: Chem.Mol) -> Sketch:
 
 #: How far a heteroatom label (such as NH2 or OH) reaches past its atom, in bond lengths.
 LABEL_REACH = 0.45
+LETTER = 0.35  # about the width of one letter of an abbreviation
 
 
-def _extent(sketch: Sketch) -> tuple[float, float, float, float]:
-    """Bounds of *sketch* widened by the labels of heteroatoms, so a plus sign or the arrow is
-    not drawn against an NH2 at a component's edge."""
-    x0, y0, x1, y1 = sketch.bounds()
-    for atom in sketch.atoms.values():
-        if atom.symbol != "C":
-            x0 = min(x0, atom.x - LABEL_REACH)
-            x1 = max(x1, atom.x + LABEL_REACH)
-    return x0, y0, x1, y1
+def _extent(sketch: Sketch, atoms: Iterable[int] | None = None) -> Box:
+    """Bounds of *atoms* (all when None) widened by the labels of heteroatoms and abbreviations,
+    so a plus sign or the arrow is not drawn against an NH2 at a component's edge."""
+    reach = dict.fromkeys(sketch.atoms if atoms is None else atoms, 0.0)
+    for aid in reach:
+        if sketch.atoms[aid].symbol != "C":
+            reach[aid] = LABEL_REACH
+    for group in sketch.groups.values():
+        if not group.expanded and group.attach in reach:
+            reach[group.attach] = max(LABEL_REACH, LETTER * len(group.label))
+    at = sketch.atoms
+    return (
+        min(at[a].x - r for a, r in reach.items()),
+        min(at[a].y for a in reach),
+        max(at[a].x + r for a, r in reach.items()),
+        max(at[a].y for a in reach),
+    )
 
 
-def _width(sketch: Sketch) -> tuple[float, float]:
-    x0, y0, x1, y1 = _extent(sketch)
-    return x1 - x0, y1 - y0
+def _agent_extent(sketch: Sketch, atoms: Iterable[int] | None = None) -> Box:
+    """As :func:`_extent`, evened out so that the middle of the box is that of the atoms: an
+    agent is centered on the arrow, and Clean finds a stack of them in the order it left it."""
+    atoms = list(sketch.atoms if atoms is None else atoms)
+    x0, y0, x1, y1 = _extent(sketch, atoms)
+    middle = _center(sketch, atoms)[0]
+    half = max(middle - x0, x1 - middle)
+    return middle - half, y0, middle + half, y1
 
 
 def _add(target: Sketch, part: Sketch, dx: float, dy: float) -> None:
@@ -242,38 +255,79 @@ def _add(target: Sketch, part: Sketch, dx: float, dy: float) -> None:
 def from_reaction(rxn: rdChemReactions.ChemicalReaction) -> Sketch:
     """A drawing of *rxn*: reactants, plus signs, the arrow (agents above it), products, left to
     right on one line, each component in its own coordinates or a fresh 2D layout."""
+    sides = [
+        [_template_sketch(m) for m in parts]
+        for parts in (rxn.GetReactants(), rxn.GetProducts(), rxn.GetAgents())
+    ]
+    left, right, above = sides
+    line = arrange(
+        [_extent(p) for p in left], [_extent(p) for p in right], [_agent_extent(p) for p in above]
+    )
     out = Sketch()
-    reactants = [_template_sketch(m) for m in rxn.GetReactants()]
-    agents = [_template_sketch(m) for m in rxn.GetAgents()]
-    products = [_template_sketch(m) for m in rxn.GetProducts()]
-    x = 0.0
-
-    def place(part: Sketch) -> None:
-        nonlocal x
-        x0, y0, x1, y1 = _extent(part)
-        _add(out, part, x - x0, -(y0 + y1) / 2)
-        x += x1 - x0
-
-    def side(parts: list[Sketch]) -> None:
-        nonlocal x
-        for i, part in enumerate(parts):
-            if i:
-                out.pluses[out.new_id()] = Plus(x + GAP, 0.0)
-                x += 2 * GAP
-            place(part)
-
-    side(reactants)
-    width = max([MIN_ARROW] + [_width(a)[0] + 2 * GAP for a in agents])
-    start = x + GAP if reactants else x
-    out.arrows[out.new_id()] = Arrow(start, 0.0, start + width, 0.0)
-    lift = AGENT_LIFT
-    for agent in agents:
-        x0, y0, x1, y1 = agent.bounds()
-        _add(out, agent, start + width / 2 - (x0 + x1) / 2, lift - y0)
-        lift += (y1 - y0) + GAP
-    x = start + width + GAP
-    side(products)
+    for parts, moves in zip(sides, (line.left, line.right, line.above), strict=True):
+        for part, (dx, dy) in zip(parts, moves, strict=True):
+            _add(out, part, dx, dy)
+    for x, y in line.pluses:
+        out.pluses[out.new_id()] = Plus(x, y)
+    out.arrows[out.new_id()] = Arrow(-line.half, 0.0, line.half, 0.0)
     return out
+
+
+# -- Clean ------------------------------------------------------------------------------------
+STRAY_PLUS = "The reaction was not lined up: a plus sign has nothing on one side of it."
+
+
+def line_up(change: Change) -> str:
+    """Put a drawing with one arrow on one line, read from left to right, with its arrow's
+    middle where it was. Parts are only moved. Agents stay on their side of the arrow, and a
+    retrosynthetic target stays on the left. Returns "" or why nothing was moved."""
+    sketch = change.sketch
+    try:
+        found = components(sketch)
+    except ReactionError as err:
+        return str(err)
+    ((rid, arrow),) = sketch.arrows.items()
+    cx, cy = arrow.center
+    length = math.dist(arrow.tail, arrow.head)
+    ux, uy = (arrow.x1 - arrow.x0) / length, (arrow.y1 - arrow.y0) / length
+
+    def along(p: tuple[float, float]) -> float:
+        return (p[0] - cx) * ux + (p[1] - cy) * uy
+
+    def across(p: tuple[float, float]) -> float:
+        return (p[1] - cy) * ux - (p[0] - cx) * uy
+
+    left, right = found.reactants, found.products
+    if arrow.kind is ArrowKind.RETROSYNTHETIC:  # read from its head
+        left, right = right[::-1], left[::-1]
+    pluses = sorted(sketch.pluses, key=lambda pid: along(sketch.pluses[pid].pos))
+    before = sum(along(sketch.pluses[pid].pos) < 0 for pid in pluses)
+    if (before, len(pluses) - before) != (max(len(left) - 1, 0), max(len(right) - 1, 0)):
+        return STRAY_PLUS
+
+    def place(part: list[int]) -> tuple[float, float]:  # beside each other, or stacked
+        center = _center(sketch, part)
+        return round(along(center), 2), abs(across(center))
+
+    agents = sorted(found.agents, key=place)
+    above = [part for part in agents if across(_center(sketch, part)) > 0]
+    below = [part for part in agents if part not in above]
+    sides = (left, right, above, below)
+    line = arrange(
+        [_extent(sketch, part) for part in left],
+        [_extent(sketch, part) for part in right],
+        [_agent_extent(sketch, part) for part in above],
+        [_agent_extent(sketch, part) for part in below],
+    )
+    for parts, moves in zip(sides, (line.left, line.right, line.above, line.below), strict=True):
+        for part, (dx, dy) in zip(parts, moves, strict=True):
+            for aid in part:
+                atom = sketch.atoms[aid]
+                change.move_atom(aid, atom.x + cx + dx, atom.y + cy + dy)
+    for pid, (x, y) in zip(pluses, line.pluses, strict=True):
+        change.set_plus(pid, Plus(cx + x, cy + y))
+    change.set_arrow(rid, replace(arrow, x0=cx - line.half, y0=cy, x1=cx + line.half, y1=cy))
+    return ""
 
 
 def from_text(text: str) -> Sketch | None:
@@ -298,6 +352,7 @@ __all__ = [
     "components",
     "from_reaction",
     "from_text",
+    "line_up",
     "looks_like_reaction",
     "mapped_atoms",
     "reaction_from_text",

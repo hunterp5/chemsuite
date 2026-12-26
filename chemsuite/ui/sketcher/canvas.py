@@ -566,12 +566,24 @@ class SketchCanvas(QWidget):
 
     def clean(self) -> None:
         """Clean Structure (ChemDraw's Mod+Shift+K): a fresh layout for the fragments of the
-        selection, or for the whole drawing, keeping place, turn and stereo (``layout.py``)."""
-        from chemsuite.chem.sketch import layout
+        selection, or for the whole drawing, keeping place, turn and stereo (``layout.py``).
+        A whole reaction is put on one line too."""
+        from chemsuite.chem.sketch import layout, reaction
 
         atoms = set(self.selected_atoms) or None
-        name = "Clean Selection" if atoms else "Clean Structure"
-        self.set_stereo(name, lambda ch: layout.clean(ch, atoms))
+        unmoved: list[str] = []
+
+        def apply(ch: Change) -> str:
+            problem = layout.clean(ch, atoms)
+            if not problem and atoms is None and len(self.sketch.arrows) == 1:
+                unmoved.append(reaction.line_up(ch))
+            return problem
+
+        self.set_stereo("Clean Selection" if atoms else "Clean Structure", apply)
+        if any(unmoved):
+            self.notify(unmoved[0])
+        if unmoved:
+            self.keep_in_view()
 
     # -- stereo and hydrogens ------------------------------------------------------------------
     def toggle_stereo_labels(self) -> None:
