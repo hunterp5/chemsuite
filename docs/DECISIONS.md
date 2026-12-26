@@ -116,6 +116,37 @@ reads about 7 kcal/mol and a Vina pose about 12 — and the user guide says so r
 chemist read 8 as "strained". **xtb's Download… sits in Settings ▸ External** beside its path, as
 REINVENT's priors do, so the path, the version and the warning are in one place.
 
+**A relaxed torsion scan is walked by chemsuite, never by xtb's `$scan`** (X4a, measured
+2026-12-24, `docs/qm/x4-review.md`). xtb's detailed input has a `$scan` block that says it performs
+exactly this calculation; on 6.7.1 it **runs and moves nothing** — a frame per step into
+`xtbscan.log`, every frame the geometry it started from at the energy it started at, the bias
+energy climbing while the unbiased energy never leaves its starting value, exit code 0 and no
+warning. A caller trusting it would hand a chemist a dead-flat profile and call it a measurement,
+so `chem/torsions/gfn2.py` walks the circle itself, one constrained `run.optimize` an angle — which
+also leaves the walk's shape chemsuite's own to choose and measure. **A dihedral is held at 2.0
+Eh/rad², not xtb's 0.5, and every point is checked**: the constraint is a harmonic bias rather than
+a restraint, so the optimizer can settle short of the angle it was asked for and report the energy
+of wherever it stopped. At 0.5 a point drifted 2.5° and at 2.0 the worst was 0.6°, at no cost in
+time, and past 5° the profile is **refused by name** rather than read at angles its energies do not
+belong to.
+
+**GFN2 is asked for one bond at a time, and both curves are then drawn** (X4b, with the user
+2026-12-25). X4a measured what a GFN2 bond costs — **24 s at the median, 121 s at the ninetieth
+and 222 s at the worst, about 19 times MMFF94's** — and that settled the surface. A remembered
+MMFF94/GFN2 setting in the two torsion panes was declined: once it was set to GFN2 every bond
+picked would cost a minute of xtb, which turns clicking a bond into an expensive act with
+nothing to say so. Instead a flat **Scan with GFN2** button appears on a picked bond that has
+no GFN2 curve yet, and goes once it has; it is hidden where xtb is not set up, rather than
+offered and failed. The scan **runs as a queued, counted, cancellable job** rather than quietly
+off the window's thread as MMFF94's second or two does, because a minute is long enough to be
+owed the status bar, the Log and a Cancel. And **both curves stay on the plot**, GFN2 solid and
+the force field's faint and dashed, because the disagreement is what the minute was spent on:
+the two sit 3.8 kcal/mol apart at the median, their barriers correlate at only 0.57, and GFN2
+puts the lowest point more than 30° from MMFF94's on 14 of 30 bonds. Which curve is which is in
+the plot's tooltip, a pane carrying no explanatory text of its own. **One thread**, as every
+GFN2 number in chemsuite is, so a pane's curve is the one the Strain column and the benchmark
+give on either machine.
+
 ### Atom names
 
 Atoms are named by element and index counting from zero (`C7`) everywhere the user sees

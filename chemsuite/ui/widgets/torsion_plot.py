@@ -50,6 +50,10 @@ class TorsionPlot(QWidget):
         self.thresholds = Thresholds()
         self.ticks = np.empty(0)  # every conformer's angle, when the row has several
         self.profile: Profile | None = None  # the strain profile, once it has been scanned
+        #: a second profile of the same bond, drawn faint under the first: the MMFF94 curve left
+        #: beside a GFN2 one, since what the two methods disagree about is the point of asking
+        #: for the second (docs/qm/x4-review.md gate 3)
+        self.beside: Profile | None = None
         said = (
             "How often crystal structures show this kind of bond at each angle, highest point "
             "at the top; the band along the bottom is the grade each angle would get, and the "
@@ -75,14 +79,18 @@ class TorsionPlot(QWidget):
         profile: Profile | None = None,
         label: tuple[str, str] | None = None,
         details: str = "",
+        beside: Profile | None = None,
     ) -> None:
         """Draw a bond's histogram (None: nothing). *label* is written at the marker, its first
-        line bold; *details* opens the tooltip."""
+        line bold; *details* opens the tooltip. *beside* is a second profile of the same bond,
+        drawn faint under *profile*, and the tooltip then says which curve is which."""
         self.label = label
-        self.setToolTip(f"{details}\n\n{self._said}" if details else self._said)
         self.hist, self.angle, self.grade = hist, angle, grade
         self.ticks = np.empty(0) if ticks is None else ticks
         self.profile = profile if profile else None
+        self.beside = beside if beside and self.profile is not None else None
+        said = "\n\n".join(part for part in (details, self._drawn_with(), self._said) if part)
+        self.setToolTip(said)
         self.setCursor(
             Qt.CursorShape.SizeHorCursor
             if hist is not None and self.draggable
@@ -116,10 +124,22 @@ class TorsionPlot(QWidget):
             self.dragged.emit(self.angle_at(event.position().x()))
         super().mouseMoveEvent(event)
 
-    def _draw_profile(self, p: QPainter, plot: QRectF, text: QColor) -> None:
-        """The strain profile over the histogram, as a line: the molecule's own energy at each
+    def _drawn_with(self) -> str:
+        """What worked the profile out, for the tooltip: the pane shows no text of its own, so
+        this is the only place a chemist reads which method drew which curve."""
+        if self.profile is None:
+            return ""
+        if self.beside is None:
+            return f"The profile was worked out with {self.profile.method}."
+        return (
+            f"The solid profile was worked out with {self.profile.method}, "
+            f"the faint one with {self.beside.method}."
+        )
+
+    def _draw_profile(self, p: QPainter, plot: QRectF, profile: Profile, pen: QPen) -> None:
+        """One strain profile over the histogram, as a line: the molecule's own energy at each
         angle, read as a Boltzmann weight so the two curves share the plot's axis."""
-        values = np.roll(weights(self.profile.energies), -histogram.BINS // 2)
+        values = np.roll(weights(profile.energies), -histogram.BINS // 2)
         xs = plot.left() + (np.arange(histogram.BINS) + 0.5) / histogram.BINS * plot.width()
         ys = plot.bottom() - values * plot.height()
         line = QPainterPath(QPointF(plot.left(), float(ys[0] + ys[-1]) / 2))
@@ -127,7 +147,7 @@ class TorsionPlot(QWidget):
             line.lineTo(QPointF(x, y))
         line.lineTo(QPointF(plot.right(), float(ys[0] + ys[-1]) / 2))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(text, 1.6))
+        p.setPen(pen)
         p.drawPath(line)
 
     def _x(self, plot: QRectF, angle: float) -> float:
@@ -172,7 +192,10 @@ class TorsionPlot(QWidget):
         if self.profile is not None:
             # The profile is drawn as Boltzmann weights, so it shares the histogram's axis: 1 at
             # the angle the molecule is happiest at, falling away as turning there costs it more.
-            self._draw_profile(p, plot, text)
+            if self.beside is not None:  # the method not asked for, under the one that was
+                dashed = QPen(faint, 1.4, Qt.PenStyle.DashLine)
+                self._draw_profile(p, plot, self.beside, dashed)
+            self._draw_profile(p, plot, self.profile, QPen(text, 1.6))
         step = plot.width() / histogram.BINS
         p.setPen(Qt.PenStyle.NoPen)
         for i, value in enumerate(values.tolist()):

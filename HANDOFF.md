@@ -11,7 +11,7 @@ all, in [docs/ROADMAP.md](docs/ROADMAP.md); each carries its own questions waiti
 What was built, measured and found is in [docs/HISTORY.md](docs/HISTORY.md) and in each plan.
 Items older than December were carried over and not all rechecked.
 
-## In flight: the semi-empirical QM layer (X0 to X3), measured on the Mac 2026-12-23 and 24
+## In flight: the semi-empirical QM layer (X0 to X4), measured on the Mac 2026-12-23 to 25
 
 X0's six gates are **measured and frozen** (2026-12-24,
 [docs/qm/x0-review.md](docs/qm/x0-review.md)), **X1 is built and measured**
@@ -19,9 +19,12 @@ X0's six gates are **measured and frozen** (2026-12-24,
 per pose in the Poses pane, and xtb's row in Settings ▸ External with Download…. **X2 is built**:
 **Chemistry ▸ 3D ▸ Ligand Strain…** in the table, and the layer moved to `chemsuite/chem/qm/`.
 **X3 is built**: **Chemistry ▸ 3D ▸ Rank Conformers (GFN2)…** ranks an ensemble by GFN2 and
-writes global strain for a pose column. **X4 — GFN2 torsion profiles beside MMFF94 — is next.**
-Neither X2 nor X3 is **measured in the app yet** (`docs/qm/x2-review.md` and
-`docs/qm/x3-review.md` are owed; see "Owed by hand").
+writes global strain for a pose column. **X4 is built and measured**
+(2026-12-25, [docs/qm/x4-review.md](docs/qm/x4-review.md)): all six of X4a's gates, and X4b's
+**Scan with GFN2** on a picked bond in the table Browser's torsion mode and the viewer's ligand
+torsions pane, drawn solid over the force field's own curve. **X5 — tautomer and protomer
+energies — is what is left of the layer.** Neither X2 nor X3 is **measured in the app yet**
+(`docs/qm/x2-review.md` and `docs/qm/x3-review.md` are owed; see "Owed by hand").
 
 - **Built and green:** `chemsuite/chem/qm/` (the Qt-free driver, `config.py` and `batch.py`),
   `chemsuite/apps/viewer/commands/qm/` (the viewer's dialog and job), the Strain column in
@@ -30,9 +33,40 @@ Neither X2 nor X3 is **measured in the app yet** (`docs/qm/x2-review.md` and
   `chemsuite/apps/table/tools/strain/` (the table's two dialogs),
   `chemsuite/ui/shell/settings_xtb.py`
   (xtb's External row, shared by both pages), xtb in `core/external_tools.py` and both tuples of
-  `core/suite.py`, `scripts/review/qm_bench.py` (with its `poses` mode), `docs/QM_PLAN.md`,
-  `docs/qm/x0-review.md`, `docs/qm/x1-review.md`, the `USER_GUIDE.md` sections, the
-  `DECISIONS.md` section and the `CLAUDE.md` lines.
+  `core/suite.py`, `scripts/review/qm_bench.py` (with its `poses` and `torsion` modes),
+  `chemsuite/chem/torsions/gfn2.py` and `chemsuite/chem/torsions/walk.py` (X4a), the Scan with
+  GFN2 button in `apps/table/browser/torsions.py` and `apps/viewer/ui/torsions.py` with the
+  three pieces they share — `ui/shell/xtb.py`, `ui/shell/pane_button.py` and `beside` on
+  `ui/widgets/torsion_plot.py` (X4b),
+  `docs/QM_PLAN.md`, `docs/qm/x0-review.md`, `docs/qm/x1-review.md`, `docs/qm/x4-review.md`, the
+  `USER_GUIDE.md` sections, the `DECISIONS.md` section and the `CLAUDE.md` lines.
+- **Two things about xtb that X4a measured, and that a later phase must not forget**
+  (`docs/qm/x4-review.md`): xtb's own **`$scan` block does nothing** on 6.7.1 — it writes a frame
+  per step, every frame is the geometry it started from, and it exits 0 with no warning — so
+  chemsuite walks a relaxed scan itself, one constrained optimization an angle. And its **dihedral
+  constraint is a harmonic bias, not a restraint**: a point can settle short of the angle asked
+  for, so every point is checked and the profile refused past 5°, with the force constant at 2.0
+  Eh/rad² rather than xtb's 0.5.
+- **What X4a's gates found, and what X4b is built on** (`docs/qm/x4-review.md`): a GFN2 bond
+  costs **24 s at the median, 121 s at the ninetieth and 222 s at the worst** — about 19 times
+  MMFF94's — which is why X4b's scan is a **named, cancellable job** and why GFN2 is asked for
+  **one bond at a time** with a flat "Scan with GFN2" button rather than set as the pane's
+  method (decided with the user 2026-12-25). The two methods **disagree**, which is the reason
+  to offer both: 3.8 kcal/mol apart at the median and the lowest point more than 30° apart on
+  **14 of 30 bonds**. Every point held within 0.81° of its angle, the same scan twice
+  bit-identical, nothing refused. **Known limit:** one start, so a GFN2 profile is an upper
+  bound on about 4 bonds in 30, by 1 to 5.1 kcal/mol. The CSV is
+  `samples/qm/torsion-36-normal.csv` (git-ignored); the run took 2 h 7 min.
+- **A pane's job runner forwards its options now** (`run(label, work, done, **options)` in
+  `apps/table/tools/browser/tool.py` and `apps/viewer/commands/window.py`). Both still default
+  to the quick background lane the view's own work wants; Scan with GFN2 is the first caller to
+  ask for anything else (`lane=QUEUE, background=False, counted=True`), because a minute of xtb
+  a chemist asked for is not work made ahead. `Run` in `apps/viewer/ui/builds.py` is a Protocol
+  rather than a `Callable` alias for it.
+- **`Profile.force_field` is now `Profile.method`** (`chem/torsions/energy.py`): "force field"
+  would be a lie on a GFN2 profile. It is in no document, so nothing had to be migrated.
+- **The stand-in xtb moved to `tests/fake_xtb.py`**, beside `tests/gui.py`, because
+  `tests/chem/torsions` drives xtb now as well as `tests/chem/qm`.
 - **Use xtb 6.7.1, not the current release.** xtb **6.8.0**'s conda-forge macOS build fails every
   drug-sized optimization inside a second (cause not found; Windows and Linux not tried); 6.7.1 does
   all of them. Single points are fine on both, so the failure only shows on the thing the layer is
@@ -73,6 +107,11 @@ Neither X2 nor X3 is **measured in the app yet** (`docs/qm/x2-review.md` and
   `python scripts/review/qm_bench.py repeat samples/qm/ligboundconf/ligboundconf_2_raw.sdf samples/qm --limit 50`
   and compare against the Mac's `repeat-1.csv` (the Mac's own two runs were bit-identical). Write
   the largest difference into gate 4 in the review.
+- **Owed on the PC — X4a's half of the torsion scan:** the same 30 bonds, with
+  `python scripts/review/qm_bench.py torsion samples/qm/ligboundconf/ligboundconf_2_raw.sdf samples/qm --limit 30 --points 36 --names samples/qm/ligboundconf/SMILES.csv`
+  (seed 20261224 picks the bonds, so they are the same bonds), against the Mac's
+  `torsion-36-normal.csv`. It is **2 h 7 min** on the Mac at one thread. What it settles is
+  whether gate 5's bit-identical profile is identical across machines as well as across runs.
 
 ## Owed by hand, in the app
 
@@ -113,6 +152,13 @@ Neither X2 nor X3 is **measured in the app yet** (`docs/qm/x2-review.md` and
 - **Alignment:** fetch 1ATP and AlphaFold's P17612, align, superpose on the pocket with a docked run and
   linked rows, undo, save and reopen.
 - **Torsions:** the profile in the viewer's pane; Fix Bad Torsions in the Browser and on a column.
+- **Scan with GFN2 (X4b), in both panes:** with xtb 6.7.1 on `PATH`, pick a bond in the Browser's
+  torsion mode and press Scan with GFN2 — the job in the status bar with its point count, the
+  entry in the Log, a cancel partway (MMFF94's curve must stay and the button come back), and
+  one let finish: the two curves together and the tooltip naming which is which. Then the same
+  on a docked ligand in the viewer's pane. Then clear xtb's path in Settings ▸ External and
+  check the button is gone rather than offered and failing. Nothing of this has been seen in a
+  real window yet — the tests drive both panes against a stand-in.
 - **Surfaces pane** and **Open Recent** in the viewer: not tried yet. With the exact surface
   (2026-12-23), before/after screenshots of a pocket and a whole protein, in both themes, are owed:
   the shape is the same and the shading is not.

@@ -106,8 +106,8 @@ def open_viewer(
             panel.setFocus()
             return panel
 
-    def run(label, work, on_done):  # 3D made for the view: never holds up closing
-        return ctx.run(label, work, on_done, lane=QUICK, background=True)
+    def run(label, work, on_done, **options):  # 3D made for the view: never holds up closing
+        return ctx.run(label, work, on_done, **{"lane": QUICK, "background": True, **options})
 
     def watch_current(callback):
         """The table's current row, followed; stopping it (the panel closing) also clears

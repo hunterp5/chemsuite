@@ -127,8 +127,8 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         SHOW_TABLE: lambda: ctx.with_table(lambda: show_table(ctx)),
     }
 
-    def run(label, work, on_done):  # surfaces and interactions: never hold up closing
-        return ctx.run(label, work, on_done, lane=QUICK, background=True)
+    def run(label, work, on_done, **options):  # surfaces and interactions: never hold up closing
+        return ctx.run(label, work, on_done, **{"lane": QUICK, "background": True, **options})
 
     panel = MacromoleculePanel(
         ctx.store,

@@ -34,19 +34,13 @@ from functools import partial
 import numpy as np
 import shiboken6
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import (
-    QApplication,
-    QHBoxLayout,
-    QLabel,
-    QSizePolicy,
-    QToolButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 from rdkit import Chem
 
 from chemsuite.chem.molview.collars import collars
 from chemsuite.chem.molview.pick import segment_hit
+from chemsuite.chem.qm.errors import NotInstalled
+from chemsuite.chem.torsions import gfn2
 from chemsuite.chem.torsions.bonds import torsions
 from chemsuite.chem.torsions.energy import Profile, for_torsion
 from chemsuite.chem.torsions.fix import fix
@@ -61,6 +55,9 @@ from chemsuite.chem.torsions.graded import (
 from chemsuite.chem.torsions.library import Library, shipped
 from chemsuite.chem.torsions.rotate import ensemble, turned
 from chemsuite.chem.torsions.score import NO_DATA, RED, Thresholds
+from chemsuite.ui.shell import xtb
+from chemsuite.ui.shell.jobs import QUEUE
+from chemsuite.ui.shell.pane_button import offer
 from chemsuite.ui.widgets.torsion_plot import TorsionPlot
 
 PICK_RADIUS = 0.35  # Å around a rotatable bond that a click picks it within
@@ -68,16 +65,6 @@ PICK_RADIUS = 0.35  # Å around a rotatable bond that a click picks it within
 
 def atom_name(mol: Chem.Mol, atom: int) -> str:
     return f"{mol.GetAtomWithIdx(atom).GetSymbol()}{atom}"
-
-
-def _offer(text: str) -> QToolButton:
-    """A flat button of the pane's top line, shown only while it has something to do."""
-    button = QToolButton()
-    button.setText(text)
-    button.setAutoRaise(True)
-    button.setFont(QApplication.font())  # macOS gives tool buttons a smaller one
-    button.hide()
-    return button
 
 
 class TorsionBar:
@@ -117,19 +104,28 @@ class TorsionBar:
             "its histogram's highest point, summed). It ranks how unusual the torsions "
             "are; it is not an energy"
         )
-        self.fix = _offer("Fix Bad Torsions")
+        self.fix = offer("Fix Bad Torsions")
         self.fix.setToolTip(
             "Turn every red bond to the nearest angle crystal structures show and relax the "
             "molecule around it, on a copy drawn in place of the row's conformer. The table is "
             "not changed; Chemistry ▸ 3D ▸ Fix Bad Torsions… writes fixed structures to a column"
         )
         self.fix.clicked.connect(self._fix)
-        self.reset = _offer("Reset Angle")
+        self.reset = offer("Reset Angle")
         self.reset.setToolTip(
             "Put the bond turned by dragging, or the bonds Fix Bad Torsions turned, back to "
             "their angles in the structure"
         )
         self.reset.clicked.connect(self._reset)
+        self.gfn2 = offer("Scan with GFN2")
+        self.gfn2.setToolTip(
+            "Work the picked bond's profile out again with GFN2-xTB, a semi-empirical method, "
+            "and draw it over the one MMFF94 drew. It reads the barrier from the molecule's own "
+            "electrons, so a conjugation the force field has no parameter for is in the curve "
+            "rather than missing from it. About half a minute a bond and sometimes several, run "
+            "as a job you can cancel; xtb is set up in Settings ▸ External"
+        )
+        self.gfn2.clicked.connect(self._scan_gfn2)
         self.plot = TorsionPlot()
         self.plot.dragged.connect(self._dragged)
         top = QHBoxLayout()
@@ -138,6 +134,7 @@ class TorsionBar:
         top.addWidget(self.summary)
         top.addStretch(1)
         top.addStrut(self.fix.sizeHint().height())  # as tall with no button offered
+        top.addWidget(self.gfn2)
         top.addWidget(self.fix)
         top.addWidget(self.reset)
         self.pane = QWidget()
@@ -168,6 +165,11 @@ class TorsionBar:
         #: conformer belongs in the key (keyed on the bond alone, stepping to another conformer
         #: while a scan ran left that conformer with no profile at all)
         self._scanning: set[tuple[tuple[int, int], int]] = set()
+        #: the same two, for the GFN2 profiles a chemist asked for bond by bond. Kept apart from
+        #: the force field's rather than keyed by method, because a bond that has both shows both
+        #: and because the force field's own method is MMFF94 or UFF depending on the molecule.
+        self._gfn2: dict[tuple[int, int], Profile] = {}
+        self._scanning_gfn2: set[tuple[tuple[int, int], int]] = set()
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QWidget:
@@ -198,6 +200,7 @@ class TorsionBar:
             self._picked_bond = None
             self._turn = None
             self._profiles.clear()
+            self._gfn2.clear()
             self._clear_fix()
         self._row = row
         if not self.on:
@@ -207,6 +210,7 @@ class TorsionBar:
             self.graded = grade_conformer(mol, conf_id, self._library())
             if conf_id != self._conf_id:  # another conformer is another geometry to scan
                 self._profiles.clear()
+                self._gfn2.clear()
             self._mol, self._conf_id = mol, conf_id
             if not self.graded:
                 return None
@@ -336,6 +340,7 @@ class TorsionBar:
         self.reset.setVisible(self._turn is not None or self._fixed is not None)
         self.fix.setVisible(RED in grades and self._fixed is None)
         graded = self.picked()
+        self.gfn2.setVisible(self._can_scan_gfn2(graded))
         has_plot = graded is not None and graded.hist is not None
         self.bond.setVisible(graded is not None and not has_plot)
         self.plot.setVisible(has_plot)
@@ -356,18 +361,30 @@ class TorsionBar:
             self._profile_of(graded),
             label=(name, f"Strain {s.strain:.2f}"),
             details="\n".join(part for part in (GRADE_NAMES[s.grade], basis, share) if part),
+            beside=self._beside(graded),
         )
 
     # -- the strain profile -----------------------------------------------------------------
     def _profile_of(self, graded: Graded) -> Profile | None:
         """The picked bond's strain profile: the one already scanned, or None while the scan
         runs. A bond is scanned once per conformer shown, the first time it is picked, since
-        the scan takes a second or two (docs/torsions/q6-review.md)."""
+        the scan takes a second or two (docs/torsions/q6-review.md).
+
+        A bond a chemist asked GFN2 for shows that curve, since it is the one asked for; the
+        force field's is still drawn, under it, by :meth:`_beside`."""
         bond = graded.torsion.bond
+        if bond in self._gfn2:
+            return self._gfn2[bond]
         if bond in self._profiles:
             return self._profiles[bond]
         self._scan(graded)
         return None
+
+    def _beside(self, graded: Graded) -> Profile | None:
+        """The force field's curve, where a GFN2 one is drawn over it: what the two methods
+        disagree about is the reason for having asked (docs/qm/x4-review.md gate 3)."""
+        bond = graded.torsion.bond
+        return self._profiles.get(bond) if bond in self._gfn2 else None
 
     def _scan(self, graded: Graded) -> None:
         """Start the picked bond's scan, off the window's thread where there is a runner."""
@@ -393,6 +410,57 @@ class TorsionBar:
         if profile is None or conf_id != self._conf_id:
             return
         self._profiles[bond] = profile
+        self.fill()
+
+    # -- the GFN2 profile, asked for bond by bond (docs/QM_PLAN.md X4b) ----------------------
+    def _can_scan_gfn2(self, graded: Graded | None) -> bool:
+        """Whether Scan with GFN2 has anything to do: a bond is picked that has statistics to
+        draw a curve over, nothing is already scanning it, it has no GFN2 curve yet, and there
+        is an xtb to run. Starts no process."""
+        if graded is None or graded.hist is None or self._mol is None:
+            return False
+        bond = graded.torsion.bond
+        if bond in self._gfn2 or (bond, self._conf_id) in self._scanning_gfn2:
+            return False
+        try:
+            xtb.program()
+        except NotInstalled:
+            return False
+        return True
+
+    def _scan_gfn2(self) -> None:
+        """Scan the picked bond with GFN2 instead of MMFF94, as a job that can be cancelled: it
+        is 24 s a bond at the median and up to nearly four minutes (docs/qm/x4-review.md)."""
+        graded = self.picked()
+        if not self._can_scan_gfn2(graded) or self._run is None:
+            return  # no runner: the window's thread is not where a minute of xtb belongs
+        mol, bond = self._mol, graded.torsion.bond
+        torsion, library, conf_id = graded.torsion, self._library(), self._conf_id
+        program = xtb.program()
+        work = partial(gfn2.for_torsion, Chem.Mol(mol), torsion, program, library, conf_id)
+        self._scanning_gfn2.add((bond, conf_id))
+        alive = shiboken6.isValid  # the viewer can close while the scan runs
+        job = self._run(
+            "Scan torsion (GFN2)",
+            lambda running: work(cancel=running.cancel_token, progress=running.report),
+            lambda profile: alive(self.plot) and self._scanned_gfn2(bond, conf_id, profile),
+            lane=QUEUE,  # heavy work a chemist asked for, not a view made ahead
+            background=False,
+            counted=True,  # the status bar counts the points of the walk
+        )
+        if job is not None:  # cancelled or refused, it offers the scan again
+            job.done.connect(lambda: alive(self.plot) and self._scanned_gfn2(bond, conf_id, None))
+        self.fill()  # the offer is taken: the button goes while the scan runs
+
+    def _scanned_gfn2(self, bond: tuple[int, int], conf_id: int, profile: Profile | None) -> None:
+        """A finished GFN2 scan. A cancelled or refused one (*profile* None) leaves the force
+        field's curve where it was and offers the scan again; the refusal itself is reported by
+        the runner, which names it as the layer always does."""
+        if profile is None and (bond, conf_id) not in self._scanning_gfn2:
+            return  # the job ended after its result was taken: there is nothing to put back
+        self._scanning_gfn2.discard((bond, conf_id))
+        if profile is not None and conf_id == self._conf_id:
+            self._gfn2[bond] = profile
         self.fill()
 
     def _name(self, graded: Graded) -> str:

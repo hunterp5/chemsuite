@@ -64,14 +64,10 @@ Packaging outranks all of them and is not this file's (see [ROADMAP.md](ROADMAP.
   option (MIT, but Java, so an external interpreter as AiZynthFinder has, or a port). Structure to
   name is declined, below.
 
-## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–6 done)
+## Plots ([HISTORY.md](HISTORY.md) §7.0j, items 1–7 done)
 
 In this order; each big phase starts in plan mode.
 
-7. **The rest of the shared settings**: point labels from a column, placed without overlap;
-   reference lines and bands with text notes, and a confidence band on fits; axis control (fixed
-   range, reversed, number format); export to PDF with size and DPI, and copy to the clipboard;
-   saved plot templates.
 8. **The high-value kinds**: points over the Box Plot (violin, strip, swarm); the scatter matrix as
    a kind (`apps/table/plots/pair_scatter.py` exists and is not offered as one); parallel
    coordinates, brushed and selectable.
@@ -99,9 +95,9 @@ and a command line, which needs each tool's work separated from its dialog — s
   CONFORGE, which is the default generator.
 - **The semi-empirical layer's remaining columns** ([QM_PLAN.md](QM_PLAN.md)). Chemistry ▸ 3D ▸
   Ligand Strain… ships the local GFN2-xTB strain per row (X2) and Rank Conformers (GFN2)… the
-  GFN2-ranked ensemble and global strain (X3), both 2026-12-24. Still open here: **GFN2 torsion
-  profiles** beside MMFF94 in the Browser's torsion mode (X4), which needs a measured cost first
-  — a relaxed scan is 36 constrained optimizations at about 1.6 s each — and **tautomer and
+  GFN2-ranked ensemble and global strain (X3), both 2026-12-24, and the Browser's torsion mode
+  offers **Scan with GFN2** on a picked bond, drawn over MMFF94's own curve (X4a and X4b,
+  [qm/x4-review.md](qm/x4-review.md), 2026-12-24 and 25). Still open here: **tautomer and
   protomer energies** feeding pKa (X5).
 - **PCoA (classical MDS) on Tanimoto distance**, low priority: a fourth method in Data ▸
   Dimensionality Reduction, not a tool of its own. Gower, *Biometrika* 1966. It needs the full n²

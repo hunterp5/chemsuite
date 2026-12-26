@@ -29,7 +29,7 @@ cancels the older job, which never runs if it has not started.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import shiboken6
 from PySide6.QtCore import QObject
@@ -40,8 +40,26 @@ if TYPE_CHECKING:
     from chemsuite.apps.viewer.workspace.session import WorkbenchSession
     from chemsuite.ui.shell.jobs import Job
 
-#: runs ``work(job)`` in the background and ``on_done(result)`` on the GUI thread
-Run = Callable[[str, Callable[[Any], Any], Callable[[Any], None]], "Job | None"]
+
+class Run(Protocol):
+    """Runs ``work(job)`` in the background and ``on_done(result)`` on the GUI thread.
+
+    A pane's work is a quick background job by default — a cartoon or an interaction nobody
+    asked for, which must never hold up closing. *options* are passed on to the application's
+    own runner, so a pane with work a chemist did ask for can say so: Scan with GFN2 passes
+    ``lane=QUEUE, background=False, counted=True`` to get a job that is listed, counted and
+    cancellable (``docs/QM_PLAN.md`` X4b).
+    """
+
+    def __call__(
+        self,
+        label: str,
+        work: Callable[[Any], Any],
+        on_done: Callable[[Any], None],
+        **options: Any,
+    ) -> Job | None: ...
+
+
 TITLES = {
     "interactions": "Finding interactions",
     "protein_interactions": "Finding protein interactions",

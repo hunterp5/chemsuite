@@ -39,16 +39,21 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import shiboken6
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from rdkit import Chem
 
 from chemsuite.apps.viewer.ligands.torsions import LigandGrades, describe, grade_ligand
 from chemsuite.apps.viewer.look import collars as collaring
 from chemsuite.apps.viewer.structure.model import LIGAND, Structure
+from chemsuite.chem.qm.errors import NotInstalled
+from chemsuite.chem.torsions import gfn2
 from chemsuite.chem.torsions.energy import Profile, for_torsion
 from chemsuite.chem.torsions.graded import COLORS
 from chemsuite.chem.torsions.library import Library, shipped
 from chemsuite.chem.torsions.score import NO_DATA
+from chemsuite.ui.shell import xtb
+from chemsuite.ui.shell.jobs import QUEUE
+from chemsuite.ui.shell.pane_button import offer
 from chemsuite.ui.widgets.torsion_plot import TorsionPlot
 
 if TYPE_CHECKING:
@@ -100,14 +105,36 @@ class LigandTorsions:
         #: the scan running now, as its bond key and the grades it belongs to: one at a time,
         #: and keyed on the ligand as well as the bond, as the Browser's must be
         self._scanning: tuple[tuple[str, int, int], LigandGrades] | None = None
+        #: the GFN2 profiles a chemist asked for bond by bond, and the scans running now, keyed
+        #: and dropped exactly as the force field's are: a curve belongs to the geometry it was
+        #: scanned on (docs/QM_PLAN.md X4b)
+        self._gfn2: dict[tuple[str, int, int], tuple[LigandGrades, Profile]] = {}
+        self._scanning_gfn2: set[tuple[str, int, int]] = set()
         self.pane = QWidget()
         layout = QVBoxLayout(self.pane)
         layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(4)
         self.summary = QLabel()
+        self.gfn2_button = offer("Scan with GFN2")
+        self.gfn2_button.setToolTip(
+            "Work the picked bond's profile out again with GFN2-xTB, a semi-empirical method, "
+            "and draw it over the one MMFF94 drew. It reads the barrier from the ligand's own "
+            "electrons, so a conjugation the force field has no parameter for is in the curve "
+            "rather than missing from it. About half a minute a bond and sometimes several, run "
+            "as a job you can cancel; xtb is set up in Settings ▸ External"
+        )
+        self.gfn2_button.clicked.connect(self._scan_gfn2)
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(4)
+        top.addWidget(self.summary)
+        top.addStretch(1)
+        top.addStrut(self.gfn2_button.sizeHint().height())  # as tall with no button offered
+        top.addWidget(self.gfn2_button)
         self.bond = QLabel()  # a bond without statistics, which has no plot to be named on
         self.plot = TorsionPlot(draggable=False)
-        for widget in (self.summary, self.bond, self.plot):
+        layout.addLayout(top)
+        for widget in (self.bond, self.plot):
             layout.addWidget(widget)
         self.pane.hide()
 
@@ -169,8 +196,9 @@ class LigandTorsions:
                                if mine[grades.bonds[k]].all())  # fmt: skip
         # a regraded ligand's curve was scanned on geometry that is gone, so it goes with it
         held = {id(grades) for _read, grades in self._grades.values()}
-        for key in [k for k, (grades, _p) in self._profiles.items() if id(grades) not in held]:
-            del self._profiles[key]
+        for kept in (self._profiles, self._gfn2):
+            for key in [k for k, (grades, _p) in kept.items() if id(grades) not in held]:
+                del kept[key]
         return out
 
     def _draw_collars(self, view) -> None:
@@ -218,9 +246,28 @@ class LigandTorsions:
 
     # -- the strain profile -----------------------------------------------------------------
     def profile_of(self, collar: Collar) -> Profile | None:
-        """The picked bond's strain profile, if it has been scanned on the grades drawn now."""
-        kept = self._profiles.get(collar.key)
-        return kept[1] if kept is not None and kept[0] is collar.grades else None
+        """The picked bond's strain profile, if it has been scanned on the grades drawn now.
+
+        A bond a chemist asked GFN2 for shows that curve, since it is the one asked for; the
+        force field's is still drawn, under it, by :meth:`beside_of`."""
+        asked = self._kept_in(self._gfn2, collar)
+        return asked if asked is not None else self._kept_in(self._profiles, collar)
+
+    def beside_of(self, collar: Collar) -> Profile | None:
+        """The force field's curve, where a GFN2 one is drawn over it: what the two methods
+        disagree about is the reason for having asked (docs/qm/x4-review.md gate 3)."""
+        if self._kept_in(self._gfn2, collar) is None:
+            return None
+        return self._kept_in(self._profiles, collar)
+
+    @staticmethod
+    def _kept_in(
+        kept: dict[tuple[str, int, int], tuple[LigandGrades, Profile]], collar: Collar
+    ) -> Profile | None:
+        """A profile of *collar*'s bond held in *kept*, if it was scanned on the grades drawn
+        now; a ligand regraded since has its curves dropped with its geometry."""
+        found = kept.get(collar.key)
+        return found[1] if found is not None and found[0] is collar.grades else None
 
     def scan_picked(self) -> None:
         """Scan the picked bond, unless it is scanned already or a scan is running. Only a pick
@@ -261,6 +308,58 @@ class LigandTorsions:
         self._profiles[key] = (grades, p)
         self._fill()
 
+    # -- the GFN2 profile, asked for bond by bond (docs/QM_PLAN.md X4b) ----------------------
+    def _can_scan_gfn2(self, collar: Collar | None) -> bool:
+        """Whether Scan with GFN2 has anything to do: a bond is picked that has statistics to
+        draw a curve over, nothing is already scanning it, it has no GFN2 curve yet, and there
+        is an xtb to run. Starts no process."""
+        if collar is None or collar.grades.graded[collar.k].hist is None or self._run is None:
+            return False
+        if collar.key in self._scanning_gfn2 or self._kept_in(self._gfn2, collar) is not None:
+            return False
+        try:
+            xtb.program()
+        except NotInstalled:
+            return False
+        return True
+
+    def _scan_gfn2(self) -> None:
+        """Scan the picked bond with GFN2 instead of MMFF94, as a job that can be cancelled: it
+        is 24 s a bond at the median and up to nearly four minutes (docs/qm/x4-review.md)."""
+        collar = self.picked_collar()
+        if not self._can_scan_gfn2(collar) or self._run is None:
+            return
+        grades, key = collar.grades, collar.key
+        torsion = grades.graded[collar.k].torsion
+        program = xtb.program()
+        work = partial(gfn2.for_torsion, Chem.Mol(grades.mol), torsion, program, self.library(), -1)
+        self._scanning_gfn2.add(key)
+        alive = shiboken6.isValid  # the pane outlives this class; the window can close mid-scan
+        job = self._run(
+            "Scan torsion (GFN2)",
+            lambda running: work(cancel=running.cancel_token, progress=running.report),
+            lambda profile: alive(self.pane) and self._scanned_gfn2(key, grades, profile),
+            lane=QUEUE,  # heavy work a chemist asked for, not a view made ahead
+            background=False,
+            counted=True,  # the status bar counts the points of the walk
+        )
+        if job is not None:  # cancelled or refused, it offers the scan again
+            job.done.connect(lambda: alive(self.pane) and self._scanned_gfn2(key, grades, None))
+        self._fill()  # the offer is taken: the button goes while the scan runs
+
+    def _scanned_gfn2(
+        self, key: tuple[str, int, int], grades: LigandGrades, p: Profile | None
+    ) -> None:
+        """A finished GFN2 scan. A cancelled or refused one (*p* None) leaves the force field's
+        curve where it was and offers the scan again; the refusal itself is reported by the
+        runner, which names it as the layer always does."""
+        if p is None and key not in self._scanning_gfn2:
+            return  # the job ended after its result was taken: there is nothing to put back
+        self._scanning_gfn2.discard(key)
+        if p is not None and self._grades_hold(grades):
+            self._gfn2[key] = (grades, p)
+        self._fill()
+
     def _grades_hold(self, grades: LigandGrades) -> bool:
         """Whether *grades* is still what one of the ligands drawn is graded on."""
         return any(held is grades for _read, held in self._grades.values())
@@ -270,9 +369,11 @@ class LigandTorsions:
         c = self.picked_collar()
         self.pane.setVisible(c is not None)
         if c is None:
+            self.gfn2_button.hide()
             self.plot.show_bond(None, None, NO_DATA)
             return
         g = c.grades
+        self.gfn2_button.setVisible(self._can_scan_gfn2(c))
         score = g.graded[c.k].score
         ligand, bond, angle, grade, strain, *rest = describe(c.structure, g, c.k)
         guessed = "   Bond orders guessed" if g.guessed else ""
@@ -288,6 +389,7 @@ class LigandTorsions:
             profile=self.profile_of(c),
             label=(f"{bond}  {angle}", strain),
             details="\n".join([grade, *rest]),
+            beside=self.beside_of(c),
         )
 
     # saving

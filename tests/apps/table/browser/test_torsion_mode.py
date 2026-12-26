@@ -419,7 +419,7 @@ def test_picking_a_bond_scans_its_strain_profile(poses, qtbot) -> None:
     assert panel.torsions.plot.profile is None
     _pick(panel)
     profile = _scanned(panel, qtbot)
-    assert profile.force_field == "MMFF94"
+    assert profile.method == "MMFF94"
     assert profile.at(180.0) < profile.at(0.0)
 
 
@@ -468,3 +468,130 @@ def test_a_scanned_profile_is_kept_until_the_row_changes(poses, qtbot) -> None:
     panel.torsions.fill()
     assert panel.torsions.plot.profile is None  # scanned again, and not shown until it lands
     assert _scanned(panel, qtbot) is not first
+
+
+# -- Scan with GFN2 (docs/QM_PLAN.md X4b) ------------------------------------------------------
+@pytest.fixture
+def gfn2(monkeypatch):
+    """A stand-in for the GFN2 scan and for finding xtb: the walk itself has its own tests
+    (tests/chem/torsions/test_gfn2.py), and a real one is 24 s a bond."""
+    from chemsuite.apps.table.browser import torsions as mode
+    from chemsuite.chem.torsions import histogram
+    from chemsuite.chem.torsions.energy import Profile
+
+    asked: list[dict] = []
+
+    def fake(mol, torsion, program, library=None, conf_id=-1, **kwargs):
+        asked.append({"bond": torsion.bond, **kwargs})
+        energies = np.linspace(4.0, 0.0, histogram.BINS)  # the mirror of MMFF94's, to tell apart
+        return Profile(torsion.bond, energies, "GFN2-xTB")
+
+    monkeypatch.setattr(mode.gfn2, "for_torsion", fake)
+    monkeypatch.setattr(mode.xtb, "program", lambda threads=1: object())
+    return asked
+
+
+def test_gfn2_is_offered_only_on_a_picked_bond_and_only_once_it_is_scanned(
+    poses, qtbot, gfn2
+) -> None:
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    assert not panel.torsions.gfn2.isVisible()  # nothing picked
+    _pick(panel)
+    _scanned(panel, qtbot)  # MMFF94's own curve, as always
+    assert panel.torsions.gfn2.isVisible()
+    panel.torsions.gfn2.click()
+    qtbot.waitUntil(lambda: panel.torsions.plot.profile.method == "GFN2-xTB", timeout=60_000)
+    assert not panel.torsions.gfn2.isVisible()  # this bond has its curve; nothing left to do
+
+
+def test_gfn2_is_not_offered_where_there_is_no_xtb(poses, qtbot, gfn2, monkeypatch) -> None:
+    """The button is hidden rather than offered and failed: xtb is set up in Settings."""
+    from chemsuite.apps.table.browser import torsions as mode
+    from chemsuite.chem.qm.errors import NotInstalled
+
+    def absent(threads=1):
+        raise NotInstalled("xtb was not found.")
+
+    monkeypatch.setattr(mode.xtb, "program", absent)
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    _scanned(panel, qtbot)
+    assert not panel.torsions.gfn2.isVisible()
+
+
+def test_a_gfn2_curve_is_drawn_over_the_force_field_s_own(poses, qtbot, gfn2) -> None:
+    """Both curves: what the two methods disagree about is the reason for having asked
+    (docs/qm/x4-review.md gate 3)."""
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    force_field = _scanned(panel, qtbot)
+    panel.torsions.gfn2.click()
+    qtbot.waitUntil(lambda: panel.torsions.plot.profile.method == "GFN2-xTB", timeout=60_000)
+    assert panel.torsions.plot.beside is force_field
+    assert "GFN2-xTB" in panel.torsions.plot.toolTip()
+    assert force_field.method in panel.torsions.plot.toolTip()
+
+
+def test_the_gfn2_scan_is_a_queued_counted_job_of_its_own(poses, qtbot, gfn2) -> None:
+    """A minute of xtb is owed the status bar, the Log and a Cancel, so it goes in the queue and
+    not the quick background lane the view's own work uses."""
+    from chemsuite.ui.shell.jobs import QUEUE
+
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    _scanned(panel, qtbot)
+    asked: dict = {}
+    real = panel.torsions._run
+
+    def spy(label, work, done, **options):
+        asked.update({"label": label, **options})
+        return real(label, work, done, **options)
+
+    panel.torsions._run = spy
+    panel.torsions.gfn2.click()
+    assert asked == {
+        "label": "Scan torsion (GFN2)",
+        "lane": QUEUE,
+        "background": False,
+        "counted": True,
+    }
+    qtbot.waitUntil(lambda: bool(gfn2), timeout=60_000)
+    assert gfn2[-1]["cancel"] is not None  # the walk is handed the job's token
+    assert gfn2[-1]["progress"] is not None  # and counts its points for the status bar
+
+
+def test_a_cancelled_gfn2_scan_leaves_the_force_field_s_curve_and_offers_it_again(
+    poses, qtbot, monkeypatch
+) -> None:
+    from chemsuite.apps.table.browser import torsions as mode
+    from chemsuite.core.jobs import Canceled
+
+    def canceled(mol, torsion, program, library=None, conf_id=-1, **kwargs):
+        raise Canceled
+
+    monkeypatch.setattr(mode.gfn2, "for_torsion", canceled)
+    monkeypatch.setattr(mode.xtb, "program", lambda threads=1: object())
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    force_field = _scanned(panel, qtbot)
+    panel.torsions.gfn2.click()
+    qtbot.waitUntil(lambda: panel.torsions.gfn2.isVisible(), timeout=60_000)
+    assert panel.torsions.plot.profile is force_field  # MMFF94's curve is still the one drawn
+    assert panel.torsions.plot.beside is None
+
+
+def test_another_conformer_drops_the_gfn2_curve_with_the_force_field_s(poses, qtbot, gfn2) -> None:
+    """A curve belongs to the geometry it was scanned on, whichever method drew it."""
+    panel = _open(poses, qtbot, 4)  # butane in three conformers
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    _scanned(panel, qtbot)
+    panel.torsions.gfn2.click()
+    qtbot.waitUntil(lambda: panel.torsions.plot.profile.method == "GFN2-xTB", timeout=60_000)
+    panel.step(1)
+    assert panel.torsions._gfn2 == {}

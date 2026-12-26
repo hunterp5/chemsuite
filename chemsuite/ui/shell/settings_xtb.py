@@ -41,7 +41,7 @@ from PySide6.QtWidgets import QPushButton
 
 from chemsuite.chem.qm.program import TOOL_ID as XTB_TOOL
 from chemsuite.ui.shell import ask
-from chemsuite.ui.shell.settings_hub import cache_folder, settings_hub
+from chemsuite.ui.shell.settings_hub import settings_hub
 from chemsuite.ui.shell.settings_tools import LOCKED_TIP, NETWORK_OFF_TIP, ToolsPage
 
 __all__ = ["XTB_TOOL", "XtbRow"]
@@ -80,11 +80,11 @@ class XtbRow(ToolsPage):
 
     @staticmethod
     def xtb_folder() -> Path:
-        """Where a downloaded xtb is unpacked: the same folder the command uses
-        (``apps.viewer.commands.qm.strain.folder``)."""
-        from chemsuite.chem.qm import install
+        """Where a downloaded xtb is unpacked: the same folder the commands and the panes use
+        (``apps.viewer.commands.qm.strain.folder``, :func:`chemsuite.ui.shell.xtb.folder`)."""
+        from .xtb import folder
 
-        return cache_folder() / install.RELEASE
+        return folder()
 
     def make_xtb_button(self) -> QPushButton:
         """Download…, beside the path: the row the chemist is already looking at."""

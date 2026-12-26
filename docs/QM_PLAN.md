@@ -1,4 +1,4 @@
-# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X3 built)
+# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X4 built)
 
 **The six gates in [qm/x0-review.md](qm/x0-review.md) are measured and frozen** (the user,
 2026-12-24), as every phase of this size has worked (dose E0, density V0, families F0, dock G0,
@@ -6,8 +6,11 @@ gbsa G0). **X1 is built and measured** ([qm/x1-review.md](qm/x1-review.md)): a c
 the strain of every pose a run produced. **X2 is built**: the table measures a column of 3D
 structures the same way, and the layer is shared code (`chemsuite/chem/qm/`) now that both
 applications use it. **X3 is built**: an ensemble can be ranked by GFN2 instead of by MMFF94,
-and a pose measured against the global minimum that finds. Owed by hand and holding nothing
-up: the PC's half of gate 4, and the reviews for X2 and X3.
+and a pose measured against the global minimum that finds. **X4a is built and measured**
+([qm/x4-review.md](qm/x4-review.md)): a bond's relaxed scan can be walked with GFN2 instead of
+MMFF94, and **X4b is built**: **Scan with GFN2** on a picked bond in both torsion panes, drawn
+over the force field's own curve. Owed by hand and holding nothing up: the PC's half of gate 4
+and of X4a's scan, and the reviews for X2 and X3.
 
 [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md) ends on "A question worth answering": chemsuite has no QM or
 semi-empirical layer at all — no single-point energy, no optimization, no xtb, nothing a chemist can
@@ -93,6 +96,10 @@ cancels between them; whether it cancels well enough to leave out is gate 1's bu
 | `config.py` | Which xtb to run: Settings ▸ External, then the downloaded copy, then `PATH` (X1) |
 | `batch.py` | A column of structures at once, and the `StrainSettings` both applications ask with (X2) |
 | `ensemble.py` | An ensemble ranked by GFN2, the global minimum that gives, and global strain (X3) |
+
+`chem/torsions/` holds the relaxed scan, since that is where the MMFF94 one already was: `gfn2.py`
+walks the circle with GFN2 (X4a) and `walk.py` is the bookkeeping both methods share, so one
+profile is read at the same angles whichever drew it.
 
 Four details that are not obvious and are the reason the driver is its own code rather than a
 `subprocess.run` call:
@@ -218,9 +225,60 @@ against the real binary.
    a pose is never relaxed twice. It is **not** written for the ranked ensemble itself, whose
    first conformer is the global minimum by construction. **The viewer gets no global strain
    in X3**: a docked pose has no ensemble there, and generating one is its own decision.
-4. **X4 — GFN2 torsion profiles**, as a choice beside MMFF94 in `chem/torsions/energy.py`. Each
-   relaxed scan is 36 constrained optimizations, so this needs a measured cost before it is
-   offered; the constraints themselves are `run.Constraints`, built in X1.
+4. **X4 — GFN2 torsion profiles**, a choice beside MMFF94: **built**. Split in two, because the
+   plan held that a relaxed scan "needs a measured cost before it is offered":
+   - **X4a — the scan, measured: built** ([qm/x4-review.md](qm/x4-review.md)).
+     `chem/torsions/gfn2.py` answers the same question `chem/torsions/energy.py` does, into the
+     same `Profile`, read on the same circle (`chem/torsions/walk.py`, the bookkeeping the two
+     now share), with GFN2 in place of MMFF94. `run.Constraints` gained the `Dihedral` it holds
+     a torsion with. **Nothing a chemist can click ships in X4a.**
+
+     **All six gates are measured** over 30 LigBoundConf ligands, a bond each: every point
+     held within **0.81°** of the angle asked for against a 5° tolerance; **24 s a bond** at
+     the median, 121 s at the ninetieth and 222 s at the worst, about 19 times MMFF94's; the
+     same scan twice **bit-identical** on all 30; nothing refused. And the two methods
+     **disagree**, which is what makes the choice worth offering — the profiles sit 3.8
+     kcal/mol apart at the median, barriers correlate at 0.57, and GFN2 puts the lowest point
+     more than 30° from MMFF94's **on 14 of the 30 bonds**. Both sweeps of the circle stay
+     (one way is wrong by 8.9 kcal/mol where it is wrong); the single start stays too, at the
+     known cost that on 4 bonds in 30 a second start finds 1 to 5.1 kcal/mol it missed.
+
+     Two things were measured before any of it was designed, and both set the design:
+     - **xtb's own `$scan` block does nothing, silently.** On 6.7.1 it writes a frame per step
+       and every frame is the geometry it started from at the energy it started at — the bias
+       energy climbs while the unbiased energy never moves — and it exits 0 with no warning. A
+       caller trusting it would show a chemist a dead-flat profile and call it a measurement. It
+       is not used: chemsuite walks the circle itself, one constrained `run.optimize` an angle,
+       which also makes the walk's shape its own to choose.
+     - **The dihedral constraint is a harmonic bias, not a restraint**, so the optimizer can
+       settle short of the angle asked for and report the energy of wherever it stopped. The
+       force constant is **2.0 Eh/rad²** rather than xtb's 0.5 (0.6° of drift against 2.5°, at
+       no cost in time), and **every point is checked against the angle it was asked for** and
+       the profile refused by name past 5°. Same decision as `run._check`'s, which was confirmed
+       while measuring this to cover a dihedral list as well as an atom list.
+   - **X4b — the method choice in both torsion panes**, decided with the user 2026-12-24:
+     MMFF94 stays the default and stays automatic at 1–2 s, GFN2 is picked deliberately and
+     scanned on demand. Built on X4a's numbers, not before them. Two more things were decided
+     **X4b is built.** Decided with the user on 2026-12-25, once X4a's cost was in hand:
+     - **A flat button per bond, not a method setting.** "Scan with GFN2" sits on the pane's
+       top line through the `_offer` helper the two panes already use for Fix Bad Torsions and
+       Reset Angle — shown only while a bond is picked that has no GFN2 curve yet, hidden where
+       xtb is not configured. A remembered MMFF94/GFN2 choice was declined: once set to GFN2
+       every pick would cost a minute of xtb, which turns clicking a bond into an expensive
+       act with nothing to say so. Asking per bond is what "picked deliberately" means. If
+       chemists ask for the choice to be remembered, that is its own phase.
+     - **It runs as a named job, cancellable.** A minute is long enough that the status bar,
+       the Log and a Cancel are owed, as every other long run in both applications has them;
+       MMFF94's quiet off-thread path stays what MMFF94 uses. The MMFF94 curve stays on the
+       plot while the GFN2 one is being scanned, so the pane never goes blank.
+     - **Both curves are drawn**, GFN2 solid and the force field's faint and dashed, since
+       what gate 3 measured — a disagreement on about half the bonds — is the whole reason to
+       have spent the minute. `TorsionPlot.show_bond` gained `beside` for it, and the plot's
+       **tooltip names which method drew which curve**, there being no explanatory text in a
+       pane. Three pieces are shared, both panes needing them: `ui/shell/xtb.py` (which xtb to
+       run, for a pane with no `ToolContext` to ask), `ui/shell/pane_button.py` (the flat
+       button, which was private to the Browser's pane) and the plot itself. A pane's job
+       runner now forwards its options, so the scan can ask for the queue it needs.
 5. **X5 — tautomer and protomer energies** with ALPB solvation, feeding pKa and prepare. The least
    well established of the three payoffs in the literature, so it gets its own gates.
 

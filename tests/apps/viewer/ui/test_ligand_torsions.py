@@ -28,6 +28,7 @@ from PySide6.QtGui import QMouseEvent
 from chemsuite.apps.viewer.ui.torsions import TORSIONS
 from chemsuite.apps.viewer.workspace.events import Event
 from chemsuite.core.assets import AssetStore
+from chemsuite.core.jobs import CancelToken
 
 from .test_protein_ui import action_in, add_protein, menu_of
 
@@ -52,17 +53,24 @@ class _Lane:
 
     def __init__(self) -> None:
         self.waiting: list[tuple] = []
+        self.options: list[dict] = []  # what each job asked its lane for
 
-    def run(self, _label, work, done):
+    def run(self, _label, work, done, **options):
         self.waiting.append((work, done))
+        self.options.append(options)
         self.last = SimpleNamespace(done=Event())
         return self.last
 
-    def finish(self) -> int:
-        """Run every job waiting and deliver its result, as the window's thread would."""
+    def finish(self, canceled: bool = False) -> int:
+        """Run every job waiting and deliver its result, as the window's thread would; with
+        *canceled*, end each without one, as a cancel or a refusal does."""
         waiting, self.waiting = self.waiting, []
         for work, done in waiting:
-            done(work(None))
+            job = SimpleNamespace(cancel_token=CancelToken(), report=lambda *_a: None)
+            result = work(job)
+            if not canceled:
+                done(result)
+        self.last.done.emit()
         return len(waiting)
 
 
@@ -251,3 +259,95 @@ def test_a_panel_with_no_runner_shows_the_histogram_and_no_curve(panel, scans) -
     assert panel.torsions.pane.isVisibleTo(panel)
     assert panel.torsions.plot.hist is not None
     assert panel.torsions.plot.profile is None and scans == []
+
+
+# -- Scan with GFN2 (docs/QM_PLAN.md X4b) ------------------------------------------------------
+@pytest.fixture
+def gfn2(monkeypatch):
+    """A stand-in for the GFN2 scan and for finding xtb: the walk itself has its own tests
+    (tests/chem/torsions/test_gfn2.py), and a real one is 24 s a bond."""
+    from chemsuite.apps.viewer.ui import torsions as mode
+    from chemsuite.chem.torsions import histogram
+    from chemsuite.chem.torsions.energy import Profile
+
+    asked: list[dict] = []
+
+    def fake(mol, torsion, program, library=None, conf_id=-1, **kwargs):
+        asked.append({"bond": torsion.bond, **kwargs})
+        energies = np.linspace(4.0, 0.0, histogram.BINS)  # the mirror of MMFF94's, to tell apart
+        return Profile(torsion.bond, energies, "GFN2-xTB")
+
+    monkeypatch.setattr(mode.gfn2, "for_torsion", fake)
+    monkeypatch.setattr(mode.xtb, "program", lambda threads=1: object())
+    return asked
+
+
+def test_gfn2_is_offered_on_a_picked_bond_and_draws_over_the_force_field_s_curve(
+    scanning, scans, gfn2
+) -> None:
+    """Both curves: what the two methods disagree about is the reason for having asked
+    (docs/qm/x4-review.md gate 3)."""
+    from chemsuite.ui.shell.jobs import QUEUE
+
+    panel, lane = scanning
+    assert panel.torsions.gfn2_button.isHidden()  # nothing picked
+    panel.torsions.clicked(0)
+    lane.finish()
+    force_field = panel.torsions.plot.profile
+    assert not panel.torsions.gfn2_button.isHidden()
+    panel.torsions.gfn2_button.click()
+    assert lane.options[-1]["lane"] == QUEUE  # a minute of xtb is queued, counted and cancellable
+    assert lane.options[-1]["background"] is False and lane.options[-1]["counted"] is True
+    assert lane.finish() == 1
+    assert gfn2 and gfn2[-1]["cancel"] is not None and gfn2[-1]["progress"] is not None
+    assert panel.torsions.plot.profile.method == "GFN2-xTB"
+    assert panel.torsions.plot.beside is force_field
+    assert panel.torsions.gfn2_button.isHidden()  # this bond has its curve
+    assert "GFN2-xTB" in panel.torsions.plot.toolTip()
+
+
+def test_gfn2_is_not_offered_where_there_is_no_xtb(scanning, scans, gfn2, monkeypatch) -> None:
+    """The button is hidden rather than offered and failed: xtb is set up in Settings."""
+    from chemsuite.apps.viewer.ui import torsions as mode
+    from chemsuite.chem.qm.errors import NotInstalled
+
+    def absent(threads=1):
+        raise NotInstalled("xtb was not found.")
+
+    monkeypatch.setattr(mode.xtb, "program", absent)
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    lane.finish()
+    assert panel.torsions.plot.profile is not None
+    assert panel.torsions.gfn2_button.isHidden()
+
+
+def test_a_cancelled_gfn2_scan_leaves_the_force_field_s_curve_and_offers_it_again(
+    scanning, scans, gfn2
+) -> None:
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    lane.finish()
+    force_field = panel.torsions.plot.profile
+    panel.torsions.gfn2_button.click()
+    assert lane.finish(canceled=True) == 1  # the job ends with no result, as a cancel does
+    assert panel.torsions.plot.profile is force_field
+    assert panel.torsions.plot.beside is None
+    assert not panel.torsions.gfn2_button.isHidden()  # offered again
+
+
+def test_a_regraded_ligand_drops_its_gfn2_curve_with_the_force_field_s(
+    scanning, scans, gfn2
+) -> None:
+    """A curve belongs to the geometry it was scanned on, whichever method drew it."""
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    lane.finish()
+    panel.torsions.gfn2_button.click()
+    lane.finish()
+    assert panel.torsions.plot.profile.method == "GFN2-xTB"
+    panel.torsions._grades = {}  # as another frame's structure does
+    panel.torsions.draw()
+    assert panel.torsions._gfn2 == {}  # dropped with the force field's, and for the same reason
+    assert panel.torsions._profiles == {}
+    assert panel.torsions.plot.profile is None

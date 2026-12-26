@@ -164,7 +164,8 @@ answered on 2026-12-23: **GFN2-xTB through the `xtb` binary, ligand strain first
 layer and not a QM stack. X0's driver is written and measured ([qm/x0-review.md](qm/x0-review.md), six gates frozen) and
 **X1 put it in the chemist's hands** ([qm/x1-review.md](qm/x1-review.md)). X2 gave the table a
 column of its own and made the layer shared code, and X3 ranked an ensemble by GFN2 and gave
-global strain; what is left of the layer is X4 and X5 ([QM_PLAN.md](QM_PLAN.md)).
+global strain. X4 gave both torsion panes a GFN2 profile beside MMFF94's; what is left of the
+layer is X5 ([QM_PLAN.md](QM_PLAN.md)).
 
 - **X0 is done: measured, and its six gates frozen on 2026-12-24.** On LigBoundConf 2.0 (Apache-2.0), chemsuite's GFN2
   minimum lands on the published one to 0.00 kcal/mol and 0.001 Å, a strain costs 1.6 s for a
@@ -185,8 +186,20 @@ global strain; what is left of the layer is X4 and X5 ([QM_PLAN.md](QM_PLAN.md))
   it, so one path and one download serve both applications.
 - **X3 is done: GFN2 conformer re-ranking and global strain**, both in the table (Chemistry ▸ 3D
   ▸ Rank Conformers (GFN2)…). **The viewer gets no global strain**: a docked pose has no
-  conformer ensemble here, and generating one is its own decision. What is left of the layer:
-  GFN2 torsion profiles beside MMFF94 (X4), and tautomer energies (X5).
+  conformer ensemble here, and generating one is its own decision.
+- **X4a is done: the GFN2 relaxed torsion scan itself** ([qm/x4-review.md](qm/x4-review.md)),
+  Qt-free in `chem/torsions/gfn2.py` with **nothing a chemist can click yet** — the plan held that
+  a scan needs a measured cost before it is offered, and it now has one. Two things it measured
+  that outlive it: xtb's own `$scan` block **does nothing** on 6.7.1 and exits 0 saying so to
+  nobody, and its dihedral constraint is a bias rather than a restraint, so every point of a scan
+  is checked against the angle it was asked for.
+- **X4b is done: the method choice in both torsion panes** (2026-12-25). **Scan with GFN2** on
+  the ligand torsions pane's top line works the picked bond's profile out again with GFN2 and
+  draws it solid over MMFF94's, which stays faint and dashed — the two disagree on about half
+  the bonds, which is the reason to offer both. MMFF94 stays the default and stays automatic;
+  GFN2 is asked for one bond at a time and runs as a queued, counted, cancellable job, since a
+  bond is 24 s at the median and up to nearly four minutes. What is left of the layer: tautomer
+  energies (X5).
 - Strain answers what nothing in the app answers today — whether a docked pose is physically
   reasonable or has been bent into the site — which is why it comes before the other two payoffs.
 
