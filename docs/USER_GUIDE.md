@@ -49,7 +49,7 @@ Each document has its own window. From top to bottom:
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
   | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves, Review Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
-  | Plot | Scatter, Line; Bar Chart, Histogram, Box Plot, Waterfall, Density; Heatmap, Radar; 3D Scatter, 3D Landscape; Dose-Response, Observed vs Predicted, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
+  | Plot | Scatter, Line; Bar Chart, Histogram, Box Plot, Waterfall, Distribution, Density; Heatmap, Radar; 3D Scatter, 3D Landscape; Dose-Response, Observed vs Predicted, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
   | Plot ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
@@ -1361,6 +1361,7 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 | **Bar Chart** | The mean, median, sum, minimum or maximum of a number column per group, or the row count, with optional ± SD error bars. A text column as **Color** splits each bar, side by side or stacked (see below). |
 | **Box Plot** | The spread of a number column per group, as boxes or violins, with a point per row (see below). |
 | **Waterfall** | One bar per compound, ranked by a number column: where the actives stop and a series falls away (see below). |
+| **Distribution** | A column's cumulative curve, or its values against a Normal or Log-normal distribution (Q-Q) — no bins to choose (see below). |
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
 | **Scatter Matrix** | Several number columns against each other: scatters, histograms and correlations (see below). |
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (center: lowest, rim: highest). Shows the mean of the plotted rows in gray, and each selected row (up to 12) in its own color. |
@@ -1396,6 +1397,17 @@ drawn on white with dark axes, whatever the theme, unless you choose a **Backgro
 - **Color** (a text column) gives each series its own color, with a legend.
 - Rows without a value are left out and counted in the status line. Click a bar to select its compound,
   or drag a box or a lasso across the tops of the bars for a run of them.
+
+**Distribution.** **Values** is the number column, and **View** what is drawn:
+
+- **Cumulative** draws the share of compounds at or below each value, as a step curve: the median is
+  where it crosses 50%, and nothing has to be binned. **Log scale ▸ X axis** is offered here.
+- **Q-Q** puts each value against the value the **Distribution** (Normal or Log-normal) would give at
+  its place, so a straight line means the column follows it. The line runs through the first and third
+  quartiles of both axes, as a Q-Q plot's conventionally does, and is not fitted to every point.
+  Log-normal leaves out values at or below zero and counts them.
+- **Color** (a text column) draws a curve per category, which is how two series' distributions compare.
+- Click to select the compound nearest the mouse; a box or a lasso takes the compounds inside it.
 
 **Bar Chart, split by a column.** Choosing a text column as **Color** gives each group one bar per
 value of it, in the legend's colors. **Bars** then says how they stand:
@@ -1484,7 +1496,8 @@ A **radar plot** has **Axes**: tick the number columns to draw as spokes.
 
 **Log scale.** Tick **X axis** or **Y axis** to draw that axis on a log₁₀ scale, for IC50s,
 concentrations, solubility or clearance. It is offered on X and Y of Scatter, Line and
-Density, on X of a Histogram of a number column, and on the values of a Box Plot. Not on a Bar
+Density, on X of a Histogram of a number column, on the values of a Box Plot, and on X of a
+cumulative Distribution. Not on a Bar
 Chart (a bar has no zero to start from on a log axis), nor on the MedChem plots, whose axes
 are fixed.
 

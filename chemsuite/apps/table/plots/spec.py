@@ -29,6 +29,7 @@ Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
 MATRIX = "matrix"  # the Scatter Matrix kind (``matrix.ScatterMatrix``)
 MATRIX_COLUMNS = 8  # the most it draws
+DISTRIBUTION = "distribution"  # the Distribution kind (``distribution.DistributionRenderer``)
 WATERFALL = "waterfall"  # the Waterfall kind (``waterfall.WaterfallRenderer``)
 PARALLEL = "parallel"  # the Parallel Coordinates kind (``parallel.ParallelRenderer``)
 PARALLEL_COLUMNS = 20
@@ -56,12 +57,14 @@ SET_AXES: dict[str, tuple[bool, bool]] = {
     "bar": (False, True),
     "box": (False, True),
     WATERFALL: (False, True),  # X is the rank, which the user does not set
+    DISTRIBUTION: (True, True),
     DOSE: (True, True),
 }
 
 #: the kinds that can be split into a pane per value of a column (besides the MedChem kinds)
 SPLIT_KINDS = (
-    "scatter", "line", "histogram", "bar", "box", "density", "radar", WATERFALL, DOSE, OBSPRED,
+    "scatter", "line", "histogram", "bar", "box", "density", "radar", WATERFALL, DISTRIBUTION,
+    DOSE, OBSPRED,
 )  # fmt: skip
 #: the split kinds whose panes always share Y: no axes, or one y = x line
 SHARED_Y = ("radar", OBSPRED)
@@ -110,6 +113,8 @@ class PlotSpec:
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
     stack: str = "grouped"  # bar, split by Color: a key of plotdata.colored_bars.STACKS
+    view: str = "cumulative"  # distribution: a key of plotdata.distribution.VIEWS
+    reference: str = "normal"  # distribution, Q-Q: a key of plotdata.distribution.REFERENCES
     order: str = "high"  # waterfall: a key of plotdata.waterfall.ORDERS
     baseline: float = 0.0  # waterfall: the value its bars stand on
     columns: tuple[str, ...] = ()  # radar, parallel: the axes; heatmap, matrix: the columns

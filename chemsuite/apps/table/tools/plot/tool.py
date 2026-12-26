@@ -172,6 +172,15 @@ TOOLS = [
         "fall away.",
     ),
     Tool(
+        id="distribution",
+        title="Distribution",
+        menu=("Plot",),
+        open=lambda ctx: _open(ctx, "distribution"),
+        needs=_needs_number,
+        tip="A column's cumulative curve, with no bins to choose, or its values against a "
+        "Normal or Log-normal distribution (Q-Q).",
+    ),
+    Tool(
         id="density",
         title="Density",
         menu=("Plot",),

@@ -54,6 +54,7 @@ from .kind_controls import (
     make_box_controls,
     make_constellation_controls,
     make_correlation,
+    make_distribution_controls,
     make_gtm_controls,
     make_heat_controls,
     make_waterfall_controls,
@@ -80,6 +81,7 @@ from .series_controls import can_shape, make_series_controls
 from .spec import (
     BARRED,
     COLUMN_KINDS,
+    DISTRIBUTION,
     DOSE,
     OBSPRED,
     PARALLEL,
@@ -118,6 +120,8 @@ STATE_KEYS = (
     "aggregate",
     "errors",
     "stack",
+    "view",
+    "reference",
     "order",
     "baseline",
     "columns",
@@ -266,6 +270,8 @@ class PlotControls(QObject):
             ("Points", self.boxes.box_points),
             ("Summary", self.aggregate),
             ("Bars", self.stack),
+            ("View", self.view),
+            ("Distribution", self.reference),
             ("Order", self.order),
             ("Baseline", self.baseline),
             ("Axes", self.axes_button),
@@ -324,6 +330,8 @@ class PlotControls(QObject):
         for combo in (self.aggregate, self.stack):
             combo.currentIndexChanged.connect(self._column_changed)
         self.order.currentIndexChanged.connect(self.changed)
+        self.view.currentIndexChanged.connect(self._column_changed)  # Q-Q asks for a reference
+        self.reference.currentIndexChanged.connect(self.changed)
         self.baseline.valueChanged.connect(self.changed)
         # a histogram's X decides whether it can be logarithmic; log X hides its Curve
         self.x.currentIndexChanged.connect(self._column_changed)
@@ -421,6 +429,8 @@ class PlotControls(QObject):
         self.gtm_map, self.gtm_value = gtm.gtm_map, gtm.gtm_value
         self.boxes, self.correlation = make_box_controls(), make_correlation()
         self.stack = make_bar_stack()
+        spread = make_distribution_controls()
+        self.view, self.reference = spread.view, spread.reference
         falls = make_waterfall_controls()
         self.order, self.baseline = falls.order, falls.baseline
 
@@ -466,6 +476,8 @@ class PlotControls(QObject):
             self.curve,
             self.aggregate,
             self.stack,
+            self.view,
+            self.reference,
             self.order,
             self.baseline,
             self.errors,
@@ -540,7 +552,7 @@ class PlotControls(QObject):
             z_label=self.z_label.text().strip(),
             right_label=self.right_label.text().strip(),
             x=x if kind not in (*COLUMN_KINDS, DOSE, *STRUCTURED) else None,
-            y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar", WATERFALL) else None,
+            y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar", WATERFALL, DISTRIBUTION) else None,
             more_y=tuple(more),
             right_y=tuple(right),
             log_x=log_x,
@@ -560,6 +572,8 @@ class PlotControls(QObject):
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
             stack=self.stack.currentData() if kind == "bar" else "grouped",
+            view=self.view.currentData(),
+            reference=self.reference.currentData(),
             order=self.order.currentData(),
             baseline=self.baseline.value() if kind == WATERFALL else 0.0,
             columns=tuple(self.axes_button.names) if kind in COLUMN_KINDS else (),
@@ -651,6 +665,8 @@ class PlotControls(QObject):
             "aggregate": self.aggregate.currentData(),
             "errors": self.errors.isChecked(),
             "stack": self.stack.currentData(),
+            "view": self.view.currentData(),
+            "reference": self.reference.currentData(),
             "order": self.order.currentData(),
             "baseline": self.baseline.value(),
             "columns": list(self.axes_button.names),
@@ -725,6 +741,7 @@ class PlotControls(QObject):
             pick["heat_scaling"], pick["correlation"] = self.heat_scaling, self.correlation
             pick["box_shape"], pick["box_points"] = self.boxes.box_shape, self.boxes.box_points
             pick["stack"], pick["order"] = self.stack, self.order
+            pick["view"], pick["reference"] = self.view, self.reference
             checks = {"fit_band": self.fits.band}
             checks["labels_selected"] = self.series.selected_only
             checks |= {"fit": self.fit, "errors": self.errors, "drop": self.drop}

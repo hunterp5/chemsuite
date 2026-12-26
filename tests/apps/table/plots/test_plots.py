@@ -477,6 +477,8 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "aggregate": "mean",
         "errors": False,
         "stack": "grouped",
+        "view": "cumulative",
+        "reference": "normal",
         "order": "high",
         "baseline": 0.0,
         "columns": ["MW", "pIC50"],
@@ -1140,7 +1142,7 @@ def test_a_waterfall_ranks_every_compound_as_a_bar(data) -> None:
     assert hover.lines[0] == "pIC50: 9" and hover.lines[1] == "Rank 1"
     panel.set_spec(order="low")
     assert panel.renderer.y.tolist() == [5.0, 6.0, 7.0, 8.0, 9.0]
-    assert "Compounds, lowest first" == panel.plot.getAxis("bottom").labelText
+    assert panel.plot.getAxis("bottom").labelText == "Compounds, lowest first"
 
 
 def test_a_waterfall_leaves_blank_rows_out_and_counts_them(data) -> None:
@@ -1168,3 +1170,55 @@ def test_a_waterfall_colors_its_bars_by_a_text_column(data) -> None:
     assert len(renderer._items) == 3  # one path per series
     assert [s.title for s in renderer.sections] == ["Series"]
     assert renderer.hover(data.workspace.table, 0.0, 4.0, 1, 1).lines[-1] == "Series: x"
+
+
+def test_a_cumulative_curve_places_every_row_by_its_share(data) -> None:
+    panel = data.open_tool("distribution")
+    panel.set_spec(y="pIC50", view="cumulative", color=None)
+    renderer = panel.renderer
+    assert renderer.x.tolist() == [5.0, 6.0, 7.0, 8.0, 9.0]
+    assert renderer.y.tolist() == [20.0, 40.0, 60.0, 80.0, 100.0]
+    assert panel.title() == "Cumulative: pIC50"
+    assert panel.plot.getAxis("left").labelText == "Rows at or below (%)"
+    assert ids(data, renderer.hit_point(7.0, 60.0, 0.1, 1.0)) == ["C"]
+    hover = renderer.hover(data.workspace.table, 7.0, 60.0, 0.1, 1.0)
+    assert hover.lines[1] == "60% at or below 7"
+    assert ids(data, renderer.hit_box(4.5, 0.0, 6.5, 50.0)) == ["A", "B"]
+
+
+def test_a_q_q_plot_puts_the_values_against_a_distribution(data) -> None:
+    panel = data.open_tool("distribution")
+    panel.set_spec(y="pIC50", view="qq", reference="normal")
+    renderer = panel.renderer
+    assert renderer.y.tolist() == [5.0, 6.0, 7.0, 8.0, 9.0]  # sorted up the Y axis
+    assert renderer.x[0] < renderer.x[-1]  # against the Normal quantile of its place
+    assert renderer.x.mean() == pytest.approx(7.0, abs=1e-9)  # centered on the sample's mean
+    assert panel.plot.getAxis("bottom").labelText == "Normal quantile"
+    assert panel.title() == "Q-Q: pIC50"
+    form = panel.controls.form
+    assert form.isRowVisible(panel.controls.reference)
+    panel.set_spec(view="cumulative")
+    assert not form.isRowVisible(panel.controls.reference)
+
+
+def test_a_distribution_draws_a_curve_for_each_category(data) -> None:
+    panel = data.open_tool("distribution")
+    panel.set_spec(y="pIC50", color="Series")
+    renderer = panel.renderer
+    assert [s.title for s in renderer.sections] == ["Series"]
+    assert len(renderer.oids) == 5 and renderer.colored
+    # the three x rows make a curve of their own, each a third of the way up
+    inside = [
+        i for i, o in enumerate(renderer.oids) if data.workspace.table.cell("ID", int(o)) in "ACE"
+    ]
+    assert sorted(renderer.y[inside].tolist()) == pytest.approx([100 / 3, 200 / 3, 100.0])
+
+
+def test_a_distribution_leaves_blanks_out_and_keeps_its_settings(data) -> None:
+    panel = data.open_tool("distribution")
+    panel.set_spec(y="MW", view="qq", reference="lognormal")
+    assert "1 blank or not a number" in panel.summary.text()
+    state = panel.state()
+    assert state["view"] == "qq" and state["reference"] == "lognormal"
+    panel.set_spec(**{k: v for k, v in state.items() if k != "camera"})
+    assert panel.renderer.spec.reference == "lognormal"

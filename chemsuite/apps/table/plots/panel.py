@@ -70,6 +70,7 @@ from .cards import (
 )
 from .constellation import ConstellationRenderer, CoreFinder, core_image
 from .controls import STATE_KEYS, PlotControls
+from .distribution import DistributionRenderer
 from .dose import DoseRenderer
 from .export import Output, export_plot, picture
 from .export_dialog import PlotExportDialog
@@ -89,7 +90,17 @@ from .radar import RadarRenderer
 from .references import ReferenceLines
 from .renderers import RENDERERS
 from .right_axis import RightAxis
-from .spec import DOSE, HEATMAP, MATRIX, OBSPRED, PARALLEL, WATERFALL, Hover, PlotSpec
+from .spec import (
+    DISTRIBUTION,
+    DOSE,
+    HEATMAP,
+    MATRIX,
+    OBSPRED,
+    PARALLEL,
+    WATERFALL,
+    Hover,
+    PlotSpec,
+)
 from .theme_ink import follow_theme as follow_theme  # for the tools that draw their own plots
 from .theme_ink import paint_axes, plot_ink, saved_on_paper
 from .titles import automatic_title
@@ -124,6 +135,7 @@ DRAWN_BY[DOSE] = DoseRenderer
 DRAWN_BY[HEATMAP] = HeatmapRenderer
 DRAWN_BY[OBSPRED] = ObsPredRenderer
 DRAWN_BY[WATERFALL] = WaterfallRenderer
+DRAWN_BY[DISTRIBUTION] = DistributionRenderer
 #: what finds the data of the kinds that are computed before they draw
 FOUND_BY: dict[str, type[Finder]] = {CONSTELLATION: CoreFinder, TMAP: GraphFinder}
 FOUND_BY[NETWORK] = GraphFinder

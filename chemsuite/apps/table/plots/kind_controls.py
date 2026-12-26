@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 
 from chemsuite.apps.table.plotdata.colored_bars import STACKS
+from chemsuite.apps.table.plotdata.distribution import REFERENCES, VIEWS
 from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.plotdata.waterfall import ORDERS
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
@@ -166,6 +167,29 @@ def make_waterfall_controls() -> WaterfallControls:
     baseline.setToolTip("The value the bars stand on, for differences about a reference")
     compact(order, chars=16)
     return WaterfallControls(order, baseline)
+
+
+@dataclass(frozen=True)
+class DistributionControls:
+    view: QComboBox
+    reference: QComboBox
+
+
+def make_distribution_controls() -> DistributionControls:
+    view, reference = QComboBox(), QComboBox()
+    for combo, choices in ((view, VIEWS), (reference, REFERENCES)):
+        for key, title in choices.items():
+            combo.addItem(title, key)
+    view.setToolTip(
+        "Cumulative: the share of compounds at or below each value, with no bins to choose. "
+        "Q-Q: each value against the one the distribution would give at its place, so a straight "
+        "line means the column follows it"
+    )
+    reference.setToolTip(
+        "The distribution the values are compared against; the line runs through both quartiles"
+    )
+    compact(view, reference, chars=16)
+    return DistributionControls(view, reference)
 
 
 def make_correlation() -> QComboBox:

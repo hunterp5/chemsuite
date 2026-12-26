@@ -34,6 +34,7 @@ from .references_dialog import can_reference
 from .series_controls import can_shape
 from .spec import (
     COLUMN_KINDS,
+    DISTRIBUTION,
     DOSE,
     HEATMAP,
     LOG_AXES,
@@ -57,6 +58,7 @@ KINDS = {
     "bar": "Bar Chart",
     "box": "Box Plot",
     WATERFALL: "Waterfall",
+    DISTRIBUTION: "Distribution",
     "density": "Density",
     MATRIX: "Scatter Matrix",
     "radar": "Radar",
@@ -82,7 +84,7 @@ CONSTELLATION = "constellation"
 #: kinds coloring their points by a column
 COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED, MATRIX, PARALLEL)
 #: kinds colored by a text column alone (their colors are groups, never a scale)
-TEXT_COLORED = ("bar", WATERFALL)
+TEXT_COLORED = ("bar", WATERFALL, DISTRIBUTION)
 #: kinds sizing their points by a column
 SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds drawn from a structure column
@@ -115,8 +117,11 @@ def chosen(combo: QComboBox) -> str | None:
 
 
 def log_axes(controls: PlotControls, kind: str) -> tuple[bool, bool]:
-    """Whether *kind*'s X and Y can be logarithmic now (a histogram's X: numbers only)."""
+    """Whether *kind*'s X and Y can be logarithmic now (a histogram's X: numbers only; a Q-Q
+    plot's axes are the distribution's, never logs)."""
     log_x, log_y = LOG_AXES.get(kind, (False, False))
+    if kind == DISTRIBUTION and controls.view.currentData() != "cumulative":
+        return False, False
     return log_x and (kind != "histogram" or _is_number(controls, controls.x)), log_y
 
 
@@ -135,6 +140,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         "bar": texts or groupable,  # the grouping column
         "box": [NONE, *texts],  # the grouping column (optional)
         WATERFALL: [],
+        DISTRIBUTION: [],
         "radar": [],
         DOSE: [],
         MATRIX: [],
@@ -214,6 +220,7 @@ def show_rows(controls: PlotControls) -> None:
             controls.boxes.box_points,
         ),
         WATERFALL: (controls.y, controls.color, controls.order, controls.baseline),
+        DISTRIBUTION: _distribution_rows(controls),
         "radar": (controls.axes_button,),
         DOSE: (),
         MATRIX: (controls.axes_button, controls.correlation, controls.color),
@@ -299,7 +306,7 @@ def show_rows(controls: PlotControls) -> None:
         controls.form.setRowVisible(widget, widget in shown)
     controls.labels[controls.x].setText("Group by:" if kind in ("box", "bar") else "X:")
     y_title = "pActivity:" if kind in MEDCHEM else "Y:"
-    values = kind in ("box", "bar", WATERFALL)
+    values = kind in ("box", "bar", WATERFALL, DISTRIBUTION)
     controls.labels[controls.y].setText("Values:" if values else y_title)
     controls.labels[controls.z].setText("Height:" if kind == "landscape" else "Z:")
     controls.labels[controls.axes_button].setText("Axes:" if kind == "radar" else "Columns:")
@@ -333,6 +340,12 @@ def _bar_rows(controls: PlotControls) -> tuple[QWidget, ...]:
     stacked = split and controls.stack.currentData() != "grouped"
     stacked = stacked and controls.aggregate.currentData() in STACKABLE
     return rows if stacked else (*rows, controls.errors)
+
+
+def _distribution_rows(controls: PlotControls) -> tuple[QWidget, ...]:
+    """Q-Q asks which distribution it is drawn against; a cumulative curve does not."""
+    rows: tuple[QWidget, ...] = (controls.y, controls.view, controls.color)
+    return (*rows, controls.reference) if controls.view.currentData() == "qq" else rows
 
 
 def _heat_rows(controls: PlotControls) -> tuple[QWidget, ...]:
