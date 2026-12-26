@@ -436,6 +436,176 @@ def measure_pose(
     return row
 
 
+@dataclass
+class TorsionRow:
+    """One bond scanned both ways — GFN2 and MMFF94 — as a line of X4's CSV."""
+
+    ligand: str
+    atoms: int
+    bond: str
+    #: how far the worst point of the GFN2 scan ended from the angle it was asked for (degrees)
+    drift: float | None = None
+    #: the GFN2 profile's highest point above its lowest, in kcal/mol: the barrier it found
+    gfn2_barrier: float | None = None
+    gfn2_seconds: float | None = None
+    #: the same, from MMFF94's scan of the same bond at the same points
+    mmff_barrier: float | None = None
+    mmff_seconds: float | None = None
+    #: the largest disagreement between the two profiles, each read above its own lowest point
+    apart: float | None = None
+    #: where each method puts the bond's lowest point, in degrees
+    gfn2_best: float | None = None
+    mmff_best: float | None = None
+    #: what a cheaper walk costs the profile, against the full one, in kcal/mol
+    one_way: float | None = None
+    half_points: float | None = None
+    third_points: float | None = None
+    two_starts: float | None = None
+    #: the same scan run twice: the largest difference between the two profiles (gate 5)
+    repeated: float | None = None
+    refused: str = ""
+
+
+def _apart(one, two) -> float:
+    """How far two profiles sit apart, in kcal/mol, each read above its own lowest point."""
+    import numpy as np
+
+    return float(np.abs((one - one.min()) - (two - two.min())).max())
+
+
+def _best_angle(profile) -> float:
+    """Where a profile's lowest point is, in degrees."""
+    import numpy as np
+
+    from chemsuite.chem.torsions import histogram
+
+    return float(histogram.CENTERS[int(np.argmin(profile.energies))])
+
+
+def measure_torsion(
+    mol: Chem.Mol,
+    name: str,
+    torsion,
+    program: Program,
+    options: run.Options,
+    library,
+    args: argparse.Namespace,
+) -> TorsionRow:
+    """One bond: the GFN2 profile, the MMFF94 profile of the same bond, what the cheaper walks
+    cost, and whether the same scan twice gives the same answer."""
+    from chemsuite.chem.torsions import energy as mm
+    from chemsuite.chem.torsions import gfn2 as qm
+
+    b, c = torsion.bond
+    row = TorsionRow(ligand=name, atoms=mol.GetNumAtoms(), bond=f"{b}-{c}")
+    quad = qm.quad_of(torsion, library)
+    shape = {
+        "points": args.points,
+        "both_ways": True,
+        "starts": (0.0,),
+        "tolerance": args.tolerance,
+        "bond": torsion.bond,
+    }
+    try:
+        started = time.monotonic()
+        full, seen = qm.walked(mol, quad, program, options=options, **shape)
+        row.gfn2_seconds = round(time.monotonic() - started, 2)
+    except QmError as refused:
+        row.refused = str(refused)
+        return row
+    row.gfn2_barrier = round(float(full.energies.max()), 2)
+    row.gfn2_best = _best_angle(full)
+    row.drift = round(max(point.drift for point in seen), 2)
+
+    started = time.monotonic()
+    force_field = mm.for_torsion(mol, torsion, library, points=args.points)
+    row.mmff_seconds = round(time.monotonic() - started, 2)
+    if force_field:
+        row.mmff_barrier = round(float(force_field.energies.max()), 2)
+        row.mmff_best = _best_angle(force_field)
+        row.apart = round(_apart(full.energies, force_field.energies), 2)
+
+    cheaper = {
+        "one_way": {**shape, "both_ways": False},
+        "half_points": {**shape, "points": max(1, args.points // 2)},
+        "third_points": {**shape, "points": max(1, args.points // 3)},
+        "two_starts": {**shape, "starts": (0.0, 90.0)},
+        "repeated": shape,
+    }
+    for field, kwargs in cheaper.items():
+        try:
+            other = qm.scan(mol, quad, program, options=options, **kwargs)
+        except QmError as refused:
+            row.refused = f"{field}: {refused}"
+            continue
+        setattr(row, field, round(_apart(full.energies, other.energies), 3))
+    return row
+
+
+def do_torsion(args: argparse.Namespace) -> None:
+    """X4: the GFN2 relaxed scan against MMFF94's, and what each shape of walk costs."""
+    import random
+
+    from chemsuite.chem.torsions.bonds import torsions
+    from chemsuite.chem.torsions.library import shipped
+
+    program = engine(args.threads)
+    print(f"xtb {run.version(program)}, {args.threads} thread(s), solvent={args.solvent or 'gas'}")
+    library = shipped()
+    against = Reference.read(args)
+    rng = random.Random(args.seed)
+    rows, started = [], time.monotonic()
+    for number, mol in enumerate(ligands(args.ligands, args.limit), 1):
+        name = named(mol, number, against)
+        found = torsions(mol)
+        if not found:
+            continue
+        for torsion in rng.sample(found, min(args.per, len(found))):
+            rows.append(
+                measure_torsion(mol, name, torsion, program, options_from(args), library, args)
+            )
+            print(f"  {len(rows)} bonds, {time.monotonic() - started:.0f} s"
+                  f" · {name} {rows[-1].bond} {rows[-1].refused}")  # fmt: skip
+    if not rows:
+        raise SystemExit("no rotatable bonds were scanned")
+    write(rows, args.out / f"torsion-{args.points}-{args.level}.csv")
+    _torsion_summary(rows)
+
+
+def _torsion_summary(rows: list[TorsionRow]) -> None:
+    """What the review quotes: the cost of each shape of walk, and GFN2 against MMFF94."""
+
+    def shown(name: str) -> list[float]:
+        return [v for v in (getattr(row, name) for row in rows) if v is not None]
+
+    print()
+    for name, unit in (("gfn2_seconds", "s a bond"), ("mmff_seconds", "s a bond"),
+                       ("gfn2_barrier", "kcal/mol"), ("mmff_barrier", "kcal/mol"),
+                       ("apart", "kcal/mol"), ("one_way", "kcal/mol"),
+                       ("half_points", "kcal/mol"), ("third_points", "kcal/mol"),
+                       ("two_starts", "kcal/mol"), ("repeated", "kcal/mol")):  # fmt: skip
+        values = shown(name)
+        if not values:
+            print(f"{name:<16}{'none measured':>34}")
+            continue
+        ordered = sorted(values)
+        ninetieth = ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))]
+        print(f"{name:<16}{statistics.median(values):>9.2f}{ninetieth:>9.2f}"
+              f"{max(values):>9.2f}{len(values):>5}   {unit}")  # fmt: skip
+    moved = [
+        row for row in rows
+        if row.gfn2_best is not None and row.mmff_best is not None
+        and abs((row.gfn2_best - row.mmff_best + 180.0) % 360.0 - 180.0) > 30.0
+    ]  # fmt: skip
+    both = [row for row in rows if row.gfn2_best is not None and row.mmff_best is not None]
+    print(f"\nGFN2 puts the lowest point more than 30 degrees from MMFF94's on "
+          f"{len(moved)} of {len(both)} bonds")  # fmt: skip
+    refused = [row for row in rows if row.refused]
+    print(f"{len(refused)} of {len(rows)} bonds were refused")
+    for row in refused[:10]:
+        print(f"  {row.ligand} {row.bond}: {row.refused}")
+
+
 def do_poses(args: argparse.Namespace) -> None:
     """X1: the strain of real docked poses under each of the three preparations."""
     program = engine(args.threads)
@@ -813,6 +983,7 @@ def main(argv: list[str] | None = None) -> None:
         ("method", do_method, "ligands"),
         ("report", do_report, ""),
         ("poses", do_poses, "document"),
+        ("torsion", do_torsion, "ligands"),
     ):
         needs_ligands = takes == "ligands"
         sub = subs.add_parser(name, help=handler.__doc__.splitlines()[0])
@@ -831,6 +1002,17 @@ def main(argv: list[str] | None = None) -> None:
             default=strain.AS_IS,
             choices=strain.PREPARATIONS,
             help="what is done to the pose before its energy is taken",
+        )
+        sub.add_argument("--per", type=int, default=1, help="torsion: bonds a ligand")
+        sub.add_argument("--seed", type=int, default=20261224, help="torsion: which bonds")
+        sub.add_argument(
+            "--points", type=int, default=36, help="torsion: angles scanned around the circle"
+        )
+        sub.add_argument(
+            "--tolerance",
+            type=float,
+            default=5.0,
+            help="torsion: how far a point may end from the angle it was asked for (degrees)",
         )
         sub.add_argument(
             "--force-constant",

@@ -38,7 +38,7 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from . import histogram
+from . import histogram, walk
 from .bonds import Torsion, dihedrals
 from .graded import signed
 from .library import Library
@@ -54,7 +54,8 @@ SETTLE = 4000  # steps relaxing the pose before the scan starts
 STARTS = (0.0, 90.0)
 #: angles scanned, spread evenly around the circle and interpolated between. 36 follows a scan
 #: of all 72 bins to 0.59 kcal/mol at the median and costs half as much
-#: (docs/torsions/q6-review.md).
+#: (docs/torsions/q6-review.md). What the circle looks like is :mod:`.walk`, shared with
+#: :mod:`.gfn2` so that both methods' profiles are read at the same angles.
 POINTS = 36
 #: how far either side of the angle the held torsion may move while the rest of the molecule does
 TOLERANCE = 0.1
@@ -68,20 +69,24 @@ CEILING = 20.0
 @dataclass(frozen=True)
 class Profile:
     """One bond's relaxed scan: *energies* is :data:`histogram.BINS` values in kcal/mol above
-    the scan's lowest point, at the same bin centers the crystal histogram uses. *force_field*
-    is "" when neither MMFF94 nor UFF has parameters for the molecule, and *energies* is then
-    empty: there is no profile to show."""
+    the scan's lowest point, at the same bin centers the crystal histogram uses.
+
+    *method* names what worked the energies out — :data:`MMFF94`, :data:`UFF` or GFN2-xTB
+    (:mod:`.gfn2`) — and is "" when nothing could: neither MMFF94 nor UFF has parameters for the
+    molecule, and *energies* is then empty, because there is no profile to show. It is called
+    *method* and not "force field" because a semi-empirical profile is not a force field's.
+    """
 
     bond: tuple[int, int]
     energies: np.ndarray
-    force_field: str
+    method: str
 
     def __bool__(self) -> bool:
-        return bool(self.force_field)
+        return bool(self.method)
 
     def at(self, angle: float) -> float:
         """The profile read at one angle, interpolated between bin centers as the histogram is."""
-        if not self.force_field:
+        if not self.method:
             return float("nan")
         return float(histogram.at(self.energies, np.asarray([angle]))[0])
 
@@ -176,24 +181,6 @@ def _sweep(
     return out
 
 
-def _around(start: int, step: int, stride: int) -> list[int]:
-    """The bins one sweep visits, from *start* and *stride* bins apart, once around the circle."""
-    return [(start + n * stride * step) % histogram.BINS for n in range(histogram.BINS // stride)]
-
-
-def _filled(scanned: dict[int, float], stride: int) -> np.ndarray:
-    """The scanned bins spread over all of them, interpolated around the circle between those
-    actually visited (*stride* 1: nothing to fill)."""
-    bins = np.array(sorted(scanned), np.float64)
-    values = np.array([scanned[int(b)] for b in bins], np.float64)
-    if stride == 1:
-        out = np.empty(histogram.BINS)
-        out[bins.astype(np.int64)] = values
-        return out
-    wrapped = np.concatenate([bins - histogram.BINS, bins, bins + histogram.BINS])
-    return np.interp(np.arange(histogram.BINS), wrapped, np.tile(values, 3))
-
-
 def scan(
     mol: Chem.Mol,
     quad,
@@ -213,8 +200,7 @@ def scan(
     from the pose. *continuous* False starts every angle from the pose instead of the angle
     before: that is how the walk is measured, not how it is used."""
     a, b, c, d = (int(i) for i in quad)
-    if histogram.BINS % points:
-        raise ValueError(f"points must divide {histogram.BINS}")
+    stride = walk.stride_for(points)
     work, conf_id = prepared(mol, conf_id)
     properties, name = _parameters(work)
     if not name:
@@ -225,20 +211,14 @@ def scan(
     # above the field's minimum, and without this the scan spends the walk relaxing the rest
     # of the molecule and reads that as the bond's profile.
     _minimize(work, conf_id, properties, name, quad, angle, SETTLE)
-    stride = histogram.BINS // points
     from_pose = STARTS if starts is None else tuple(a - angle for a in starts)
-    sweeps = []
-    for turn in from_pose:
-        first = int(histogram.bin_of(np.asarray([angle + turn]))[0]) // stride * stride
-        sweeps.append(_around(first, 1, stride))
-        if both_ways:
-            sweeps.append(_around(first, -1, stride))
     rows = [
-        _filled(_sweep(work, conf_id, properties, name, quad, bins, max_iters, continuous), stride)
-        for bins in sweeps
+        walk.filled(
+            _sweep(work, conf_id, properties, name, quad, bins, max_iters, continuous), stride
+        )
+        for bins in walk.sweeps_for(angle, from_pose, stride, both_ways)
     ]
-    energies = np.min(np.stack(rows), axis=0)
-    return Profile(bond or (b, c), np.minimum(energies - energies.min(), CEILING), name)
+    return Profile(bond or (b, c), walk.lowest(rows, CEILING), name)
 
 
 def for_torsion(

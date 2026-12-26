@@ -252,6 +252,31 @@ def test_the_constraint_file_is_what_xtb_reads() -> None:
     assert both.text() == "$constrain\n  force constant=0.05\n  atoms: 1,4\n$end\n"
 
 
+def test_a_dihedral_is_written_one_based_in_the_order_it_is_read_along() -> None:
+    """The atoms chemsuite counts from zero are the atoms xtb counts from one, and that
+    difference exists in this one line and nowhere else."""
+    turned = run.Constraints(dihedrals=(run.Dihedral((5, 4, 3, 2), -120.0),), force_constant=2.0)
+    assert turned
+    assert turned.text() == ("$constrain\n  force constant=2\n  dihedral: 6,5,4,3,-120\n$end\n")
+    # one block, one force constant: xtb reads it once and applies it to everything in there
+    with_atoms = run.Constraints(
+        restrained=(0, 1), dihedrals=(run.Dihedral((0, 1, 2, 3), 90.0),), force_constant=0.5
+    )
+    assert with_atoms.text() == (
+        "$constrain\n  force constant=0.5\n  atoms: 1-2\n  dihedral: 1,2,3,4,90\n$end\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "atoms", [(0, 1, 2), (0, 1, 2, 3, 4), (-1, 1, 2, 3)], ids=["three", "five", "below zero"]
+)
+def test_a_dihedral_that_is_not_four_atoms_of_the_molecule_is_refused(atoms) -> None:
+    """Refused here rather than by xtb, which answers a dihedral list it cannot read with a
+    *warning* and then optimizes with nothing held at all."""
+    with pytest.raises(QmError):
+        run.Constraints(dihedrals=(run.Dihedral(atoms, 0.0),)).text()
+
+
 def test_a_constrained_optimization_is_given_the_file(ethane, tmp_path) -> None:
     program = fake_xtb(
         tmp_path,
@@ -310,11 +335,32 @@ def test_a_constraint_xtb_would_not_hold_is_refused(ethane, tmp_path) -> None:
         print({BANNER!r}.format(energy=-9.0))
         """,
     )
-    with pytest.raises(QmError, match="would not hold the atoms"):
+    with pytest.raises(QmError, match="would not hold what chemsuite asked"):
         run.optimize(ethane, program, constraints=run.Constraints(fixed=(0, 1)))
     # the same output without a constraint asked for is somebody else's warning, and is not ours
     found, _moved = run.optimize(ethane, program)
     assert found.energy == pytest.approx(-9.0)
+
+
+def test_a_dihedral_xtb_would_not_hold_is_refused_and_says_what_it_said(ethane, tmp_path) -> None:
+    """The dihedral half of the same warning, measured on 6.7.1: a ``dihedral:`` line of the
+    wrong length or naming an atom the molecule has not got. Both lines xtb prints are
+    repeated, because the one that says what is wrong is not the first of them."""
+    program = fake_xtb(
+        tmp_path,
+        f"""
+        Path("xtbopt.xyz").write_text(Path("input.xyz").read_text())
+        print("-2- userdata_rdblock: handler could not process input")
+        print("-1- userdata_constr: not enough arguments to constrain a dihedral")
+        print({BANNER!r}.format(energy=-9.0))
+        """,
+    )
+    with pytest.raises(QmError, match="rdblock.+constrain a dihedral"):
+        run.optimize(
+            ethane,
+            program,
+            constraints=run.Constraints(dihedrals=(run.Dihedral((0, 1, 2, 3), 60.0),)),
+        )
 
 
 def test_a_build_the_review_found_broken_is_named() -> None:

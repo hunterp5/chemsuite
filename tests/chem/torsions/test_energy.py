@@ -45,7 +45,7 @@ def _profile(smiles: str, **options) -> Profile:
 def test_butane_is_the_textbook_profile():
     """Anti lowest, gauche just above it, both eclipsed angles above that, syn the highest."""
     p = _profile("CCCC")
-    assert p.force_field == MMFF94
+    assert p.method == MMFF94
     assert p.at(180.0) == pytest.approx(0.0, abs=0.05)
     assert 0.5 < p.at(60.0) < 1.5  # gauche, about 0.9 kcal/mol
     assert 3.0 < p.at(120.0) < 5.0  # eclipsed
@@ -113,7 +113,7 @@ def test_without_parameters_there_is_no_profile():
     assert found
     p = for_torsion(mol, found[0], shipped())
     assert not p
-    assert p.force_field == ""
+    assert p.method == ""
     assert len(p.energies) == 0
     assert np.isnan(p.at(0.0))
 

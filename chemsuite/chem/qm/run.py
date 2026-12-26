@@ -31,9 +31,11 @@ it between polls as docking's runner does.
 Energies come back in **Hartree**, exactly as xtb prints them, and are converted once at the edge
 where a chemist sees them (:mod:`.strain`). Nothing here rounds.
 
-An optimization may be given :class:`Constraints` — atoms xtb is to hold still or pull back — as
-the detailed-input file it reads with ``--input``. That is how a pose's hydrogens are let settle
-without its heavy atoms moving (:mod:`.strain`), and how X4's relaxed scans will hold a torsion.
+An optimization may be given :class:`Constraints` — atoms xtb is to hold still or pull back, and
+dihedrals it is to hold at an angle — as the detailed-input file it reads with ``--input``. That
+is how a pose's hydrogens are let settle without its heavy atoms moving (:mod:`.strain`), and how
+a relaxed scan holds one torsion while the rest of the molecule takes up the turn
+(:mod:`chemsuite.chem.torsions.gfn2`).
 """
 
 from __future__ import annotations
@@ -102,8 +104,11 @@ _FATAL = re.compile(r"^-\d+-\s+(.+)$")
 #: says anything: a chemist handed "Error termination. Backtrace:" has learned nothing, and the
 #: reason is in the block on stdout. Measured against xtb 6.8.0 (``docs/qm/x0-review.md``).
 #: what xtb prints, as a *warning* and nothing more, when it cannot read the constraint file it
-#: was given: ``-1- userdata_fix: something is wrong in the fixing list``. It then optimizes with
-#: nothing held at all, so this is read as a refusal (see ``_check``).
+#: was given: ``-1- userdata_fix: something is wrong in the fixing list`` for an atom list, and
+#: ``userdata_constr: not enough arguments to constrain a dihedral`` or ``... Atomic index is out
+#: of bounds for dihedral constraint`` for a dihedral, each with ``userdata_rdblock: handler
+#: could not process input`` beside it (measured on 6.7.1). It then optimizes with nothing held
+#: at all, so every one of them is read as a refusal (see ``_check``).
 _USERDATA = re.compile(r"^-\d+-\s+(userdata_\w+:.+)$", re.IGNORECASE | re.MULTILINE)
 _BACKTRACE = re.compile(
     r"^(#\d+\s+0x|error termination|error stop|abnormal termination|note: the following)",
@@ -137,14 +142,45 @@ class Options:
 
 
 @dataclass(frozen=True)
+class Dihedral:
+    """Four atoms and the angle, in degrees, the optimizer is to hold them at.
+
+    The atoms are **zero-based**, as :class:`Constraints` numbers everything, and in the order
+    the dihedral is read along: a-b-c-d around the b-c bond. The angle may be given on any
+    convention RDKit uses, (-180, 180] or [0, 360): xtb reads either, and the same dihedral is
+    the same constraint written as 240 or as -120.
+    """
+
+    atoms: tuple[int, int, int, int]
+    angle: float
+
+    def line(self) -> str:
+        """The ``dihedral:`` line of the detailed-input file, one-based as xtb numbers atoms."""
+        if len(self.atoms) != 4:
+            raise QmError("A dihedral constraint names four atoms.")
+        if any(int(atom) < 0 for atom in self.atoms):
+            raise QmError("An atom index below zero cannot be constrained.")
+        named = ",".join(str(int(atom) + 1) for atom in self.atoms)
+        return f"  dihedral: {named},{self.angle:g}\n"
+
+
+@dataclass(frozen=True)
 class Constraints:
-    """Atoms the optimizer may not move freely, as xtb's ``--input`` file states them.
+    """What the optimizer may not move freely, as xtb's ``--input`` file states it.
 
     *fixed* atoms are taken out of the optimization altogether; *restrained* atoms are pulled
     back towards where they started by a harmonic potential of *force_constant* (Eh/Bohr², xtb's
-    own default is 0.5), so bond lengths and angles may settle while the shape stays put. Both
-    are **zero-based**, as chemsuite numbers atoms everywhere a chemist sees them; the file xtb
-    reads is one-based, and :meth:`text` is the only place that difference exists.
+    own default is 0.5), so bond lengths and angles may settle while the shape stays put.
+    *dihedrals* are held at an angle by the same kind of potential, in Eh/rad², so that the rest
+    of the molecule takes up what turning one bond costs it. All atom indices are **zero-based**,
+    as chemsuite numbers atoms everywhere a chemist sees them; the file xtb reads is one-based,
+    and :meth:`text` and :meth:`Dihedral.line` are the only places that difference exists.
+
+    **One force constant, for everything in the ``$constrain`` block.** xtb reads ``force
+    constant=`` once per block and applies it to every constraint in it, and its units differ by
+    what is being held (Eh/Bohr² for an atom, Eh/rad² for an angle). chemsuite does not pretend
+    otherwise by writing a second block xtb may or may not parse: strain restrains atoms, a
+    relaxed scan constrains a dihedral, and nothing asks for both at once.
 
     A single point moves nothing, so only :func:`optimize` takes one.
     """
@@ -152,20 +188,20 @@ class Constraints:
     fixed: tuple[int, ...] = ()
     restrained: tuple[int, ...] = ()
     force_constant: float = 0.5
+    dihedrals: tuple[Dihedral, ...] = ()
 
     def __bool__(self) -> bool:
-        return bool(self.fixed or self.restrained)
+        return bool(self.fixed or self.restrained or self.dihedrals)
 
     def text(self) -> str:
         """The detailed-input file, or "" when nothing is constrained."""
         blocks = []
         if self.fixed:
             blocks.append(f"$fix\n  atoms: {ranges(self.fixed)}\n")
-        if self.restrained:
-            blocks.append(
-                f"$constrain\n  force constant={self.force_constant:g}\n"
-                f"  atoms: {ranges(self.restrained)}\n"
-            )
+        if self.restrained or self.dihedrals:
+            held = f"  atoms: {ranges(self.restrained)}\n" if self.restrained else ""
+            turned = "".join(dihedral.line() for dihedral in self.dihedrals)
+            blocks.append(f"$constrain\n  force constant={self.force_constant:g}\n{held}{turned}")
         return ("".join(blocks) + "$end\n") if blocks else ""
 
 
@@ -361,15 +397,16 @@ def _check(done: _Done, prepared: molecule.Input, constrained: bool = False) -> 
 
     A constrained run is held to one thing more: **xtb only warns when it cannot read a
     constraint list, and then optimizes as if nothing had been asked of it** — exit code 0, a
-    geometry written, and a number that is not the number requested. Measured on xtb 6.7.1,
-    which answers a nonsense ``atoms:`` line with ``-1- userdata_fix: something is wrong in the
-    fixing list`` and goes on. chemsuite refuses that run rather than report what came of it.
+    geometry written, and a number that is not the number requested. Measured on xtb 6.7.1, which
+    answers a nonsense ``atoms:`` line with ``-1- userdata_fix: something is wrong in the fixing
+    list``, and a ``dihedral:`` line of the wrong length or naming an atom the molecule has not
+    got with ``-1- userdata_constr: ...``, and goes on in every case. chemsuite refuses those runs
+    rather than report what came of them.
     """
     printed = f"{done.stdout}\n{done.stderr}".lower()
-    if constrained and (bad := _USERDATA.search(done.stdout or "")):
-        raise QmError(
-            f"xtb would not hold the atoms chemsuite asked it to hold ({bad.group(1).strip()})."
-        )
+    if constrained and (bad := _USERDATA.findall(done.stdout or "")):
+        said = "; ".join(dict.fromkeys(line.strip() for line in bad))
+        raise QmError(f"xtb would not hold what chemsuite asked it to hold ({said}).")
     for phrase in _GAVE_UP:
         if phrase in printed:
             raise QmError(

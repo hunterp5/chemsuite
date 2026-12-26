@@ -14,21 +14,14 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A stand-in xtb, so these tests run on a machine that has none.
+"""Stand-in-xtb fixtures and the molecules these tests run through them.
 
-The driver is tested against a small Python program that prints what xtb prints and writes the
-files xtb writes. That is the whole point of the exercise: what can go wrong here is the command
-line, the environment, the folder discipline and the reading of the output, and every one of
-those is wrong in the same way whether the real binary or this one is on the other end. The one
-test that needs the real thing is marked ``slow`` and skips when it is absent.
+The stand-in itself is ``tests/fake_xtb.py``, shared with ``tests/chem/torsions``, which drives
+xtb too for the GFN2 relaxed scan.
 """
 
 from __future__ import annotations
 
-import os
-import stat
-import sys
-import textwrap
 from pathlib import Path
 
 import pytest
@@ -36,37 +29,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 
 from chemsuite.chem.qm.program import Program
-
-#: what xtb prints around its energy, close enough to the real banner to be read the same way
-BANNER = """\
-      -----------------------------------------------------------
-     |                   =====================                   |
-     |                           x T B                           |
-      -----------------------------------------------------------
-
-           -------------------------------------------------
-          | TOTAL ENERGY              {energy:.12f} Eh   |
-          | GRADIENT NORM               0.000123456789 Eh/a0 |
-          | HOMO-LUMO GAP               4.123456789012 eV   |
-           -------------------------------------------------
-"""
-
-
-def fake_xtb(folder: Path, body: str) -> Program:
-    """A program that runs *body* (Python) in place of xtb, in the calculation's own folder."""
-    script = folder / "fake_xtb.py"
-    script.write_text(
-        "import os, sys\nfrom pathlib import Path\n" + textwrap.dedent(body), encoding="utf-8"
-    )
-    launcher = folder / ("xtb.cmd" if os.name == "nt" else "xtb")
-    if os.name == "nt":
-        launcher.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding="utf-8")
-    else:
-        launcher.write_text(
-            f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8"
-        )
-        launcher.chmod(launcher.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    return Program(str(launcher), parameters=str(folder / "share" / "xtb"))
+from tests.fake_xtb import BANNER, fake_xtb
 
 
 @pytest.fixture

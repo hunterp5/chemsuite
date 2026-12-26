@@ -29,7 +29,9 @@ to talk to each other.
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
+from rdkit import Chem
 
 from chemsuite.chem.qm import run, strain
 from chemsuite.chem.qm.errors import NotInstalled
@@ -99,3 +101,45 @@ def test_a_twisted_ethane_has_strain(real, ethane) -> None:
     found, _ = strain.local(twisted, real)
     assert 1.0 < found.kcal < 8.0
     assert found.moved > 0.0
+
+
+@pytest.mark.slow
+def test_the_real_xtb_holds_a_dihedral_where_it_is_told_to(real, ethane) -> None:
+    """The constraint a relaxed scan is built on, against the binary: asked for an angle the
+    molecule does not want, xtb comes back at that angle and not at the one it would rather be
+    at. A stand-in cannot say this, and it is the whole of what the scan rests on."""
+    from chemsuite.chem.torsions.bonds import dihedrals
+
+    settled = run.optimize(ethane, real)[1]
+    carbons = [a.GetIdx() for a in settled.GetAtoms() if a.GetAtomicNum() == 6]
+    hydrogens = [
+        [n.GetIdx() for n in settled.GetAtomWithIdx(c).GetNeighbors() if n.GetAtomicNum() == 1][0]
+        for c in carbons
+    ]
+    quad = (hydrogens[0], carbons[0], carbons[1], hydrogens[1])
+    held = run.Constraints(dihedrals=(run.Dihedral(quad, 15.0),), force_constant=2.0)
+    _found, moved = run.optimize(settled, real, constraints=held)
+    positions = np.asarray(moved.GetConformer().GetPositions(), np.float64)
+    assert float(dihedrals(positions, [quad])[0]) == pytest.approx(15.0, abs=5.0)
+
+
+@pytest.mark.slow
+def test_the_real_xtb_scans_a_bond_and_finds_butane_s_barrier(real) -> None:
+    """One whole profile through the real binary: anti lowest, eclipsed highest, and a barrier
+    of roughly the size the textbook gives butane. Coarse on purpose — the measurement is
+    ``docs/qm/x4-review.md`` and this only asks whether the walk works end to end."""
+    from rdkit.Chem import AllChem
+
+    from chemsuite.chem.torsions import gfn2
+    from chemsuite.chem.torsions.bonds import torsions
+
+    butane = Chem.AddHs(Chem.MolFromSmiles("CCCC"))
+    assert AllChem.EmbedMolecule(butane, randomSeed=0xC0DE) == 0
+    AllChem.MMFFOptimizeMolecule(butane)
+    found = torsions(butane)
+    assert len(found) == 1, "butane has one rotatable bond"
+    profile = gfn2.for_torsion(butane, found[0], real, points=12, both_ways=False)
+    assert profile.method == "GFN2-xTB"
+    assert profile.at(180.0) == pytest.approx(0.0, abs=0.5), "anti is the lowest point"
+    assert 2.0 < profile.at(0.0) < 10.0, "syn-eclipsed is the barrier"
+    assert profile.at(60.0) < profile.at(0.0), "gauche sits below eclipsed"

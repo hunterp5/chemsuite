@@ -261,7 +261,7 @@ def run_energy(library: Path, limit: int | None, half: str | None, per: int) -> 
             start = time.perf_counter()
             profile = energy.for_torsion(mol, t, lib)
             seconds.append(time.perf_counter() - start)
-            fields[profile.force_field or "none"] = fields.get(profile.force_field or "none", 0) + 1
+            fields[profile.method or "none"] = fields.get(profile.method or "none", 0) + 1
             if not profile:
                 continue
             heavy.append(mol.GetNumAtoms())
@@ -295,7 +295,7 @@ def run_energy(library: Path, limit: int | None, half: str | None, per: int) -> 
         "half": half or "all",
         "bonds": len(seconds),
         "bonds_per_ligand": per,
-        "force_fields": fields,
+        "methods": fields,
         "heavy_atoms": spread([float(h) for h in heavy]),
         "seconds_per_bond": spread(seconds),
         "kcal_apart_from_shifted_starts": spread(walked),
