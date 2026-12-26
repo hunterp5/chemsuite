@@ -26,8 +26,9 @@ torsions pane, drawn solid over the force field's own curve, and **X4c**'s **In 
 Water** menu on that button — with the reaction check under it (`chem/qm/intact.py`): every
 `run.optimize` is read back against the bonds that went in, since a gas-phase GFN2 relaxation
 reacts most zwitterions and exits 0 with another molecule's energy. X0's gates were all rerun
-with it (no reported number moved; **gate 5 reworded with the user**). **X5 — tautomer and protomer
-energies — is what is left of the layer.** Neither X2 nor X3 is **measured in the app yet**
+with it (no reported number moved; **gate 5 reworded with the user**). **X5a is measured and
+ships nothing** ([docs/qm/x5-review.md](docs/qm/x5-review.md)); X5b, protomer energies, is closed
+with it, so nothing of the layer is left to build. Neither X2 nor X3 is **measured in the app yet**
 (`docs/qm/x2-review.md` and `docs/qm/x3-review.md` are owed; see "Owed by hand").
 
 - **Built and green:** `chemsuite/chem/qm/` (the Qt-free driver, `config.py` and `batch.py`),
@@ -121,23 +122,11 @@ energies — is what is left of the layer.** Neither X2 nor X3 is **measured in 
   (seed 20261224 picks the bonds, so they are the same bonds), against the Mac's
   `torsion-36-normal.csv`. It is **2 h 7 min** on the Mac at one thread. What it settles is
   whether gate 5's bit-identical profile is identical across machines as well as across runs.
-- **Owed before X5a goes any further — the tautomer review itself.** `chem/qm/tautomers.py` and
-  `qm_bench.py tautomer` are built and unit-tested against the stand-in xtb; **not one number has
-  been measured with the real binary.** Two steps, in order:
-  1. Build the pairs file. Tautobase (CC BY-NC 4.0, DataWarrior format) is **not committed and not
-     shipped**: fetch it into git-ignored `samples/qm/tautobase/`, keep the aqueous pairs with a
-     stated ratio, and write
-     `samples/qm/tautobase/pairs.csv` with the header `id,smiles_a,smiles_b,prefers`. Record in
-     [docs/qm/x5-review.md](docs/qm/x5-review.md) how the filtering was done — the hit rate means
-     nothing without it.
-  2. `python scripts/review/qm_bench.py tautomer samples/qm/tautobase/pairs.csv samples/qm --limit 100`
-     with xtb **6.7.1** (6.8.0's macOS build cannot optimize), then write gates 1, 2 and 6 into the
-     review. Start with `--limit` small: a molecule is its forms times `--conformers` xtb
-     optimizations, and the cost is exactly what gate 2 does not yet know.
-
-  **Gates 1 and 6 decide whether a chemist ever sees this.** If GFN2 beats neither RDKit's
-  canonical tautomer nor the pKa model's own best microstate, X5a-1 is not built and the review
-  says so — the same ending GFN-FF got as a strain method.
+- **X5a is measured, and the tautomer column is not built** (2026-12-26,
+  [docs/qm/x5-review.md](docs/qm/x5-review.md)): GFN2 in water picks the measured tautomer on 66% of
+  203 aqueous Tautobase pairs, RDKit's canonical tautomer on 74%. `chem/qm/tautomers.py` stays as what
+  the review measures, with no dialog. X5b (protomer energies) was closed with it, by the user. Gate 4's half on the PC is worth running only if X5 is
+  reopened.
 
 ## Owed by hand, in the app
 

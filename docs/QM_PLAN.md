@@ -1,4 +1,4 @@
-# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X4 built, X5a-0 built)
+# The semi-empirical layer: GFN2-xTB, ligand strain first (X0 to X4 built, X5 closed)
 
 **The six gates in [qm/x0-review.md](qm/x0-review.md) are measured and frozen** (the user,
 2026-12-24), as every phase of this size has worked (dose E0, density V0, families F0, dock G0,
@@ -11,9 +11,10 @@ and a pose measured against the global minimum that finds. **X4a is built and me
 MMFF94, and **X4b is built**: **Scan with GFN2** on a picked bond in both torsion panes, drawn
 over the force field's own curve, and **X4c** scans it in ALPB water as well. **X5a-0 is
 built**: `chem/qm/tautomers.py` ranks a molecule's tautomers by GFN2 in water, with nothing a
-chemist can click until its gates are measured. Owed by hand and holding nothing up: the PC's half
-of gate 4 and of X4a's scan, the reviews for X2 and X3, and **X5a's own review**, which decides
-whether the layer gets a tautomer column at all.
+chemist can click. Owed by hand and holding nothing up: the PC's half
+of gate 4 and of X4a's scan, and the reviews for X2 and X3. **X5a is measured**
+([qm/x5-review.md](qm/x5-review.md)): RDKit's canonical tautomer beats it, so there is no tautomer
+column, and X5b was closed with it: nothing of the layer is left to build.
 
 [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md) ends on "A question worth answering": chemsuite has no QM or
 semi-empirical layer at all — no single-point energy, no optimization, no xtb, nothing a chemist can
@@ -304,7 +305,8 @@ against the real binary.
    - **X5b — protomer energies feeding `chem/ionization`**, which starts only after X5a's review.
      It needs that fitted proton term and it competes with chemsuite's own trained pKa weights;
      if GFN2 does not beat them, X5b's deliverable is a section of the review saying so, and the
-     layer closes. **This is written down now so that outcome is a result and not a surprise.**
+     layer closes. **Closed 2026-12-26 with the user, without being built**
+     ([qm/x5-review.md](qm/x5-review.md)). It was written down in advance so that this outcome is a result and not a surprise.
 
    Three things X5a settled, and why:
    - **ΔE, not ΔG.** Electronic energy in ALPB water, labeled as an energy, with the same care
@@ -337,6 +339,9 @@ against the real binary.
    | 4 | The same input gives the same answer twice, on both machines | xtb is threaded and the threads are pinned for this reason |
    | 5 | Whether a thermal correction changes the ranking, on a subset | Settles whether ΔE is enough |
    | 6 | Against RDKit's canonical tautomer, and against the pKa model's own best microstate | The two answers already in the app. **If neither is beaten, the honest result is to ship nothing** |
+
+   **Measured 2026-12-26 ([qm/x5-review.md](qm/x5-review.md)): RDKit 74%, GFN2 66%, the pKa model
+   60%. X5a-1 is not built.**
 
    Gates 1 and 6 together decide whether X5a-1 is built. A pair whose own two forms were not both
    enumerated is counted apart from the ties and left out of the hit rate: a rate computed over

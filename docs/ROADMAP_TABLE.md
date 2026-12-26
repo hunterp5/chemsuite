@@ -94,11 +94,10 @@ and a command line, which needs each tool's work separated from its dialog — s
   Ligand Strain… ships the local GFN2-xTB strain per row (X2) and Rank Conformers (GFN2)… the
   GFN2-ranked ensemble and global strain (X3), both 2026-12-24, and the Browser's torsion mode
   offers **Scan with GFN2** on a picked bond, drawn over MMFF94's own curve (X4a and X4b,
-  [qm/x4-review.md](qm/x4-review.md), 2026-12-24 and 25). Still open here: **the tautomer
-  column**. `chem/qm/tautomers.py` ranks a molecule's tautomers by GFN2 in ALPB water (X5a-0,
-  2026-12-25) with nothing clickable yet; **Chemistry ▸ 3D ▸ Tautomers (GFN2)…** is built only if
-  X5a's gates pass ([QM_PLAN.md](QM_PLAN.md) X5a), and shipping nothing is a permitted outcome.
-  Protomer energies feeding pKa are X5b, after that review.
+  [qm/x4-review.md](qm/x4-review.md), 2026-12-24 and 25). The tautomer column is
+  **not built**: GFN2 lost to RDKit's canonical tautomer on measured pairs
+  ([qm/x5-review.md](qm/x5-review.md), 2026-12-26). Protomer energies for pKa
+  (X5b) were closed with it.
 - **PCoA (classical MDS) on Tanimoto distance**, low priority: a fourth method in Data ▸
   Dimensionality Reduction, not a tool of its own. Gower, *Biometrika* 1966. It needs the full n²
   distance matrix, so it is for a few thousand compounds at most.

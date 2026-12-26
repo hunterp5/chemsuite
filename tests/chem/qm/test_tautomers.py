@@ -301,3 +301,11 @@ class TestRefusals:
         found = tautomers.Tautomers(forms=[a_form(0.0), a_form(0.1)])
         assert found.dominant is None
         assert not math.isnan(found.gap)
+
+
+def test_the_zwitterion_of_an_amino_acid_is_one_of_its_forms():
+    """Only the pKa model's microstates reach it, and they get there by way of the next charge:
+    held to one charge, that enumerator takes no step and returns the molecule it was given."""
+    found, _count = tautomers.forms_of(Chem.MolFromSmiles("NCC(=O)O"))
+    assert Chem.CanonSmiles("[NH3+]CC(=O)[O-]") in found
+    assert all(Chem.GetFormalCharge(Chem.MolFromSmiles(smiles)) == 0 for smiles in found)

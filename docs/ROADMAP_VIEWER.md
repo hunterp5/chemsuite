@@ -177,8 +177,8 @@ answered on 2026-12-23: **GFN2-xTB through the `xtb` binary, ligand strain first
 layer and not a QM stack. X0's driver is written and measured ([qm/x0-review.md](qm/x0-review.md), six gates frozen) and
 **X1 put it in the chemist's hands** ([qm/x1-review.md](qm/x1-review.md)). X2 gave the table a
 column of its own and made the layer shared code, and X3 ranked an ensemble by GFN2 and gave
-global strain. X4 gave both torsion panes a GFN2 profile beside MMFF94's; what is left of the
-layer is X5 ([QM_PLAN.md](QM_PLAN.md)).
+global strain. X4 gave both torsion panes a GFN2 profile beside MMFF94's; X5 was
+measured and ships nothing, which closes the layer.
 
 - **X0 is done: measured, and its six gates frozen on 2026-12-24.** On LigBoundConf 2.0 (Apache-2.0), chemsuite's GFN2
   minimum lands on the published one to 0.00 kcal/mol and 0.001 Å, a strain costs 1.6 s for a
@@ -215,16 +215,11 @@ layer is X5 ([QM_PLAN.md](QM_PLAN.md)).
   implicit water (X4c, the same day), which is also when `run.optimize` learned to refuse a
   relaxation that changed the molecule's bonds — a gas-phase GFN2 relaxation reacts most
   zwitterions, and Ligand Strain and Rank Conformers were reporting the result.
-- **X5a-0 is built, and nothing of it is clickable** (2026-12-25): `chem/qm/tautomers.py` ranks a
-  molecule's tautomers — enumerated by the pKa model's own microstate templates and RDKit's
-  transforms together, held to the input's net charge — by GFN2 in **ALPB water**, the one number
-  in this layer not taken in the gas phase, since a tautomer equilibrium is where that same proton
-  transfer fires. The number is **ΔE**, and two forms within 1.0 kcal/mol are reported as
-  indistinguishable rather than ranked. **What is owed is the review** ([QM_PLAN.md](QM_PLAN.md)
-  X5a, six gates against Tautobase's aqueous pairs): gates 1 and 6 decide whether the table gets a
-  Tautomers (GFN2)… column at all, and **shipping nothing is a permitted outcome**. What is left of
-  the layer after it: protomer energies into `chem/ionization` (X5b), which starts only if X5a's
-  gates pass.
+- **X5a is measured, and ships nothing** (2026-12-26, [qm/x5-review.md](qm/x5-review.md)):
+  `chem/qm/tautomers.py` ranks a molecule's tautomers by GFN2 in ALPB water, and it picked the measured
+  form on 66% of 203 aqueous pairs against 74% for RDKit's canonical tautomer. **X5b, protomer
+  energies into `chem/ionization`, is closed with it** (the user, the same day), so nothing of the
+  layer is left to build.
 - Strain answers what nothing in the app answers today — whether a docked pose is physically
   reasonable or has been bent into the site — which is why it comes before the other two payoffs.
 

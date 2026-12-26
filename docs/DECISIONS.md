@@ -185,7 +185,14 @@ another form is refused by name rather than counted as its product.
 strictly a free energy and the thermal part is missing, which is the nearest this project comes to
 needing the Hessians it keeps out of scope. It is **tested rather than argued**: gate 5 of
 `docs/qm/x5-review.md` measures whether the thermal correction changes the ranking, and only a
-failed gate 5 opens that phase.
+failed gate 5 opens that phase. Measured 2026-12-26: it changes the order on 3 of 70 pairs and the
+hit rate by one, so that phase stays closed.
+
+*Measured, and not shipped* (2026-12-26): GFN2 picks the measured form on 66% of 203 aqueous pairs and
+RDKit's canonical tautomer on 74%, so there is no tautomer column. **Protomer energies (X5b) are closed
+too**, with the user: they rest on the same energies, 3.2 kcal/mol off at the median, which is more
+than two pKa units, and the trained pKa model's RMSE is 0.81. `chem/qm/tautomers.py` is kept as what
+the review measures.
 
 *A near-tie is reported as one.* Two forms within 1.0 kcal/mol (`tautomers.NEAR_TIE_KCAL`, below
 GFN2's own ~1.7 kcal/mol solvation error) give **no dominant form** — "chemsuite cannot tell these

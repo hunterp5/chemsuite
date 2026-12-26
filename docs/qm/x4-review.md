@@ -209,6 +209,50 @@ gate 5 now reads `Relaxed` where it read `Ran`, names the four refusals and why 
 says in the gate's own row that 6 of 10 go on to relax. **The bar and the result are untouched**
 — 10 of 10 derived — because the charge is what gate 5 measures.
 
+## The scan in water, measured on the same thirty bonds
+
+The same ligands and the same randomly chosen bonds X4a measured (seed 20261224), each scanned
+twice from the same pose — gas phase and ALPB water, 36 points, one start, both ways, `normal`,
+one thread. `samples/qm/solvent-36-normal-water.csv`, written by
+
+    python scripts/review/qm_bench.py solvent samples/qm/ligboundconf/ligboundconf_2_raw.sdf \
+        samples/qm --limit 30 --jobs 4 --names samples/qm/ligboundconf/SMILES.csv
+
+**One of the thirty refused**, and it is the new check doing its job inside the scan: `0A1_3QTC_A_811`
+is a methoxy-phenylalanine, and its settling relaxation in the gas phase moved the ammonium's
+proton to the carboxylate. In water it scans intact. The other 29 are neutral — LigBoundConf 2.0 is
+the paper's neutral subset — so what follows is the **weakest** case for the solvent, measured on
+molecules with no net charge at all.
+
+| | median | p90 | worst |
+|---|---|---|---|
+| The two profiles apart (kcal/mol) | **0.60** | 3.04 | 3.69 |
+| Barrier, gas | 4.56 | 11.46 | 15.93 |
+| Barrier, water | 4.32 | 11.39 | 16.00 |
+| Worst drift from the angle asked for, gas | 0.29° | 0.63° | 0.81° |
+| Worst drift, water | **0.27°** | 0.66° | 0.79° |
+| Seconds a bond, gas | 33.2 | 148.6 | 383.1 |
+| Seconds a bond, water | 35.8 | 123.8 | 302.0 |
+
+**Water costs nothing worth charging for**: a median **0.99×** the gas-phase time and 1.78× at the
+worst — the two scans of a bond ran one after the other under the same load, so the ratio is what
+is read and not the seconds, which are four scans deep. ALPB adds a continuum, not atoms.
+
+**Water holds a dihedral exactly as well as gas does** — 0.27° against 0.29° at the median, nothing
+past 0.81° against a 5° tolerance. Gate 1 of X4a holds in either solvent.
+
+**And it changes the answer often enough to be worth offering.** Barriers correlate at 0.98 and
+move by 0.34 kcal/mol at the median, so the *shape* is mostly the force field's own business — but
+the curves sit **more than 1 kcal/mol apart on 12 of 29 bonds**, and water puts the lowest point
+**more than 30° from the gas phase's on 6 of 29**. On neutral ligands. Whatever a charged or
+folding one does, it does more.
+
+**So gas phase stays the default and water stays one click away.** The disagreement is real but
+smaller than GFN2's with MMFF94 (3.8 kcal/mol at the median, X4a gate 3), and a gas-phase curve is
+what the MMFF94 curve under it and every other GFN2 number in chemsuite are. What water is *for* is
+the molecule where the gas phase is not merely different but wrong: the zwitterion that reacts, the
+charge pair that collapses, the hydrogen bond that nothing is there to screen.
+
 ## What X4c owes
 
 - **The PC's half**, as every phase of this layer owes: the same gates, the same refusals, and

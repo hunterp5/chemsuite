@@ -25,6 +25,7 @@
     python scripts/review/qm_bench.py poses   DOCUMENT.cspx OUT [--limit N]
     python scripts/review/qm_bench.py torsion LIGANDS OUT [--limit N] [--points 36]
     python scripts/review/qm_bench.py solvent LIGANDS OUT [--limit N] [--solvent water]
+    python scripts/review/qm_bench.py tautomer PAIRS OUT [--limit N] [--conformers 5] [--jobs 1]
 
 *LIGANDS* is an SDF of posed ligands with hydrogens — **LigBoundConf 2.0**'s
 ``ligboundconf_2_raw.sdf``, the geometries as the PDB deposited them. *OUT* is a local folder
@@ -99,8 +100,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
+import random
+import re
 import statistics
+import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -110,7 +116,7 @@ from rdkit import Chem, RDLogger
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from chemsuite.chem.qm import run, strain, tautomers  # noqa: E402
+from chemsuite.chem.qm import molecule, run, strain, tautomers  # noqa: E402
 from chemsuite.chem.qm.errors import NotInstalled, QmError  # noqa: E402
 from chemsuite.chem.qm.program import Program, configured  # noqa: E402
 
@@ -549,8 +555,6 @@ def measure_torsion(
 
 def do_torsion(args: argparse.Namespace) -> None:
     """X4: the GFN2 relaxed scan against MMFF94's, and what each shape of walk costs."""
-    import random
-
     from chemsuite.chem.torsions.bonds import torsions
     from chemsuite.chem.torsions.library import shipped
 
@@ -635,7 +639,6 @@ def do_solvent(args: argparse.Namespace) -> None:
     ``--jobs`` bonds are scanned at once. A bond's two scans run one after the other under the
     same load, so what the solvent costs is read from their ratio, not from the seconds.
     """
-    import random
     from concurrent.futures import ThreadPoolExecutor
 
     from chemsuite.chem.torsions.bonds import torsions
@@ -692,10 +695,18 @@ class TautomerRow:
     picked: str = ""
     #: kcal/mol, B minus A: positive where A is the lower form
     delta: float | None = None
-    #: whether the two lowest forms were inside NEAR_TIE_KCAL of each other
+    #: what the thermal part of the free energy adds to *delta*, with --thermal (gate 5)
+    thermal: float | None = None
+    #: the same difference from the measured log K, NaN where the pairs file does not carry one
+    expected: float = math.nan
+    #: whether the pair's own two forms were inside NEAR_TIE_KCAL of each other
     near_tie: bool = False
-    #: which one RDKit's canonical tautomer picks, the comparator gate 6 asks for
+    #: whether a form that is neither of the pair came out lowest
+    third_lowest: bool = False
+    #: which one RDKit's canonical tautomer picks, and which one the pKa model puts lower: the
+    #: two comparators gate 6 asks for
     rdkit_picks: str = ""
+    pka_picks: str = ""
     #: forms enumerated for the pair, and forms GFN2 actually measured
     enumerated: int = 0
     measured_forms: int = 0
@@ -707,21 +718,52 @@ class TautomerRow:
         return bool(self.picked) and self.picked == self.measured
 
 
-def _which(found, smiles_a: str, smiles_b: str) -> tuple[str, float | None]:
-    """Which of the pair GFN2 put lower, and kcal/mol of B minus A.
+def _flat(smiles: str) -> str:
+    """*smiles* without stereo: what says two forms are the same tautomer.
 
-    The ranking enumerates more forms than the pair holds, and a third form coming out lowest is
-    not an answer to the question the pair asks. So the two are looked up by name among the forms
-    measured, and a pair whose own members were not both measured gets no verdict.
+    Tautobase marks an enol's double bond E or Z and the enumerators mostly leave it open, so
+    matching on the exact SMILES called a third of its pairs "not enumerated" when they were.
     """
-    by_smiles = {form.smiles: form for form in found.forms}
-    one, two = by_smiles.get(smiles_a), by_smiles.get(smiles_b)
-    if one is None or two is None:
-        return "", None
-    difference = two.delta - one.delta
-    if abs(difference) <= tautomers.NEAR_TIE_KCAL:
-        return "", difference
-    return ("a" if difference > 0 else "b"), difference
+    mol = Chem.MolFromSmiles(smiles)
+    Chem.RemoveStereochemistry(mol)
+    return Chem.CanonSmiles(Chem.MolToSmiles(mol))
+
+
+def _pair_forms(found, smiles_a: str, smiles_b: str) -> tuple | None:
+    """The pair's two forms as measured, or None when they were not both measured.
+
+    The ranking enumerates more forms than the pair holds, so the two are looked up by name
+    among the forms measured. Where a form was measured as several stereoisomers the lowest of
+    them is the form's energy, which is the first met, the forms being sorted.
+    """
+    lowest = {}
+    for form in found.forms:
+        lowest.setdefault(_flat(form.smiles), form)
+    one, two = lowest.get(_flat(smiles_a)), lowest.get(_flat(smiles_b))
+    return None if one is None or two is None else (one, two)
+
+
+_THERMAL = re.compile(r"G\(RRHO\) contrib\.\s+(-?\d+\.\d+)\s*Eh")
+
+
+def _thermal(mol: Chem.Mol, program: Program, options: run.Options) -> float:
+    """xtb's own G(RRHO) contribution at *mol*'s minimum (kcal/mol, 298.15 K), for gate 5.
+
+    Here and not in :mod:`chemsuite.chem.qm`: Hessians are out of the layer's scope, and this
+    only measures whether leaving them out changes the ranking.
+    """
+    prepared = molecule.prepared(mol)
+    with tempfile.TemporaryDirectory(prefix="chemsuite-hess-") as folder:
+        (Path(folder) / prepared.name).write_text(prepared.xyz, encoding="utf-8")
+        done = subprocess.run(
+            program.command([prepared.name, "--hess", "--chrg", str(prepared.charge),
+                             "--uhf", str(prepared.unpaired), *options.arguments()]),
+            cwd=folder, env=program.environment(), capture_output=True, text=True, timeout=600,
+        )  # fmt: skip
+    found = _THERMAL.search(done.stdout)
+    if done.returncode or not found:
+        raise QmError("xtb gave no thermal contribution")
+    return float(found.group(1)) * run.HARTREE_KCAL
 
 
 def measure_tautomer(pair: dict[str, str], program: Program, args) -> TautomerRow:
@@ -734,6 +776,8 @@ def measure_tautomer(pair: dict[str, str], program: Program, args) -> TautomerRo
         smiles_b=smiles_b,
         measured=pair["prefers"].strip().lower(),
     )
+    if pair.get("logk"):  # K is B over A, so a positive log K is a B that sits lower
+        row.expected = -math.log(10.0) * tautomers.KT_KCAL * float(pair["logk"])
     settings = tautomers.TautomerSettings(
         level=args.level,
         solvent=args.solvent or run.WATER,
@@ -749,10 +793,19 @@ def measure_tautomer(pair: dict[str, str], program: Program, args) -> TautomerRo
         return row
     row.seconds = time.monotonic() - started
     row.enumerated, row.measured_forms = found.enumerated, len(found.forms)
-    row.near_tie = bool(found.forms) and not found.told_apart
-    row.picked, row.delta = _which(found, smiles_a, smiles_b)
-    if found.refused and not found.forms:
-        row.refused = found.refused[0][1]
+    forms = _pair_forms(found, smiles_a, smiles_b)
+    if forms is not None:
+        row.delta = forms[1].delta - forms[0].delta
+        if args.thermal:
+            one, two = (_thermal(form.mol, program, settings.options()) for form in forms)
+            row.thermal = two - one
+        row.near_tie = abs(row.delta) <= tautomers.NEAR_TIE_KCAL
+        row.picked = "" if row.near_tie else ("a" if row.delta > 0 else "b")
+    if found.best is not None:
+        row.third_lowest = _flat(found.best.smiles) not in (_flat(smiles_a), _flat(smiles_b))
+    # every refusal is kept, and not only the row's that measured nothing: a form of the pair
+    # that xtb reacted away is why the pair has no answer
+    row.refused = "; ".join(f"{smiles}: {why}" for smiles, why in found.refused)
     return row
 
 
@@ -760,73 +813,124 @@ def _rdkit_picks(smiles_a: str, smiles_b: str) -> str:
     """Which of the pair RDKit canonicalizes to, or "" when it picks neither."""
     from rdkit.Chem.MolStandardize import rdMolStandardize
 
-    canonical = Chem.MolToSmiles(
-        rdMolStandardize.TautomerEnumerator().Canonicalize(Chem.MolFromSmiles(smiles_a))
+    canonical = _flat(
+        Chem.MolToSmiles(
+            rdMolStandardize.TautomerEnumerator().Canonicalize(Chem.MolFromSmiles(smiles_a))
+        )
     )
-    if canonical == smiles_a:
+    if canonical == _flat(smiles_a):
         return "a"
-    return "b" if canonical == smiles_b else ""
+    return "b" if canonical == _flat(smiles_b) else ""
+
+
+def _pka_picks(smiles_a: str, smiles_b: str) -> str:
+    """Which of the pair chemsuite's own pKa model puts lower.
+
+    At one charge the proton count is the same, so the free energies compare directly and no pH
+    comes into it.
+    """
+    from chemsuite.chem.ionization.unipka.weights import predictor
+
+    model = predictor()
+    return "a" if model.free_energy(smiles_a) < model.free_energy(smiles_b) else "b"
 
 
 def do_tautomer(args: argparse.Namespace) -> None:
     """X5a gates 1, 2 and 6: GFN2+ALPB against measured tautomer preferences in water.
 
-    ``pairs`` is a CSV of ``id,smiles_a,smiles_b,prefers`` built from Tautobase's aqueous pairs
-    (CC BY-NC 4.0: it lives in git-ignored ``samples/qm/`` and nothing of it is committed or
-    shipped — see ``docs/qm/x5-review.md`` for how the file was made).
+    ``pairs`` is the CSV ``scripts/review/tautobase_pairs.py`` makes from Tautobase's aqueous
+    pairs (CC BY-NC 4.0: it lives in git-ignored ``samples/qm/`` and nothing of it is committed
+    or shipped). ``--limit`` draws at random, seeded: the table is grouped by chemistry, so its
+    first rows are one kind of molecule.
     """
+    from concurrent.futures import ThreadPoolExecutor
+
     program = engine(args.threads)
     solvent = args.solvent or run.WATER
     print(f"xtb {run.version(program)}, {args.threads} thread(s), {solvent}, "
           f"{args.conformers} conformers a form")  # fmt: skip
     pairs = read(args.pairs)
-    if args.limit:
-        pairs = pairs[: args.limit]
-    rows = []
-    for number, pair in enumerate(pairs, 1):
+    if args.limit and args.limit < len(pairs):
+        pairs = random.Random(args.seed).sample(pairs, args.limit)
+
+    def measured(pair: dict[str, str]) -> TautomerRow:
         row = measure_tautomer(pair, program, args)
-        verdict = "right" if row.right else ("tie" if row.near_tie else "WRONG")
-        print(
-            f"  {number:>4} {row.name[:40]:<40} {verdict:<6} "
-            f"{row.delta if row.delta is None else round(row.delta, 2)}",
-            flush=True,
-        )
-        rows.append(row)
+        verdict = "right" if row.right else "WRONG" if row.picked else "tie"
+        verdict = "none" if row.delta is None else verdict
+        shown = "" if row.delta is None else f"{row.delta:.2f}"
+        print(f"  {row.name[:40]:<40} {verdict:<6} {shown:>8} {row.expected:>8.2f}", flush=True)
+        return row
+
+    with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        rows = list(pool.map(measured, pairs))
     if not rows:
         raise SystemExit("no pairs were measured")
-    write(rows, args.out / f"tautomer-{args.conformers}-{args.level}-{solvent}.csv")
+    for row in rows:
+        row.pka_picks = _pka_picks(row.smiles_a, row.smiles_b)
+    write(rows, args.out / f"tautomer-{args.conformers}-{args.level}-{solvent}{args.tag}.csv")
     _tautomer_summary(rows)
 
 
+def _share(right: int, of: int) -> str:
+    return f"{right}/{of} ({right / of:.0%})" if of else "0/0"
+
+
 def _tautomer_summary(rows: list[TautomerRow]) -> None:
-    """What the review quotes: gate 1's hit rate, gate 2's cost, gate 6's comparator."""
+    """What the review quotes: gate 1's hit rate, gate 2's cost, gate 6's comparators."""
     answered = [row for row in rows if row.picked]
-    refused = [row for row in rows if row.refused]
-    # a pair with no delta had one of its own two forms missing from the enumeration, which is
-    # not a tie and must not be counted as one: a hit rate over the pairs chemsuite happened to
-    # enumerate would flatter it
-    missing = [row for row in rows if row.delta is None and not row.refused]
-    ties = [row for row in rows if row.near_tie and row.delta is not None]
+    # a pair with no delta had one of its own two forms missing, which is not a tie and must not
+    # be counted as one: a hit rate over the pairs chemsuite happened to measure would flatter it
+    paired = [row for row in rows if row.delta is not None]
+    missing = [row for row in rows if row.delta is None]
+    reacted = [row for row in missing if row.refused]
     print()
-    print(f"{len(rows)} pairs: {len(answered)} answered, {len(ties)} too close to call, "
-          f"{len(missing)} with a form not enumerated, {len(refused)} refused")  # fmt: skip
-    if answered:
-        right = sum(row.right for row in answered)
-        print(f"gate 1: {right}/{len(answered)} right ({right / len(answered):.0%}) "
-              "of the pairs it would call")  # fmt: skip
-    called = [row for row in rows if row.rdkit_picks]
-    if called:
-        right = sum(row.rdkit_picks == row.measured for row in called)
-        print(f"gate 6: RDKit's canonical tautomer {right}/{len(called)} "
-              f"({right / len(called):.0%}), on the pairs it picks one of")  # fmt: skip
+    print(f"{len(rows)} pairs: {len(answered)} answered, {len(paired) - len(answered)} too close "
+          f"to call, {len(missing) - len(reacted)} with a form not enumerated, "
+          f"{len(reacted)} with a form refused")  # fmt: skip
+    print(f"gate 1: {_share(sum(row.right for row in answered), len(answered))} right of the "
+          f"pairs it would call; a form outside the pair lowest on "
+          f"{sum(row.third_lowest for row in rows)}")  # fmt: skip
+    errors = [row.delta - row.expected for row in paired if math.isfinite(row.expected)]
+    if errors:
+        print(f"gate 1: error {statistics.median(map(abs, errors)):.2f} kcal/mol median, "
+              f"{statistics.mean(map(abs, errors)):.2f} mean, "
+              f"{math.sqrt(statistics.mean(e * e for e in errors)):.2f} RMS")  # fmt: skip
+    warmed = [row for row in paired if row.thermal is not None]
+    if warmed:
+        flips = [row for row in warmed if (row.delta > 0) != (row.delta + row.thermal > 0)]
+        right = sum((row.delta + row.thermal > 0) == (row.measured == "a") for row in warmed)
+        before = sum((row.delta > 0) == (row.measured == "a") for row in warmed)
+        sizes = [abs(row.thermal) for row in warmed]
+        print(f"gate 5: the thermal part is {statistics.median(sizes):.2f} kcal/mol median, "
+              f"{max(sizes):.2f} worst, and changes the order on {len(flips)} of {len(warmed)}; "
+              f"right {_share(before, len(warmed))} without it, "
+              f"{_share(right, len(warmed))} with")  # fmt: skip
+    # the comparators always answer, so GFN2 is made to as well: same pairs, no ties. Split by
+    # how decided the measurement itself is, since a set of eight-log-unit ketones is easy
+    print("gate 6, every method made to choose, on the pairs GFN2 measured:")
+    for title, low, high in (
+        ("all", 0.0, math.inf),
+        ("under 1 kcal/mol", 0.0, 1.0),
+        ("1 to 3", 1.0, 3.0),
+        ("3 to 6", 3.0, 6.0),
+        ("6 and over", 6.0, math.inf),
+    ):
+        some = [row for row in paired if title == "all" or low <= abs(row.expected) < high]
+        gfn2 = sum(("a" if row.delta > 0 else "b") == row.measured for row in some)
+        rdkit = sum(row.rdkit_picks == row.measured for row in some)
+        pka = sum(row.pka_picks == row.measured for row in some)
+        print(f"  {title:<18} GFN2 {_share(gfn2, len(some)):<16} "
+              f"RDKit {_share(rdkit, len(some)):<16} "
+              f"pKa model {_share(pka, len(some))}")  # fmt: skip
+    print(f"  RDKit canonicalizes to neither form on {sum(not row.rdkit_picks for row in paired)}, "
+          "counted against it")  # fmt: skip
     seconds = sorted(row.seconds for row in rows if row.seconds is not None)
     if seconds:
         ninetieth = seconds[min(len(seconds) - 1, int(0.9 * len(seconds)))]
         print(f"gate 2: {statistics.median(seconds):.1f} s a molecule at the median, "
               f"{ninetieth:.1f} at the ninetieth, {seconds[-1]:.1f} worst")  # fmt: skip
     forms = sorted(row.enumerated for row in rows)
-    if forms:
-        print(f"forms enumerated: {statistics.median(forms):.0f} at the median, {forms[-1]} most")
+    print(f"forms enumerated: {statistics.median(forms):.0f} at the median, {forms[-1]} most")
 
 
 def _torsion_summary(rows: list[TorsionRow]) -> None:
@@ -1262,7 +1366,9 @@ def main(argv: list[str] | None = None) -> None:
             choices=strain.PREPARATIONS,
             help="what is done to the pose before its energy is taken",
         )
-        sub.add_argument("--jobs", type=int, default=1, help="solvent: bonds scanned at once")
+        sub.add_argument("--jobs", type=int, default=1, help="solvent, tautomer: how many at once")
+        sub.add_argument("--thermal", action="store_true", help="tautomer: gate 5")
+        sub.add_argument("--tag", default="", help="tautomer: ends the written file's name")
         sub.add_argument(
             "--conformers",
             type=int,

@@ -239,7 +239,10 @@ def forms_of(mol: Chem.Mol, limit: int = LIMIT) -> tuple[list[str], int]:
         charge = Chem.GetFormalCharge(heavy)
         found = {drawn: None}
         try:
-            for state in microstates.ensemble(heavy, charge, charge).get(charge, ()):
+            # one charge either way, though only this one is kept: the enumerator moves a proton
+            # by taking it off and putting it back, so held to one charge it never takes a step
+            pools = microstates.ensemble(heavy, charge - 1, charge + 1)
+            for state in pools.get(charge, ()):
                 found.setdefault(state.smiles, None)
         except (ValueError, RuntimeError, KeyError, IndexError) as err:
             log.info("no protonation microstates for %s: %s", drawn, err)
