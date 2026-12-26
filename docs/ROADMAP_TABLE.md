@@ -112,8 +112,7 @@ and a command line, which needs each tool's work separated from its dialog — s
 - **Clustering**: a cluster browser (a representative compound plus its members). Butina, k-means,
   hierarchical, sphere exclusion, Jarvis-Patrick, DBSCAN, HDBSCAN and scaffold clustering all ship.
 - **Documents**: Duplicate Document. The row menu's Duplicate copies rows, not the document.
-- **Sketcher** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md) §9): **K5**, the chemist's aids — structure
-  checker, formula and mass, periodic table, user templates, reaction clean-up. **K6** — text,
+- **Sketcher** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md) §9): **K6** — text,
   conditions, curved arrows, brackets, shapes, multi-step schemes — waits on the user for where
   annotations are saved. **K2 is built and not signed off**: nothing chemsuite writes has been
   opened in a real ChemDraw yet (`samples/chemdraw-check`, on the PC). Later: HELM, R-group logic.

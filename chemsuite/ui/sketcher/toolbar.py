@@ -394,10 +394,7 @@ class SketchToolBar(QWidget):
     def show_tool(self, tool: tools.Tool) -> None:
         button = self.buttons.get(tool_key(tool))
         if button is None and isinstance(tool, tools.TemplateTool):
-            from chemsuite.chem.sketch.library import BY_NAME
-
-            if tool.template.name in BY_NAME:  # drawing with a library template
-                button = self.buttons["library"]
+            button = self.buttons["library"]  # a library template, or one of the user's own
         if button is None and isinstance(tool, tools.AtomTool):  # an element without a button
             button = self.buttons["elements"]
         if button is not None:

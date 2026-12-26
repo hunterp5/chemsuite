@@ -220,7 +220,7 @@ speed, publication output and annotation. The phases, in order:
 | K2 | ChemDraw exchange: paste, open, save and copy CDX and CDXML; copy as image. | Built 2026-12-22, not signed off: nothing chemsuite writes has been opened in ChemDraw yet (see below). |
 | K3 ✅ | Keyboard speed: ChemDraw's atom and bond keys, arrow-key movement, a shortcut sheet. | Done 2026-12-22: `chem/sketch/hotkeys.py`, `sketcher/hotspot.py` and `shortcuts.py`. Ten drugs are typed on one clicked bond in the tests, without the toolbar or the mouse. |
 | K4 ✅ | Publication output: ACS 1996 and custom styles, true-size SVG, PDF and PNG, color, bold and dashed bonds, align. | Done 2026-12-22 (see below). |
-| K5 | Structure checker, formula and mass, periodic table, user templates, reaction clean-up. | — |
+| K5 ✅ | Structure checker, formula and mass, periodic table, user templates, reaction clean-up. | Done 2026-12-26 (see below). |
 | K6 | Text, conditions, curved arrows, brackets, shapes, multi-step schemes. | Where annotations are saved is for the user to decide. |
 
 **K2 in detail.** `chem/sketch/cdx.py` turns the binary form into the tree of the XML form and
@@ -254,6 +254,22 @@ unknown labels into carbon and mirrors the stereo of drawings with 3D coordinate
 - *Where colors live:* in the drawing, ChemDraw files and pictures. A table cell keeps the
   chemistry only; whether the Sketcher gets a file of its own is K6's question.
 - *Left out:* filled rings, and the chosen style in ChemDraw files, which stay ACS 1996.
+
+**K5 in detail.** Formula and masses are a line under the drawing, and the checker speaks only when
+asked (both decided by the user, 2026-12-26).
+
+- *Formula and mass* (`chem/sketch/composition.py`): RDKit's arithmetic on the atoms and hydrogens as
+  drawn; equal to the table's columns for every salt, solvent and library template.
+- *Checker* (`checks.py`): geometry is judged against what Clean makes of the same molecule, so what
+  no 2D drawing can avoid is not reported. On the first 500 drugs of the FDA set, cleaned, it reports
+  no geometry.
+- *Open stereocenters* (`open_stereo.py`): RDKit's `FindPotentialStereo` also names the bridgeheads
+  of cages with one form (four in memantine). A center is reported only if isomers that differ there
+  are different molecules and, in a bridged ring, can be embedded in 3D. With 10 attempts each, the
+  forms of six cages were built 8 times of 8 or never.
+- *Reaction clean-up* (`reaction_layout.py`): the rule that lays out a reaction read from a file.
+- *User templates* (`user_templates.py`): one JSON file of molfiles in the settings folder. A template
+  that attaches by a heteroatom keeps it on a plain carbon.
 
 Not planned: structure to name, NMR prediction, OLE embedding. Later: HELM, R-group logic,
 name to structure (OPSIN needs Java).

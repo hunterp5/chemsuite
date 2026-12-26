@@ -90,6 +90,8 @@ def build(canvas: SketchCanvas, hit: Hit):
         )
     if hit.kind == "atom":
         _sgroup_actions(canvas, menu, hit.id)
+        keep = menu.addAction("Save as Template…", lambda: _save_template(canvas, hit.id))
+        keep.setEnabled(canvas.report.valid)
     if found is not None:
         gid, group = found
         if group.expanded:
@@ -137,6 +139,12 @@ def build(canvas: SketchCanvas, hit: Hit):
     clean.setEnabled(has_atoms and canvas.report.valid)
     menu.addAction("Clear", lambda: canvas.set_sketch(Sketch(), "Clear")).setEnabled(has_atoms)
     return menu
+
+
+def _save_template(canvas: SketchCanvas, atom: int) -> None:
+    from chemsuite.ui.sketcher.library import save_template
+
+    save_template(canvas.window(), canvas, atom)
 
 
 def _arrow_menu(canvas: SketchCanvas, menu, rid: int) -> None:

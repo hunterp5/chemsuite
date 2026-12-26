@@ -26,7 +26,7 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QKeyEvent, QMouseEvent
 from rdkit import Chem
 
-from chemsuite.chem.sketch import convert, edits
+from chemsuite.chem.sketch import convert, edits, library
 from chemsuite.chem.sketch.convert import from_text, to_smiles
 from chemsuite.chem.sketch.model import Order
 from chemsuite.ui.sketcher import SketcherDialog, context_menu
@@ -829,7 +829,7 @@ def test_template_library_picks_a_drawing_tool(dialog, qapp) -> None:
     window.search.setText("morph")
     assert window.names() == ["Morpholine", "Thiomorpholine"]
     window.search.clear()
-    window.groups.setCurrentRow(window.groups.count() - 1)  # the last group: bridged and spiro
+    window.groups.setCurrentRow([*library.GROUPS].index(library.BRIDGED) + 1)  # after All
     assert "Adamantane" in window.names() and "Pyridine" not in window.names()
     window.tiles.setCurrentRow(window.names().index("Adamantane"))
     window.accept()

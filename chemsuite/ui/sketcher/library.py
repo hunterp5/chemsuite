@@ -14,11 +14,13 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The template library window (Shift+T, or the last button of the ring bar): pick a ring
-system to draw with, by group or by name."""
+system to draw with, by group or by name, and the user's own templates among them."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import lru_cache
+from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPainter, QPen, QPixmap
@@ -31,6 +33,7 @@ from PySide6.QtWidgets import (
     QListView,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -38,25 +41,70 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.chem.sketch import library
+from chemsuite.chem.sketch import library, user_templates
+from chemsuite.chem.sketch.edits import subset
+from chemsuite.ui.shell import ask
 from chemsuite.ui.shell.look import RADIUS, mark_primary, selection_tint
 from chemsuite.ui.shell.page_list import PageList
+from chemsuite.ui.shell.settings_hub import config_folder
+from chemsuite.ui.sketcher.canvas import SketchCanvas
 
 ALL = "All"
+MINE = "My Templates"
 TILE = QSize(104, 84)
 TILE_CELL = QSize(TILE.width() + 20, TILE.height() + 44)  # with its name, on two lines
 ZOOM = 1.35  # drawings a little larger than in table cells
 
 
+def user_file() -> Path:
+    """Where the user's own templates are kept, on this computer."""
+    return config_folder() / "sketcher-templates.json"
+
+
+def _taken(but: str = "") -> Callable[[str], str]:
+    """Says why a name cannot be given to a template."""
+    names = {*library.BY_NAME, *(e.name for e in user_templates.load(user_file()))} - {but}
+    lower = {name.lower() for name in names}
+    return lambda name: "There is a template with this name." if name.lower() in lower else ""
+
+
+def save_template(parent: QWidget, canvas: SketchCanvas, atom: int | None = None) -> bool:
+    """Ask for a name and keep the selection, or the molecule *atom* is in, or else the whole
+    drawing, as a template that attaches by *atom*. False when it was not kept."""
+    title = "Save as Template"
+    chosen = canvas.selected_atoms
+    if atom is not None and atom not in chosen:
+        chosen = canvas.sketch.fragment(atom)
+    whole = not chosen
+    objects = [*canvas.sketch.arrows, *canvas.sketch.pluses] if whole else []
+    part = subset(canvas.sketch, chosen or canvas.sketch.atoms, objects)
+    try:
+        user_templates.of_drawing(part, title, atom)  # before a name is asked for
+    except user_templates.TemplateError as err:
+        ask.tell(parent, title, "This drawing cannot be a template.", detail=str(err))
+        return False
+    name = ask.text(parent, title, "Name", action="Save", problem=_taken())
+    if name is None:
+        return False
+    try:
+        user_templates.add(user_file(), user_templates.entry_of(part, name, atom))
+    except (user_templates.TemplateError, OSError) as err:
+        ask.tell(parent, title, "The template was not saved.", detail=str(err))
+        return False
+    canvas.notify(f"Saved {name} in the Template Library, under {MINE}.")
+    return True
+
+
 @lru_cache(maxsize=256)
-def _drawing(smiles: str, dark: bool, ratio: float) -> QPixmap:
+def _drawing(text: str, dark: bool, ratio: float) -> QPixmap:
+    """*text*: SMILES, or a molfile, which is shown as it was drawn."""
     from rdkit import Chem
 
     from chemsuite.chem.depict import fitted_size, render_png
 
     # a little larger than the table's bond length, so small rings stay small but readable;
     # the list centers each drawing in its tile
-    mol = Chem.MolFromSmiles(smiles)
+    mol = Chem.MolFromMolBlock(text) if "\n" in text else Chem.MolFromSmiles(text)
     width, height = fitted_size(mol, round(TILE.width() / ZOOM), round(TILE.height() / ZOOM))
     width, height = round(width * ZOOM), round(height * ZOOM)
     drawing = QPixmap()
@@ -94,7 +142,7 @@ class _TileDelegate(QStyledItemDelegate):
 class TemplateLibrary(QDialog):
     """Groups on the left, drawings on the right; double-click (or OK) picks one."""
 
-    chosen = Signal(str)  # the entry's name
+    chosen = Signal(object)  # the Template
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -103,7 +151,7 @@ class TemplateLibrary(QDialog):
         self.search.setPlaceholderText("Find a template")
         self.search.setClearButtonEnabled(True)
         self.groups = PageList()
-        self.groups.addItems([ALL, *library.GROUPS])
+        self.groups.addItems([ALL, *library.GROUPS, MINE])
         self.groups.setFixedWidth(180)
         self.groups.setCurrentRow(0)
         self.tiles = QListWidget()
@@ -145,20 +193,28 @@ class TemplateLibrary(QDialog):
         self.tiles.currentItemChanged.connect(lambda *_: self._update_ok())
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
+        self.tiles.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tiles.customContextMenuRequested.connect(self._show_menu)
+        self.read_mine()
         self.fill()
+
+    def read_mine(self) -> None:
+        self.mine = {entry.name: entry for entry in user_templates.load(user_file())}
 
     def fill(self) -> None:
         group = self.groups.currentItem().text() if self.groups.currentItem() else ALL
-        entries = library.search(self.search.text())
-        if group != ALL and not self.search.text().strip():  # a search looks in every group
-            entries = [e for e in entries if e.group == group]
+        words = self.search.text().strip().lower()
+        shown = [(e.name, e.smiles, e.group) for e in library.search(words)]
+        shown += [(n, e.molblock, MINE) for n, e in self.mine.items() if words in n.lower()]
+        if group != ALL and not words:  # a search looks in every group
+            shown = [tile for tile in shown if tile[2] == group]
         dark = self.palette().base().color().lightness() < 128
         ratio = self.devicePixelRatioF()
         self.tiles.clear()
-        for entry in entries:
-            item = QListWidgetItem(QIcon(_drawing(entry.smiles, dark, ratio)), entry.name)
-            item.setData(Qt.ItemDataRole.UserRole, entry.name)
-            item.setToolTip(f"{entry.name} · {entry.group}")
+        for name, text, where in shown:
+            item = QListWidgetItem(QIcon(_drawing(text, dark, ratio)), name)
+            item.setData(Qt.ItemDataRole.UserRole, name)
+            item.setToolTip(f"{name} · {where}")
             self.tiles.addItem(item)
         if self.tiles.count():
             self.tiles.setCurrentRow(0)
@@ -180,8 +236,45 @@ class TemplateLibrary(QDialog):
         name = self.current()
         if name is None:
             return
+        mine = self.mine.get(name)
+        picked = library.template(name) if mine is None else user_templates.template(mine)
         super().accept()
-        self.chosen.emit(name)
+        self.chosen.emit(picked)
+
+    # -- the user's own ----------------------------------------------------------------------
+
+    def tile_menu(self, name: str) -> QMenu | None:
+        """Rename and Delete, for one of the user's own."""
+        if name not in self.mine:
+            return None
+        menu = QMenu(self)
+        menu.addAction("Rename…", lambda: self.rename(name))
+        menu.addAction("Delete…", lambda: self.delete(name))
+        return menu
+
+    def _show_menu(self, at) -> None:
+        item = self.tiles.itemAt(at)
+        menu = self.tile_menu(item.data(Qt.ItemDataRole.UserRole)) if item is not None else None
+        if menu is not None:
+            menu.exec(self.tiles.viewport().mapToGlobal(at))
+
+    def rename(self, name: str) -> None:
+        title = "Rename Template"
+        new = ask.text(self, title, "Name", name, action="Rename", problem=_taken(but=name))
+        if new is not None and new != name:
+            self._change(title, lambda: user_templates.rename(user_file(), name, new))
+
+    def delete(self, name: str) -> None:
+        if ask.confirm(self, "Delete Template", f"Delete {name}?", "Delete", risky=True):
+            self._change("Delete Template", lambda: user_templates.delete(user_file(), name))
+
+    def _change(self, title: str, change: Callable[[], None]) -> None:
+        try:
+            change()
+        except OSError as err:
+            ask.tell(self, title, "Your templates were not changed.", detail=str(err))
+        self.read_mine()
+        self.fill()
 
 
 def _rule(shape: QFrame.Shape) -> QFrame:

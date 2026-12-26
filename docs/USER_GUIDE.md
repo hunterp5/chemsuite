@@ -772,7 +772,7 @@ Every sketcher window has four menus instead of buttons:
   Select All, Invert Selection (Ctrl/⌘+I), Clear Selection and Delete Selection. **Copy as
   Image** copies the selection, or the whole drawing, as a picture on white for slides and
   documents, at 300 dpi and in the style last used in Export Image.
-- **Structure:** **Check Structure…** (below) and Clean Structure.
+- **Structure:** **Check Structure…** and Clean Structure (below), and **Save as Template…**.
 - **Object:** how what is selected is drawn: **Bond Style** (plain, bold, dashed or hashed),
   **Color** (of everything when nothing is selected), **Align** and **Distribute**. The last two
   move whole molecules, arrows and plus signs: Align needs two of them, Distribute three.
@@ -892,6 +892,13 @@ tetrahydroisoquinoline…) and bridged and spiro systems (bicyclo[1.1.1]pentane,
 2-oxa-6-azaspiro[3.3]heptane…). Pick a group on the left or type part of a name; double-click
 a drawing (or OK) to draw with it. It then places like a ring: on empty canvas, on an atom, or
 fused onto a bond, with aromatic bonds re-drawn across the fused system.
+
+**Your own templates.** Structure ▸ **Save as Template…** keeps the selection, or the whole drawing,
+under a name in the library's **My Templates**; it attaches by its first ring atom. To choose the
+atom it attaches by, right-click that atom and pick Save as Template… there. A template is one
+molecule, with its charges, isotopes, radicals and wedges; it cannot hold query features, R-groups,
+brackets, enhanced stereo or a reaction, and it does not keep colors. Right-click a template of your
+own for **Rename…** and **Delete…**. They are kept with your settings, on this computer.
 
 **Other keys:** Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y undo and redo; Ctrl+C, Ctrl+X, Ctrl+V copy,
 cut and paste (ChemDraw's own format, molfile and SMILES); Ctrl+Shift+M copies a

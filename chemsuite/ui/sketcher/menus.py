@@ -15,7 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Every sketcher window's menu bar: File (Open…, Save…, Export Image…, the window's own action such
 as Done or Add to Table, and Close), Edit, the main window's Edit items for the drawing, Structure
-(Check and Clean), Object (bond styles, color, lining up) and Help, the shortcut sheet.
+(Check, Clean and Save as Template), Object (bond styles, color, lining up) and Help, the
+shortcut sheet.
 
 The canvas already handles the Edit keys itself (Delete erases what the pointer is over), so
 those shortcuts are shown in the menu but act only while the menu is open."""
@@ -33,6 +34,7 @@ from chemsuite.chem.sketch import convert, files, reaction
 from chemsuite.ui.shell import ask
 from chemsuite.ui.sketcher import clipboard, object_menu
 from chemsuite.ui.sketcher.canvas import SketchCanvas
+from chemsuite.ui.sketcher.library import save_template
 
 
 def invert_selection(canvas: SketchCanvas) -> None:
@@ -172,9 +174,13 @@ def build(
     checking = action(structure, "Chec&k Structure…", check)
     clean = action(structure, "&Clean Structure", canvas.clean, "Ctrl+Shift+K", shown_only=True)
 
+    structure.addSeparator()
+    keep = action(structure, "Save as &Template…", lambda: save_template(parent, canvas))
+
     def offer() -> None:
         drawn = not canvas.sketch.is_empty()
         checking.setEnabled(drawn)
+        keep.setEnabled(drawn and canvas.report.valid)
         clean.setEnabled(drawn and canvas.report.valid)
         clean.setText("&Clean Selection" if canvas.selected_atoms else "&Clean Structure")
 

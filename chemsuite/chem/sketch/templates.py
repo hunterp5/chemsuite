@@ -46,7 +46,7 @@ from rdkit import Chem, rdBase
 
 from chemsuite.chem.sketch import convert, geometry
 from chemsuite.chem.sketch.edits import Change
-from chemsuite.chem.sketch.model import Atom, Order, Sketch
+from chemsuite.chem.sketch.model import Atom, Order, Sketch, Stereo
 
 Point = tuple[float, float]
 MERGE = geometry.MERGE_DISTANCE
@@ -55,7 +55,9 @@ MERGE = geometry.MERGE_DISTANCE
 @dataclass(frozen=True)
 class Template:
     """A drawing to place: atoms (x, y, element), bonds (i, j, order), attachment atom and
-    bond (indexes), and whether its ring is aromatic (drawn Kekulé, re-assigned on fusing)."""
+    bond (indexes), and whether its ring is aromatic (drawn Kekulé, re-assigned on fusing).
+    A user's own may also have charges, isotopes and radicals (*states*, by atom) and *wedges*
+    (by bond, narrow end first)."""
 
     name: str
     atoms: tuple[tuple[float, float, str], ...]
@@ -63,6 +65,12 @@ class Template:
     attach_atom: int = 0
     attach_bond: int = 0
     aromatic: bool = False
+    states: tuple[tuple[int, int, int], ...] = ()
+    wedges: tuple[Stereo, ...] = ()
+
+    def atom(self, i: int) -> Atom:
+        state = self.states[i] if self.states else ()
+        return Atom(*self.atoms[i], *state)
 
     @property
     def center(self) -> Point:
@@ -132,15 +140,16 @@ def _place(change: Change, template: Template, positions: list[Point], fixed: di
         if existing is not None:
             mapping[i] = existing
         else:
-            mapping[i] = change.add_atom(Atom(x, y, template.atoms[i][2]))
+            mapping[i] = change.add_atom(template.atom(i).moved(x, y))
     touched = []
-    for i, j, order in template.bonds:
+    for k, (i, j, order) in enumerate(template.bonds):
         a, b = mapping[i], mapping[j]
         if a == b:
             continue
         bid = sketch.bond_between(a, b)
         if bid is None:
-            touched.append(change.add_bond(a, b, order))
+            wedge = template.wedges[k] if template.wedges else Stereo.NONE
+            touched.append(change.add_bond(a, b, order, wedge))
         else:
             old = sketch.bonds[bid]
             if order.value > old.order.value and old.order is not Order.AROMATIC:
@@ -164,7 +173,8 @@ def on_atom(
     angle: float | None = None,
     extra_bond: bool = False,
 ) -> list[int]:
-    """Attach at an atom: sharing it, or through a new bond with ``extra_bond``."""
+    """Attach at an atom: sharing it, or through a new bond with ``extra_bond``. A template that
+    attaches by another element than carbon keeps it, unless the drawing's atom is one too."""
     sketch = change.sketch
     if angle is None:
         angle = geometry.new_bond_angle(sketch, atom)
@@ -174,6 +184,11 @@ def on_atom(
         existing = sketch.atom_at(*end, within=MERGE, exclude={atom})
         anchor = existing if existing is not None else change.add_atom(Atom(*end))
         change.add_bond(atom, anchor)
+    here, own = sketch.atoms[anchor], template.atom(template.attach_atom)
+    if replace(here, x=0.0, y=0.0, mapping=0, color="") == Atom(0.0, 0.0):  # a plain carbon
+        change.set_atom(
+            anchor, replace(own, x=here.x, y=here.y, mapping=here.mapping, color=here.color)
+        )
     points = [(a[0], a[1]) for a in template.atoms]
     origin = points[template.attach_atom]
     positions = _transform(points, origin, angle - template.angle0, 1.0, sketch.atoms[anchor].pos)

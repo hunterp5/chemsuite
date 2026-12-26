@@ -195,6 +195,8 @@ with it, so nothing of the layer is left to build. Neither X2 nor X3 is **measur
 - **Conformers:** a 1k × 300 document, and conformer energies with 3D drawing.
 - **Viewer basics:** 1D3Z's NMR models, labels, moving a pose from the sketcher, removing a protein then
   undo, WARP over RDP.
+- **Sketcher, K5:** the formula line, Clean on a reaction, the periodic table, Check Structure, and a
+  template saved from an atom, renamed and used after a restart.
 - **ChemDraw:** open what K2 writes (`samples/chemdraw-check`, on the PC) in a real ChemDraw.
 
 ## The two machines

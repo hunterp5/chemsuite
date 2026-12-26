@@ -23,12 +23,16 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QPushButton
+from rdkit import Chem
 
-from chemsuite.chem.sketch import edits
-from chemsuite.chem.sketch.convert import from_text
+from chemsuite.chem.sketch import edits, templates, user_templates
+from chemsuite.chem.sketch.convert import from_text, to_smiles
+from chemsuite.chem.sketch.model import Sketch
 from chemsuite.chem.sketch.reaction import from_text as reaction_from_text
 from chemsuite.chem.sketch.reaction import to_smiles as reaction_smiles
 from chemsuite.ui.sketcher import SketcherDialog
+from chemsuite.ui.sketcher import library as sk_library
+from chemsuite.ui.sketcher.canvas import Hit
 from chemsuite.ui.sketcher.composition_line import formula_html
 from chemsuite.ui.sketcher.periodic import PeriodicTable
 from tests.gui import gui
@@ -169,10 +173,77 @@ def test_check_structure_selects_repairs_and_follows_the_drawing(dialog, qapp):
 def test_the_structure_menu_offers_what_can_be_done(dialog):
     menu = next(a for a in dialog.menu_bar.actions() if a.text() == "&Structure").menu()
     menu.aboutToShow.emit()
-    assert not any(action.isEnabled() for action in menu.actions())
+    assert not any(a.isEnabled() for a in menu.actions() if not a.isSeparator())
     dialog.canvas.set_sketch(from_text("CCO"))
     menu.aboutToShow.emit()
     assert all(action.isEnabled() for action in menu.actions())
     dialog.canvas.select_atoms(dialog.canvas.sketch.atoms)
     menu.aboutToShow.emit()
     assert "&Clean Selection" in [action.text() for action in menu.actions()]
+
+
+# -- the user's own templates ----------------------------------------------------------------------
+
+
+def save_as(monkeypatch, dialog, name: str, atom: int | None = None) -> bool:
+    monkeypatch.setattr(sk_library.ask, "text", lambda *a, **k: name)
+    return sk_library.save_template(dialog, dialog.canvas, atom)
+
+
+def test_a_drawing_is_saved_picked_and_drawn_with(dialog, monkeypatch):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("C[C@H](N)C(=O)O"))
+    nitrogen = next(a for a, atom in canvas.sketch.atoms.items() if atom.symbol == "N")
+    assert save_as(monkeypatch, dialog, "Alanine", nitrogen)
+    canvas.set_sketch(Sketch())
+    window = dialog.open_library()
+    window.groups.setCurrentRow(window.groups.count() - 1)
+    assert window.names() == ["Alanine"]
+    window.accept()
+    assert canvas.tool.template.name == "Alanine"
+    assert dialog.toolbar.buttons["library"].isChecked()
+    canvas.edit("Add", lambda ch: templates.on_canvas(ch, canvas.tool.template, (0.0, 0.0)))
+    assert to_smiles(canvas.sketch) == Chem.CanonSmiles("C[C@H](N)C(=O)O")
+
+
+def test_only_the_molecule_clicked_or_the_selection_is_saved(dialog, monkeypatch):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CCO.c1ccncc1"))
+    said = []
+    monkeypatch.setattr(sk_library.ask, "tell", lambda *a, **k: said.append(k["detail"]))
+    assert not save_as(monkeypatch, dialog, "Both")
+    assert "one molecule" in said[0]
+    assert save_as(monkeypatch, dialog, "Pyridine-ish", max(canvas.sketch.atoms))
+    canvas.select_atoms(canvas.sketch.fragment(min(canvas.sketch.atoms)))
+    assert save_as(monkeypatch, dialog, "Ethanol")
+    sizes = {e.name: len(user_templates.template(e).atoms)
+             for e in user_templates.load(sk_library.user_file())}  # fmt: skip
+    assert sizes == {"Pyridine-ish": 6, "Ethanol": 3}
+
+
+def test_own_templates_are_renamed_and_deleted_and_names_are_not_reused(dialog, monkeypatch):
+    dialog.canvas.set_sketch(from_text("CCO"))
+    save_as(monkeypatch, dialog, "Mine")
+    taken = sk_library._taken()
+    assert taken("mine") and taken("Pyridine") and not taken("New")
+    assert not sk_library._taken(but="Mine")("MINE")
+    window = dialog.open_library()
+    assert window.tile_menu("Pyridine") is None
+    titles = [action.text() for action in window.tile_menu("Mine").actions()]
+    assert titles == ["Rename…", "Delete…"]
+    monkeypatch.setattr(sk_library.ask, "text", lambda *a, **k: "Yours")
+    window.rename("Mine")
+    window.search.setText("yours")
+    assert window.names() == ["Yours"]
+    monkeypatch.setattr(sk_library.ask, "confirm", lambda *a, **k: False)
+    window.delete("Yours")
+    assert window.names() == ["Yours"]
+    monkeypatch.setattr(sk_library.ask, "confirm", lambda *a, **k: True)
+    window.delete("Yours")
+    assert window.names() == [] and user_templates.load(sk_library.user_file()) == []
+
+
+def test_an_atoms_menu_saves_a_template(dialog):
+    dialog.canvas.set_sketch(from_text("CCO"))
+    menu = dialog.canvas.context_menu(Hit("atom", min(dialog.canvas.sketch.atoms)))
+    assert "Save as Template…" in [action.text() for action in menu.actions()]

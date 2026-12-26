@@ -144,14 +144,11 @@ class SketcherDialog(QDialog):
 
     def open_library(self):
         """The template library; the template picked becomes the drawing tool."""
-        from chemsuite.chem.sketch import library
         from chemsuite.ui.sketcher.library import TemplateLibrary
         from chemsuite.ui.sketcher.tools import TemplateTool
 
         window = TemplateLibrary(self)
-        window.chosen.connect(
-            lambda name: self.canvas.set_tool(TemplateTool(library.template(name)))
-        )
+        window.chosen.connect(lambda template: self.canvas.set_tool(TemplateTool(template)))
         window.rejected.connect(lambda: self.toolbar.show_tool(self.canvas.tool))
         window.finished.connect(lambda _r: window.deleteLater())
         window.open()
