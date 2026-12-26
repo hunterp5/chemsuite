@@ -29,6 +29,7 @@ Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
 MATRIX = "matrix"  # the Scatter Matrix kind (``matrix.ScatterMatrix``)
 MATRIX_COLUMNS = 8  # the most it draws
+RANKING = "ranking"  # the Ranking Curves kind (``ranking.RankingRenderer``)
 DISTRIBUTION = "distribution"  # the Distribution kind (``distribution.DistributionRenderer``)
 WATERFALL = "waterfall"  # the Waterfall kind (``waterfall.WaterfallRenderer``)
 PARALLEL = "parallel"  # the Parallel Coordinates kind (``parallel.ParallelRenderer``)
@@ -36,7 +37,7 @@ PARALLEL_COLUMNS = 20
 HEATMAP = "heatmap"  # the Heatmap kind (``heatmap.HeatmapRenderer``)
 OBSPRED = "obspred"  # Observed vs Predicted (``obspred.ObsPredRenderer``)
 #: the kinds that draw a list of number columns, and have no X or Y column
-COLUMN_KINDS = ("radar", HEATMAP, MATRIX, PARALLEL)
+COLUMN_KINDS = ("radar", HEATMAP, MATRIX, PARALLEL, RANKING)
 
 #: the kinds whose X and Y axes can be drawn on a log scale (a histogram's X only for numbers)
 LOG_AXES: dict[str, tuple[bool, bool]] = {
@@ -113,6 +114,12 @@ class PlotSpec:
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
     stack: str = "grouped"  # bar, split by Color: a key of plotdata.colored_bars.STACKS
+    ranking: str = "roc"  # ranking curves: a key of plotdata.ranking.CURVES
+    actives: str | None = None  # ranking curves: the column saying which compounds are active
+    active_value: str = ""  # a text column's value that means active
+    active_test: str = "at_least"  # a number column: a key of plotdata.ranking.TESTS
+    active_cutoff: float = 0.0  # and the value it is tested against
+    best_scores: str = "high"  # which end of a score is the good one (plotdata.ranking.BEST)
     view: str = "cumulative"  # distribution: a key of plotdata.distribution.VIEWS
     reference: str = "normal"  # distribution, Q-Q: a key of plotdata.distribution.REFERENCES
     order: str = "high"  # waterfall: a key of plotdata.waterfall.ORDERS

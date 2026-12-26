@@ -87,6 +87,7 @@ from .pane_grid import PaneGrid
 from .parallel import ParallelRenderer
 from .point_labels import PointLabels
 from .radar import RadarRenderer
+from .ranking import RankingRenderer
 from .references import ReferenceLines
 from .renderers import RENDERERS
 from .right_axis import RightAxis
@@ -97,6 +98,7 @@ from .spec import (
     MATRIX,
     OBSPRED,
     PARALLEL,
+    RANKING,
     WATERFALL,
     Hover,
     PlotSpec,
@@ -136,6 +138,7 @@ DRAWN_BY[HEATMAP] = HeatmapRenderer
 DRAWN_BY[OBSPRED] = ObsPredRenderer
 DRAWN_BY[WATERFALL] = WaterfallRenderer
 DRAWN_BY[DISTRIBUTION] = DistributionRenderer
+DRAWN_BY[RANKING] = RankingRenderer
 #: what finds the data of the kinds that are computed before they draw
 FOUND_BY: dict[str, type[Finder]] = {CONSTELLATION: CoreFinder, TMAP: GraphFinder}
 FOUND_BY[NETWORK] = GraphFinder

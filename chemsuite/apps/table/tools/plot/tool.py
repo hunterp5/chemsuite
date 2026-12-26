@@ -223,6 +223,15 @@ TOOLS = [
         "the table Fit Curves writes.",
     ),
     Tool(
+        id="ranking",
+        title="Ranking Curves",
+        menu=("Plot",),
+        open=lambda ctx: _open(ctx, "ranking"),
+        needs=_needs_number,
+        tip="How well a score ranks the actives first: ROC, precision-recall or enrichment, "
+        "one curve per score column, with ROC-AUC, EF1% and BEDROC.",
+    ),
+    Tool(
         id="heatmap",
         title="Heatmap",
         menu=("Plot",),

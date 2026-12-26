@@ -48,6 +48,19 @@ def numbers(table: Table, name: str, oids: np.ndarray) -> np.ndarray:
     return number_values(table.column(name))[table.slots_of(oids)]
 
 
+def unique_values(table: Table, name: str, limit: int = 200) -> list[str]:
+    """The distinct values of a text column, commonest first, blanks left out."""
+    column = table.column(name)
+    slots = table.slots_of(table.oids)
+    texts = column.displays(slots)
+    counts: dict[str, int] = {}
+    for text in texts:
+        if text:
+            counts[text] = counts.get(text, 0) + 1
+    ordered = sorted(counts, key=lambda value: (-counts[value], value))
+    return ordered[:limit]
+
+
 @dataclass(frozen=True)
 class Categories:
     codes: np.ndarray  # int per point, index into labels

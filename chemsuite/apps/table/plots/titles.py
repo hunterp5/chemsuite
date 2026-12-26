@@ -28,13 +28,14 @@ from collections.abc import Callable
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.plotdata.distribution import VIEWS
+from chemsuite.apps.table.plotdata.ranking import CURVES
 from chemsuite.apps.table.plotdata.stats import AGGREGATES
 from chemsuite.apps.table.sar.constellation import SUMMARIES
 
 from .graph import NETWORK, TMAP
 from .gtm import GTM
 from .kind_rows import CONSTELLATION, KINDS
-from .spec import DISTRIBUTION, WATERFALL, PlotSpec
+from .spec import DISTRIBUTION, RANKING, WATERFALL, PlotSpec
 
 
 def _both(spec: PlotSpec, how: str) -> str | None:
@@ -87,6 +88,9 @@ TITLES: dict[str, Callable[[PlotSpec], str | None]] = {
     "bar": _bar,
     "box": _box,
     WATERFALL: lambda spec: f"Waterfall: {spec.y}" if spec.y else None,
+    RANKING: lambda spec: (
+        f"{CURVES[spec.ranking]}: {', '.join(spec.columns)}" if spec.columns else None
+    ),
     DISTRIBUTION: lambda spec: f"{VIEWS[spec.view]}: {spec.y}" if spec.y else None,
     "scatter3d": _in_3d,
     "landscape": _in_3d,

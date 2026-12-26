@@ -30,6 +30,7 @@ from chemsuite.apps.table.plotdata.data import colorable_columns, number_columns
 
 from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .gtm import DENSITY, GTM
+from .ranking_controls import SCORES_TIP
 from .references_dialog import can_reference
 from .series_controls import can_shape
 from .spec import (
@@ -43,6 +44,7 @@ from .spec import (
     OBSPRED,
     PARALLEL,
     PARALLEL_COLUMNS,
+    RANKING,
     SET_AXES,
     WATERFALL,
 )
@@ -59,6 +61,7 @@ KINDS = {
     "box": "Box Plot",
     WATERFALL: "Waterfall",
     DISTRIBUTION: "Distribution",
+    RANKING: "Ranking Curves",
     "density": "Density",
     MATRIX: "Scatter Matrix",
     "radar": "Radar",
@@ -105,6 +108,7 @@ COLUMN_TIPS = {
     HEATMAP: "The number columns drawn, left to right in the order ticked",
     MATRIX: f"The number columns drawn against each other (2 to {MATRIX_COLUMNS}), in the order "
     "ticked",
+    RANKING: SCORES_TIP,
 }
 #: the row names a new heatmap picks, if the table has one of them
 ROW_LABELS = ("ID", "Name", "Compound")
@@ -141,6 +145,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         "box": [NONE, *texts],  # the grouping column (optional)
         WATERFALL: [],
         DISTRIBUTION: [],
+        RANKING: [],
         "radar": [],
         DOSE: [],
         MATRIX: [],
@@ -169,6 +174,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         controls.series.shape: [NONE, *texts],
         controls.series.label: [NONE, *groupable],
         controls.series.error_column: [NONE, *numbers],
+        controls.ranks.actives: [NONE, *groupable],
     }
     controls.series.fill_replicates(texts)
     controls.series.drop_gone()
@@ -191,6 +197,7 @@ def fill_columns(controls: PlotControls, *, initial: bool = False) -> None:
         elif combo is controls.y and kind == "bar" and current not in names:
             combo.setCurrentIndex(min(1, len(names) - 1))  # a number column, not a count
         combo.blockSignals(False)
+    controls.fill_active_values()
     controls.fill_maps()
     axes = [a for a in controls.axes_button.names if a in numbers]
     if kind == HEATMAP and (initial or not axes):
@@ -221,6 +228,7 @@ def show_rows(controls: PlotControls) -> None:
         ),
         WATERFALL: (controls.y, controls.color, controls.order, controls.baseline),
         DISTRIBUTION: _distribution_rows(controls),
+        RANKING: _ranking_rows(controls),
         "radar": (controls.axes_button,),
         DOSE: (),
         MATRIX: (controls.axes_button, controls.correlation, controls.color),
@@ -309,7 +317,8 @@ def show_rows(controls: PlotControls) -> None:
     values = kind in ("box", "bar", WATERFALL, DISTRIBUTION)
     controls.labels[controls.y].setText("Values:" if values else y_title)
     controls.labels[controls.z].setText("Height:" if kind == "landscape" else "Z:")
-    controls.labels[controls.axes_button].setText("Axes:" if kind == "radar" else "Columns:")
+    picked = {"radar": "Axes:", RANKING: "Scores:"}.get(kind, "Columns:")
+    controls.labels[controls.axes_button].setText(picked)
     controls.axes_button.setToolTip(COLUMN_TIPS.get(kind, COLUMN_TIPS["radar"]))
     controls.labels[controls.bins].setText("Grid:" if kind == "landscape" else "Bins:")
     controls.labels[controls.size_range].setText(
@@ -340,6 +349,18 @@ def _bar_rows(controls: PlotControls) -> tuple[QWidget, ...]:
     stacked = split and controls.stack.currentData() != "grouped"
     stacked = stacked and controls.aggregate.currentData() in STACKABLE
     return rows if stacked else (*rows, controls.errors)
+
+
+def _ranking_rows(controls: PlotControls) -> tuple[QWidget, ...]:
+    """A text column says which compounds are active by its value, a number column by a cutoff."""
+    ranks = controls.ranks
+    rows: tuple[QWidget, ...] = (ranks.ranking, controls.axes_button, ranks.actives)
+    column = chosen(ranks.actives)
+    if column and column in controls.table and controls.table.kind(column) == NUMBER:
+        rows += (ranks.cutoff_row,)
+    elif column:
+        rows += (ranks.active_value,)
+    return (*rows, ranks.best_scores)
 
 
 def _distribution_rows(controls: PlotControls) -> tuple[QWidget, ...]:

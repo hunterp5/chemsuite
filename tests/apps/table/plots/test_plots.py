@@ -477,6 +477,12 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "aggregate": "mean",
         "errors": False,
         "stack": "grouped",
+        "ranking": "roc",
+        "actives": None,
+        "active_value": "",
+        "active_test": "at_least",
+        "active_cutoff": 0.0,
+        "best_scores": "high",
         "view": "cumulative",
         "reference": "normal",
         "order": "high",
@@ -1222,3 +1228,64 @@ def test_a_distribution_leaves_blanks_out_and_keeps_its_settings(data) -> None:
     assert state["view"] == "qq" and state["reference"] == "lognormal"
     panel.set_spec(**{k: v for k, v in state.items() if k != "camera"})
     assert panel.renderer.spec.reference == "lognormal"
+
+
+def test_ranking_curves_rank_the_compounds_by_each_score(data) -> None:
+    panel = data.open_tool("ranking")
+    panel.set_spec(
+        ranking="roc", actives="Letter", active_value="early", columns=["pIC50"],
+        best_scores="high",
+    )  # fmt: skip
+    renderer = panel.renderer
+    assert len(renderer.curves) == 1
+    drawn = renderer.curves[0]
+    assert drawn.actives == 2 and len(drawn.oids) == 5
+    assert ids(data, drawn.oids[:2]) == ["D", "E"]  # the two highest pIC50s, E active or not
+    assert panel.title() == "ROC: pIC50"
+    assert "ROC-AUC" in panel.summary.text()
+    assert [s.title for s in renderer.sections] == ["ROC"]
+
+
+def test_a_ranking_curve_needs_actives_and_inactives(data) -> None:
+    panel = data.open_tool("ranking")
+    assert panel.summary.text().startswith("Choose the column")
+    panel.set_spec(actives="Letter", active_value="early", columns=[])
+    assert panel.summary.text() == "Choose at least one score column."
+    panel.set_spec(columns=["pIC50"], active_value="nothing matches this")
+    assert "a ranking curve needs both" in panel.summary.text()
+
+
+def test_a_cutoff_on_a_number_column_says_which_compounds_are_active(data) -> None:
+    panel = data.open_tool("ranking")
+    panel.set_spec(actives="pIC50", active_cutoff=7.0, active_test="at_least", columns=["MW"])
+    renderer = panel.renderer
+    assert renderer.curves[0].actives == 2  # C and D have pIC50 >= 7 and an MW; E has no MW
+    assert len(renderer.oids) == 4
+    assert "1 without an activity or a score" in panel.summary.text()
+    form = panel.controls.form
+    assert form.isRowVisible(panel.controls.ranks.cutoff_row)
+    assert not form.isRowVisible(panel.controls.ranks.active_value)
+
+
+def test_a_stretch_of_a_ranking_curve_selects_the_compounds_ranked_there(data) -> None:
+    panel = data.open_tool("ranking")
+    panel.set_spec(
+        ranking="enrichment", actives="Letter", active_value="early", columns=["pIC50"]
+    )  # fmt: skip
+    renderer = panel.renderer
+    picked = renderer.hit_box(0.0, 0.0, 45.0, 100.0)  # the first two steps, of five
+    assert ids(data, picked) == ["D", "E"]
+    hover = renderer.hover(data.workspace.table, 20.0, 0.0, 1.0, 1.0)
+    assert hover.title == "pIC50" and "1 compounds taken" in hover.lines[2]
+    data.workspace.selection.set([int(o) for o in renderer.curves[0].oids[:1]], "test")
+    assert len(renderer._overlay.getData()[0]) == 1
+
+
+def test_several_score_columns_are_compared_on_one_set(data) -> None:
+    panel = data.open_tool("ranking")
+    panel.set_spec(actives="Letter", active_value="early", columns=["pIC50", "MW"])
+    renderer = panel.renderer
+    assert [c.name for c in renderer.curves] == ["pIC50", "MW"]
+    # MW is blank for E, so every curve is drawn over the four compounds that have both
+    assert all(len(c.oids) == 4 for c in renderer.curves)
+    assert len(renderer.sections[0].items) == 2

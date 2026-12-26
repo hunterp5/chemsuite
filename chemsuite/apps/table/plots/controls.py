@@ -36,7 +36,8 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.plotdata.data import number_columns
+from chemsuite.apps.table.model.table.columns import TEXT
+from chemsuite.apps.table.plotdata.data import number_columns, unique_values
 from chemsuite.apps.table.plotdata.parallel import Brush, clean_brushes
 from chemsuite.apps.table.plotdata.stats import AGGREGATES, CURVES
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP
@@ -75,6 +76,7 @@ from .kind_rows import (
     log_axes,
     show_rows,
 )
+from .ranking_controls import make_ranking_controls
 from .references_dialog import ReferencesButton
 from .scale_controls import RangeEdit, gradient_icon, side_by_side
 from .series_controls import can_shape, make_series_controls
@@ -120,6 +122,12 @@ STATE_KEYS = (
     "aggregate",
     "errors",
     "stack",
+    "ranking",
+    "actives",
+    "active_value",
+    "active_test",
+    "active_cutoff",
+    "best_scores",
     "view",
     "reference",
     "order",
@@ -270,6 +278,11 @@ class PlotControls(QObject):
             ("Points", self.boxes.box_points),
             ("Summary", self.aggregate),
             ("Bars", self.stack),
+            ("Curve", self.ranks.ranking),
+            ("Actives", self.ranks.actives),
+            ("Active value", self.ranks.active_value),
+            ("Cutoff", self.ranks.cutoff_row),
+            ("Best scores", self.ranks.best_scores),
             ("View", self.view),
             ("Distribution", self.reference),
             ("Order", self.order),
@@ -331,6 +344,12 @@ class PlotControls(QObject):
             combo.currentIndexChanged.connect(self._column_changed)
         self.order.currentIndexChanged.connect(self.changed)
         self.view.currentIndexChanged.connect(self._column_changed)  # Q-Q asks for a reference
+        # the Actives column decides whether a value or a cutoff says which compounds are active
+        self.ranks.actives.currentIndexChanged.connect(self._column_changed)
+        for combo in (self.ranks.ranking, self.ranks.active_test, self.ranks.best_scores):
+            combo.currentIndexChanged.connect(self.changed)
+        self.ranks.active_value.currentTextChanged.connect(self.changed)
+        self.ranks.active_cutoff.valueChanged.connect(self.changed)
         self.reference.currentIndexChanged.connect(self.changed)
         self.baseline.valueChanged.connect(self.changed)
         # a histogram's X decides whether it can be logarithmic; log X hides its Curve
@@ -429,10 +448,25 @@ class PlotControls(QObject):
         self.gtm_map, self.gtm_value = gtm.gtm_map, gtm.gtm_value
         self.boxes, self.correlation = make_box_controls(), make_correlation()
         self.stack = make_bar_stack()
+        self.ranks = make_ranking_controls()
         spread = make_distribution_controls()
         self.view, self.reference = spread.view, spread.reference
         falls = make_waterfall_controls()
         self.order, self.baseline = falls.order, falls.baseline
+
+    def fill_active_values(self) -> None:
+        """The values of the Actives column, so one can be picked rather than typed."""
+        combo = self.ranks.active_value
+        column = chosen(self.ranks.actives)
+        values: list[str] = []
+        if column and column in self.table and self.table.kind(column) == TEXT:
+            values = unique_values(self.table, column)
+        typed = combo.currentText()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItems(values)
+        combo.setCurrentText(typed if typed or not values else values[0])
+        combo.blockSignals(False)
 
     def fill_maps(self) -> None:
         """The document's maps, the newest chosen when the current one is gone."""
@@ -476,6 +510,8 @@ class PlotControls(QObject):
             self.curve,
             self.aggregate,
             self.stack,
+            *self.ranks.combos,
+            self.ranks.active_cutoff,
             self.view,
             self.reference,
             self.order,
@@ -572,6 +608,12 @@ class PlotControls(QObject):
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
             stack=self.stack.currentData() if kind == "bar" else "grouped",
+            ranking=self.ranks.ranking.currentData(),
+            actives=chosen(self.ranks.actives),
+            active_value=self.ranks.active_value.currentText().strip(),
+            active_test=self.ranks.active_test.currentData(),
+            active_cutoff=self.ranks.active_cutoff.value(),
+            best_scores=self.ranks.best_scores.currentData(),
             view=self.view.currentData(),
             reference=self.reference.currentData(),
             order=self.order.currentData(),
@@ -665,6 +707,12 @@ class PlotControls(QObject):
             "aggregate": self.aggregate.currentData(),
             "errors": self.errors.isChecked(),
             "stack": self.stack.currentData(),
+            "ranking": self.ranks.ranking.currentData(),
+            "actives": chosen(self.ranks.actives),
+            "active_value": self.ranks.active_value.currentText().strip(),
+            "active_test": self.ranks.active_test.currentData(),
+            "active_cutoff": self.ranks.active_cutoff.value(),
+            "best_scores": self.ranks.best_scores.currentData(),
             "view": self.view.currentData(),
             "reference": self.reference.currentData(),
             "order": self.order.currentData(),
@@ -742,6 +790,9 @@ class PlotControls(QObject):
             pick["box_shape"], pick["box_points"] = self.boxes.box_shape, self.boxes.box_points
             pick["stack"], pick["order"] = self.stack, self.order
             pick["view"], pick["reference"] = self.view, self.reference
+            pick["ranking"], pick["active_test"] = self.ranks.ranking, self.ranks.active_test
+            pick["best_scores"] = self.ranks.best_scores
+            combos["actives"] = self.ranks.actives
             checks = {"fit_band": self.fits.band}
             checks["labels_selected"] = self.series.selected_only
             checks |= {"fit": self.fit, "errors": self.errors, "drop": self.drop}
@@ -770,6 +821,12 @@ class PlotControls(QObject):
                 "threshold": self.graph.set_threshold,
                 "gtm_value": self._set_gtm_value,
                 "brushes": self.set_brushes,
+                "active_value": lambda v: self.ranks.active_value.setCurrentText(
+                    v.strip() if isinstance(v, str) else ""
+                ),
+                "active_cutoff": lambda v: self.ranks.active_cutoff.setValue(
+                    float(v) if isinstance(v, int | float) and not isinstance(v, bool) else 0.0
+                ),
                 "baseline": lambda v: self.baseline.setValue(
                     float(v) if isinstance(v, int | float) and not isinstance(v, bool) else 0.0
                 ),
