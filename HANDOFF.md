@@ -72,6 +72,10 @@ energies — is what is left of the layer.** Neither X2 nor X3 is **measured in 
   all of them. Single points are fine on both, so the failure only shows on the thing the layer is
   for. `install.VERSION` already reads `6.7.1`; **the pin is not to be moved without running
   `scripts/review/qm_bench.py` again.**
+- **xtb is set up in the app on this Mac** (2026-12-25): Settings ▸ External holds
+  `samples/qm/xtb-671/bin/xtb`, so Ligand Strain, Rank Conformers and Scan with GFN2 all run
+  without anything further. It is the benchmark's own copy, and `samples/` is git-ignored, so
+  the path is local to this machine and the PC needs its own.
 - **The xtb to measure with, on this Mac:** `samples/qm/xtb-671/bin/xtb`, a conda env made with
   `conda create -p samples/qm/xtb-671 -c conda-forge xtb=6.7.1`. `samples/` is git-ignored, so the
   PC needs its own. Put it on `PATH` and `program.configured()` finds it.
