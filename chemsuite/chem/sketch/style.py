@@ -20,7 +20,6 @@ ChemDraw files, images and the sketcher's own clipboard do."""
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
@@ -139,33 +138,3 @@ def lost(sketch: Sketch) -> list[str]:
     if any(b.look is not Look.PLAIN for b in sketch.bonds.values()):
         out.append("bold, dashed and hashed bonds")
     return out
-
-
-def pack(sketch: Sketch) -> bytes:
-    """Colors and bond styles by position in the drawing's molfile, for the clipboard."""
-    order = {aid: i for i, aid in enumerate(sorted(sketch.atoms))}
-    atoms = [[order[aid], a.color] for aid, a in sketch.atoms.items() if a.color]
-    bonds = [
-        [order[b.begin], order[b.end], b.color, b.look.value]
-        for b in sketch.bonds.values()
-        if b.color or b.look is not Look.PLAIN
-    ]
-    return json.dumps({"atoms": atoms, "bonds": bonds}).encode()
-
-
-def unpack(sketch: Sketch, data: bytes) -> None:
-    """Put back what :func:`pack` wrote on a drawing read from the same molfile. Anything that
-    does not fit it is passed over."""
-    ids = sorted(sketch.atoms)
-    try:
-        found = json.loads(data)
-        for i, color in found["atoms"]:
-            if is_color(color):
-                sketch.atoms[ids[i]] = replace(sketch.atoms[ids[i]], color=color)
-        for i, j, color, look in found["bonds"]:
-            bid = sketch.bond_between(ids[i], ids[j])
-            if bid is not None:
-                color = color if is_color(color) else ""
-                sketch.bonds[bid] = replace(sketch.bonds[bid], color=color, look=Look(look))
-    except (ValueError, TypeError, KeyError, IndexError):
-        return

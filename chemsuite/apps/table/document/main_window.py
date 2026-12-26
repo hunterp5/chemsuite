@@ -51,14 +51,13 @@ from chemsuite.apps.table.model.load import (
     parse_chunks,
     pending_structure_chunks,
 )
-from chemsuite.apps.table.model.structure_input import read_structure
 from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table import events as ev
 from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
 from chemsuite.apps.table.structures.structure_search import StructureQuery
 from chemsuite.chem.io.formats import read_filter, readable
 from chemsuite.core.logbook import audit
-from chemsuite.core.mols import molblock_of, smiles_of
+from chemsuite.core.mols import smiles_of
 from chemsuite.core.settings import TABLE_RECENT, Settings
 from chemsuite.core.suite import TABLE
 from chemsuite.core.wording import plural
@@ -87,7 +86,7 @@ from ..grid.structure_copy import FORMATS as COPY_FORMATS
 from ..grid.structure_copy import REACTION_FORMATS, copy_reactions, copy_structures
 from ..grid.structure_search import StructureSearcher
 from ..grid.table_view import TableView
-from . import column_dialogs, dock_layout, file_actions, menu_corner, session
+from . import column_dialogs, dock_layout, draw_cells, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
 from .macros.menu import Macros
 from .open_document import Workspace
@@ -1067,111 +1066,16 @@ class MainWindow(QMainWindow):
         return message
 
     def draw_structure(self, oid: int, name: str):
-        """Open the sketcher on one structure cell; OK writes it back (one undo step).
-
-        A cell whose text is not a valid structure opens an empty sketcher; its text stays in the
-        cell until a drawing replaces it.
-        """
-        from chemsuite.ui.sketcher import SketcherDialog
-
-        table = self.workspace.table
-        column = table.column(name)
-        mol = column.mol(int(table.slots_of([oid])[0]))
-        row = int(self.workspace.model.rows_of_oids([oid])[0])
-        title = f"Draw Structure — {name}" + (f", row {row + 1}" if row >= 0 else "")
-        # open from the stored molecule: it keeps drawn coordinates and query atoms the cell
-        # text (SMILES) cannot hold
-        start = molblock_of(mol) if mol is not None else ""
-        dialog = SketcherDialog(start, title, self, source=mol)
-
-        def accepted() -> None:
-            if name not in table or oid not in table.oids:
-                return
-            if not dialog.canvas.history.can_undo:
-                return  # nothing was drawn or changed
-            parsed = read_structure(dialog.molblock)
-            if parsed.is_blank and not table.cell(name, oid):
-                return
-            table.set_cells(name, [oid], parsed.as_column(), label=f"Draw {name}")
-
-        dialog.accepted.connect(accepted)
-        dialog.finished.connect(lambda _r: dialog.deleteLater())
-        self.show_dialog(dialog)
-        return dialog
+        return draw_cells.draw_structure(self, oid, name)
 
     def draw_reaction(self, oid: int, name: str):
-        """Open the sketcher on one reaction cell; OK writes it back (one undo step). A cell
-        whose text is not a valid reaction opens with that text in an inline editor instead."""
-        from chemsuite.apps.table.model.table.columns import ReactionColumn
-        from chemsuite.chem.io.rdf import rxn_blocks
-        from chemsuite.core.reactions import parse_reaction
-        from chemsuite.ui.sketcher import SketcherDialog
-
-        table = self.workspace.table
-        column = table.column(name)
-        slot = int(table.slots_of([oid])[0])
-        if column.reaction(slot) is None and table.cell(name, oid).strip():
-            row = int(self.workspace.model.rows_of_oids([oid])[0])
-            if row >= 0:
-                self.view.edit(
-                    self.workspace.model.index(row, self.workspace.model.column_index(name))
-                )
-            return None
-        row = int(self.workspace.model.rows_of_oids([oid])[0])
-        title = f"Draw Reaction — {name}" + (f", row {row + 1}" if row >= 0 else "")
-        cells = (column.blobs(np.array([slot])), column.displays(np.array([slot])))
-        start = rxn_blocks(cells)[0] if table.cell(name, oid) else ""
-        dialog = SketcherDialog(start, title, self, reaction_only=True)
-
-        def accepted() -> None:
-            if name not in table or oid not in table.oids:
-                return
-            if not dialog.canvas.history.can_undo:
-                return  # nothing was drawn or changed
-            if not dialog.rxn and not table.cell(name, oid):
-                return
-            # parsed now: the cell shows reaction SMILES and keeps the drawing's coordinates
-            blob, shown = parse_reaction(dialog.rxn) if dialog.rxn else (b"", "")
-            cell = ReactionColumn.from_parsed([blob], [shown])
-            table.set_cells(name, [oid], cell, label=f"Draw {name}")
-
-        dialog.accepted.connect(accepted)
-        dialog.finished.connect(lambda _r: dialog.deleteLater())
-        self.show_dialog(dialog)
-        return dialog
+        return draw_cells.draw_reaction(self, oid, name)
 
     def add_compound(self):
-        """Draw a structure in the sketcher and append it as a new row."""
-        from chemsuite.ui.sketcher import SketcherDialog
+        return draw_cells.add_compound(self)
 
-        dialog = SketcherDialog("", "Add Compound", self, ok_text="Add")
-
-        def accepted() -> None:
-            if dialog.molblock:
-                self.append_compound(dialog.molblock)
-
-        dialog.accepted.connect(accepted)
-        dialog.finished.connect(lambda _r: dialog.deleteLater())
-        self.show_dialog(dialog)
-        return dialog
-
-    def append_compound(self, text: str, parsed=None) -> int | None:
-        """Add a structure as a new row (selected and scrolled to); its oid, or None if blank.
-
-        It goes in the first structure column, or a new "Structure" column if there is none.
-        """
-        table = self.workspace.table
-        parsed = parsed if parsed is not None else read_structure(text)
-        if parsed.is_blank:
-            return None
-        name = next((n for n in table.column_names if table.kind(n) == STRUCTURE), None)
-        name = name or table.unique_name("Structure")
-        oids = table.add_rows({name: parsed.as_column()}, label="Add compound")
-        self.workspace.selection.set(oids.tolist(), "menu")
-        row = int(self.workspace.model.rows_of_oids(oids)[0])
-        if row >= 0:
-            self.view.scrollTo(self.workspace.model.index(row, 0))
-        return int(oids[0])
+    def append_compound(self, text: str, parsed=None, drawing: bytes = b"") -> int | None:
+        return draw_cells.append_compound(self, text, parsed, drawing)
 
     def copy_structure(self) -> None:
         cell = self._structure_cell()

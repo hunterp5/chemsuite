@@ -484,21 +484,29 @@ class ParsedColumn(Column):
     * blob ``b""``                    the text does not parse (kept, flagged)
     * blob non-empty                  parsed
 
+    A cell may also keep its *drawing* (bytes of :mod:`chemsuite.chem.sketch.drawing_data`): what
+    the sketcher drew that the blob cannot hold. It moves with its cell and is not part of the
+    value: an edit that writes a cell without one drops it, so it never outlives its structure.
+
     Parsing fills blobs in place (:meth:`fill`) because it changes no visible value.
     Subclasses say how to parse a text and load a blob.
     """
 
     sortable = False
-    __slots__ = ("_blobs", "_texts")
+    __slots__ = ("_blobs", "_drawings", "_texts")
 
     #: Loaded objects by blob, shared by the columns of one subclass.
     _cache: ClassVar[LoadedCache]
 
-    def __init__(self, blobs: np.ndarray, texts: np.ndarray) -> None:
-        if len(blobs) != len(texts):
-            raise ValueError("blobs and texts must have the same length")
+    def __init__(
+        self, blobs: np.ndarray, texts: np.ndarray, drawings: np.ndarray | None = None
+    ) -> None:
+        if len(blobs) != len(texts) or (drawings is not None and len(drawings) != len(texts)):
+            raise ValueError("blobs, texts and drawings must have the same length")
         self._blobs = object_array(blobs)
         self._texts = object_array(texts)
+        #: None when no cell has a drawing, as in nearly every column
+        self._drawings = _any_drawn(drawings)
 
     @staticmethod
     @abstractmethod
@@ -521,10 +529,13 @@ class ParsedColumn(Column):
         return cls(np.full(len(clean), None, dtype=object), object_array(clean))
 
     @classmethod
-    def from_parsed(cls, blobs: Sequence[bytes], texts: Sequence[str]):
-        """Already-parsed cells: ``b""`` blobs mark invalid ones."""
+    def from_parsed(
+        cls, blobs: Sequence[bytes], texts: Sequence[str], drawings: Sequence[bytes] | None = None
+    ):
+        """Already-parsed cells: ``b""`` blobs mark invalid ones, ``b""`` drawings none."""
         blob_list = [b if t else None for b, t in zip(blobs, texts, strict=True)]
-        return cls(object_array(blob_list), object_array(list(texts)))
+        kept = None if drawings is None else object_array([d or None for d in drawings])
+        return cls(object_array(blob_list), object_array(list(texts)), kept)
 
     def __len__(self) -> int:
         return len(self._texts)
@@ -558,6 +569,15 @@ class ParsedColumn(Column):
     def blobs(self, slots: np.ndarray) -> list[bytes | None]:
         """Raw blobs, e.g. to send to a worker process without building objects."""
         return self._blobs[slots].tolist()
+
+    def drawing(self, slot: int) -> bytes:
+        """The drawing kept with a cell (``b""`` when there is none)."""
+        return (self._drawings[slot] or b"") if self._drawings is not None else b""
+
+    def _drawings_or_none(self) -> np.ndarray:
+        if self._drawings is not None:
+            return self._drawings
+        return np.full(len(self), None, dtype=object)
 
     def worker_inputs(self, slots: np.ndarray) -> list[bytes | str | None]:
         """Each cell as a worker process takes it: the stored blob, the text of a cell not
@@ -595,19 +615,29 @@ class ParsedColumn(Column):
         self._blobs[slots] = values
 
     def take(self, slots: np.ndarray):
-        return type(self)(self._blobs[slots], self._texts[slots])
+        kept = None if self._drawings is None else self._drawings[slots]
+        return type(self)(self._blobs[slots], self._texts[slots], kept)
 
     def put(self, slots: np.ndarray, source: Column) -> None:
         src = _require(source, type(self))
+        if self._drawings is not None or src._drawings is not None:
+            kept = self._drawings_or_none()
+            kept[slots] = src._drawings_or_none()
+            self._drawings = _any_drawn(kept)
         self._blobs[slots] = src._blobs
         self._texts[slots] = src._texts
 
     def insert(self, positions: np.ndarray, source: Column) -> None:
         src = _require(source, type(self))
+        if self._drawings is not None or src._drawings is not None:
+            kept, new = self._drawings_or_none(), src._drawings_or_none()
+            self._drawings = np.insert(kept, positions, new)
         self._blobs = np.insert(self._blobs, positions, src._blobs)
         self._texts = np.insert(self._texts, positions, src._texts)
 
     def delete(self, slots: np.ndarray) -> None:
+        if self._drawings is not None:
+            self._drawings = _any_drawn(np.delete(self._drawings, slots))
         self._blobs = np.delete(self._blobs, slots)
         self._texts = np.delete(self._texts, slots)
 
@@ -615,7 +645,16 @@ class ParsedColumn(Column):
     def nbytes(self) -> int:
         blob_bytes = sum(len(b) + 33 for b in self._blobs.tolist() if b is not None)
         text_bytes = sum(len(t) + 49 for t in self._texts.tolist())
-        return self._blobs.nbytes + self._texts.nbytes + blob_bytes + text_bytes
+        total = self._blobs.nbytes + self._texts.nbytes + blob_bytes + text_bytes
+        if self._drawings is not None:
+            total += self._drawings.nbytes
+            total += sum(len(d) + 33 for d in self._drawings.tolist() if d is not None)
+        return total
+
+
+def _any_drawn(drawings: np.ndarray | None) -> np.ndarray | None:
+    """*drawings*, or None when no cell has one."""
+    return object_array(drawings) if drawings is not None and any(drawings) else None
 
 
 class StructureColumn(ParsedColumn):
@@ -889,10 +928,13 @@ def concat_columns(parts: Sequence[Column]) -> Column:
         )
     if kind in (STRUCTURE, REACTION):
         cls = StructureColumn if kind == STRUCTURE else ReactionColumn
+        parsed = [_require(p, cls) for p in fitted]
         return cls(
-            np.concatenate([p._blobs for p in fitted]),  # type: ignore[union-attr]
-            np.concatenate([p._texts for p in fitted]),  # type: ignore[union-attr]
-        )
+            np.concatenate([p._blobs for p in parsed]),
+            np.concatenate([p._texts for p in parsed]),
+            np.concatenate([p._drawings_or_none() for p in parsed])
+            if any(p._drawings is not None for p in parsed) else None,
+        )  # fmt: skip
     merged = TextColumn.blanks(0)
     codes = [merged._translate(p) for p in fitted]  # type: ignore[arg-type]
     return TextColumn(np.concatenate(codes), merged._dict)

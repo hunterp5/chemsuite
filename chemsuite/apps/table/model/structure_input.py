@@ -72,12 +72,13 @@ class StructureInput:
     def canonical_smiles(self) -> str:
         return smiles_of(self.mol) if self.mol is not None else ""
 
-    def as_column(self) -> StructureColumn:
-        """A one-cell structure column, already parsed (a molfile keeps its coordinates)."""
+    def as_column(self, drawing: bytes = b"") -> StructureColumn:
+        """A one-cell structure column, already parsed (a molfile keeps its coordinates).
+        *drawing* is what the sketcher drew that a molecule cannot hold."""
         if self.is_blank:
             return StructureColumn.blanks(1)
         blob = mol_to_blob(self.mol) if self.mol is not None else b""
-        return StructureColumn.from_parsed([blob], [self.display])
+        return StructureColumn.from_parsed([blob], [self.display], [drawing])
 
 
 def read_structure(text: str) -> StructureInput:

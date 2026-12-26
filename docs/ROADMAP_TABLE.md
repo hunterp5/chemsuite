@@ -113,8 +113,8 @@ and a command line, which needs each tool's work separated from its dialog — s
   hierarchical, sphere exclusion, Jarvis-Patrick, DBSCAN, HDBSCAN and scaffold clustering all ship.
 - **Documents**: Duplicate Document. The row menu's Duplicate copies rows, not the document.
 - **Sketcher** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md) §9): **K6** — text,
-  conditions, curved arrows, brackets, shapes, multi-step schemes — waits on the user for where
-  annotations are saved. **K2 is built and not signed off**: nothing chemsuite writes has been
+  conditions, curved arrows, brackets, shapes, multi-step schemes — is in progress; schemes wait on
+  the K2 check. **K2 is built and not signed off**: nothing chemsuite writes has been
   opened in a real ChemDraw yet (`samples/chemdraw-check`, on the PC). Later: HELM, R-group logic.
 - **Found, not fixed** (the current list is in `HANDOFF.md`): Select All after a column header stays
   in column mode; `scripts/screenshot.py` calls `window.edit_current_structure()`, which no longer
@@ -145,7 +145,7 @@ defects** phase 0 found are still worth reporting to MolecularAI.
 ## Waiting on the user
 
 - REINVENT's reaction filter: a box for retro SMARTS, a second template set, or leave it out?
-- Sketcher: where text and colors are saved (K6), and the ChemDraw hotkey list.
+- Sketcher: the ChemDraw hotkey list.
 - 2D-only work on a 3D column: the two options in [conformers/scale.md](conformers/scale.md).
 - Torsion profile: whether a ligand whose bond orders were guessed gets its curve, marked as
   guessed.

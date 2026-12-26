@@ -32,7 +32,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QDialog, QGridLayout, QVBoxLayout, QWidget
 from rdkit import Chem
 
-from chemsuite.chem.sketch import convert, losses, reaction, style
+from chemsuite.chem.sketch import convert, drawing_data, losses, reaction, style
 from chemsuite.chem.sketch.edits import History
 from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.shell.warning_label import WarningLabel
@@ -58,6 +58,9 @@ class SketcherDialog(QDialog):
 
     *source* is the molecule *text* was written from, when there is one: a molfile already
     lacks some of what the user should be told an edit will lose.
+
+    *drawing* is what was kept beside the structure when it was last drawn; it opens in place of
+    *text*. A caller that saves :attr:`drawing` with the structure says so (*keeps_drawing*).
     """
 
     #: the drawing was given back from File (``keep_open=True``); the window stays open
@@ -74,6 +77,8 @@ class SketcherDialog(QDialog):
         reaction_only: bool = False,
         keep_open: bool = False,
         source: Chem.Mol | None = None,
+        drawing: Sketch | None = None,
+        keeps_drawing: bool = False,
     ):
         super().__init__(parent)
         self.setWindowTitle(title)
@@ -81,10 +86,15 @@ class SketcherDialog(QDialog):
         #: a reaction cell: OK needs a reaction (or an empty drawing), not a lone structure
         self.reaction_only = reaction_only
         self.rxn = ""
+        #: the caller saves :attr:`drawing` with the structure, so its colors are not lost
+        self.keeps_drawing = keeps_drawing
+        self.drawing = b""
         #: what the structure opened has that the drawing cannot hold
         self.lost = losses.of_mol(source) if source is not None else losses.of_text(text)
-        start = None
-        if text.strip() and reaction.looks_like_reaction(text):
+        start = drawing
+        if drawing is not None:  # it is what the user drew: nothing is missing from it
+            self.lost = []
+        elif text.strip() and reaction.looks_like_reaction(text):
             start = reaction.from_text(text)
         start = start or (convert.from_text(text) if text.strip() else None)
         self.canvas = SketchCanvas(History(start) if start is not None else None)
@@ -200,7 +210,7 @@ class SketcherDialog(QDialog):
                 "The sketcher cannot hold everything in this structure. Any change you make here "
                 f"also removes: {', '.join(self.lost)}."
             )
-        unkept = style.lost(self.canvas.sketch)
+        unkept = [] if self.keeps_drawing else style.lost(self.canvas.sketch)
         if report.valid and unkept:
             kinds = " or ".join(unkept)
             warnings.append(
@@ -249,11 +259,14 @@ class SketcherDialog(QDialog):
                 self._show_message(str(err))
                 return False
             self.molblock = ""
+            self.drawing = drawing_data.beside_reaction(sketch)
             return True
         if self.reaction_only and not sketch.is_empty():
             self._show_message(
                 "This holds a reaction: draw an arrow from the reactants to the products."
             )
             return False
+        self.rxn = ""
         self.molblock = "" if sketch.is_empty() else convert.to_molblock(sketch)
+        self.drawing = drawing_data.beside_structure(sketch)
         return True

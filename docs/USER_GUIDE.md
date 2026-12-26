@@ -862,9 +862,14 @@ Space or Esc returns to Select.
 
 **Colors and bond styles.** Color and Bond Style are on the right-click menu of an atom or bond as
 well as in the Object menu. They say nothing about the chemistry: a dashed bond is still a single
-bond (an any-bond query is tagged *Any*), and Bond Style leaves wedges and wavy bonds alone. Pictures, ChemDraw files and copies within the
-sketcher keep them. The table, molfiles and SMILES do not, and the line under the drawing says
-so.
+bond (an any-bond query is tagged *Any*), and Bond Style leaves wedges and wavy bonds alone.
+Pictures, ChemDraw files and copies within the sketcher keep them; molfiles and SMILES do not.
+
+**What a table cell keeps.** A cell shows and exports only the structure or reaction. What you drew
+beyond it, such as colors, bond styles, and a reaction's layout and kind of arrow, is saved in the
+document beside the cell and is there when you open the cell in the sketcher again. It goes when the
+cell is changed any other way, and pasting the cell elsewhere copies the structure alone. Where a
+drawing cannot be kept, as in a search query, the line under the drawing says so.
 
 **Export Image.** File ▸ **Export Image…** saves the selection, or the whole drawing, at its
 printed size as SVG, PDF or PNG (300, 600 or 1200 dpi, on white or transparent). The preview shows

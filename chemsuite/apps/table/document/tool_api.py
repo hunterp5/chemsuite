@@ -646,13 +646,14 @@ class ToolContext:
         set_source(self._window.view, column, source)
         return True
 
-    def add_compound(self, text: str) -> int | None:
+    def add_compound(self, text: str, drawing: bytes = b"") -> int | None:
         """Add a structure (SMILES, molfile, InChI) as a new, selected row, one undo step.
 
         It goes in the first structure column (a new "Structure" column if there is none).
-        Returns the new row's oid, or None when *text* is blank.
+        *drawing* is what the sketcher drew beyond the structure, kept with the cell. Returns
+        the new row's oid, or None when *text* is blank.
         """
-        return self._window.append_compound(text)
+        return self._window.append_compound(text, drawing=drawing)
 
     def open_table(
         self,

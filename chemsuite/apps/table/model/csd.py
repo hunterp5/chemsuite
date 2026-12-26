@@ -30,7 +30,8 @@ interpreting it.
 The table's assets (proteins, see :mod:`chemsuite.core.assets`) go in their own table,
 compressed. A document with assets is format 2 and one without is still format 1, so documents
 without proteins keep opening in older versions, and an older version refuses a document with
-proteins (rather than open it and lose them on the next save).
+proteins (rather than open it and lose them on the next save). In the same way a document whose
+cells keep drawings is format 3; the drawings are a fourth section of the chunks that have any.
 """
 
 from __future__ import annotations
@@ -64,8 +65,9 @@ from chemsuite.core.container import ContainerError
 from chemsuite.core.jobs import CancelToken, Progress, check
 
 FORMAT = "chemsuite-document"
-VERSION = 2  # the newest format this version reads
-PLAIN_VERSION = 1  # written when a document has no assets
+VERSION = 3  # the newest format this version reads; written when cells keep drawings
+ASSETS_VERSION = 2  # written when a document has assets and no drawings
+PLAIN_VERSION = 1  # written when a document has neither
 SUFFIX = ".csd"
 CHUNK_ROWS = 65_536
 _ZLIB_LEVEL = container.ZLIB_LEVEL
@@ -121,7 +123,7 @@ def _write(connection, table, extras, progress, cancel) -> None:
     assets = list(table.assets.values())
     meta = {
         "format": FORMAT.encode(),
-        "version": str(VERSION if assets else PLAIN_VERSION).encode(),
+        "version": str(_version(table, bool(assets))).encode(),
         "app_version": chemsuite.__version__.encode(),
         "rows": str(len(table)).encode(),
         "next_oid": str(table.next_oid).encode(),
@@ -153,6 +155,17 @@ def _write(connection, table, extras, progress, cancel) -> None:
     container.write_assets(connection, assets, cancel=cancel)
 
 
+def _version(table: Table, assets: bool) -> int:
+    columns = (table.column(name) for name in table.column_names)
+    if any(isinstance(c, ParsedColumn) and c._drawings is not None for c in columns):
+        return VERSION
+    return ASSETS_VERSION if assets else PLAIN_VERSION
+
+
+def _lengths(blobs: list[bytes | None]) -> bytes:
+    return np.array([-1 if b is None else len(b) for b in blobs], dtype="<i4").tobytes()
+
+
 def _encode(column: Column) -> bytes:
     if isinstance(column, NumberColumn):
         return _pack(
@@ -167,10 +180,12 @@ def _encode(column: Column) -> bytes:
         return _pack([compact._codes.astype("<u4").tobytes(), _json(compact._dict.strings)])
     if isinstance(column, ParsedColumn):
         blobs = column._blobs.tolist()
-        lengths = np.array([-1 if b is None else len(b) for b in blobs], dtype="<i4")
-        return _pack(
-            [lengths.tobytes(), b"".join(b for b in blobs if b), _json(column._texts.tolist())]
-        )
+        texts = _json(column._texts.tolist())
+        sections = [_lengths(blobs), b"".join(b for b in blobs if b), texts]
+        if column._drawings is not None:
+            drawings = column._drawings.tolist()
+            sections.append(_pack([_lengths(drawings), b"".join(d for d in drawings if d)]))
+        return _pack(sections)
     raise TypeError(f"cannot store a {type(column).__name__}")
 
 
@@ -225,7 +240,7 @@ def _read(connection, progress, cancel) -> tuple[Table, dict[str, Any]]:
         if name in columns:
             columns[name].style = ColumnStyle.from_json(style).for_kind(columns[name].kind)
     table = Table.from_columns(columns, oids=oids, next_oid=int(meta["next_oid"]))
-    if version >= 2:
+    if version >= ASSETS_VERSION:
         table.set_assets(container.read_assets(connection, error=DocumentError))
     sort = [(name, bool(asc)) for name, asc in json.loads(meta.get("sort", b"[]"))]
     if sort:
@@ -249,16 +264,24 @@ def _decode(kind: str, sections: list[bytes]) -> Column:
         codes = np.frombuffer(codes_raw, dtype="<u4").astype(np.uint32)
         return TextColumn(lookup[codes], column._dict)
     if kind in (STRUCTURE, REACTION):
-        lengths_raw, blob_data, texts_raw = sections
-        lengths = np.frombuffer(lengths_raw, dtype="<i4")
-        blobs: list[bytes | None] = []
-        offset = 0
-        for length in lengths.tolist():
-            if length < 0:
-                blobs.append(None)
-            else:
-                blobs.append(blob_data[offset : offset + length])
-                offset += length
+        lengths_raw, blob_data, texts_raw, *drawn = sections
         cls = StructureColumn if kind == STRUCTURE else ReactionColumn
-        return cls(object_array(blobs), object_array(json.loads(texts_raw)))
+        return cls(
+            _split(lengths_raw, blob_data),
+            object_array(json.loads(texts_raw)),
+            _split(*_unpack(drawn[0])) if drawn else None,
+        )
     raise DocumentError(f"unknown column kind {kind!r}")
+
+
+def _split(lengths: bytes, data: bytes) -> np.ndarray:
+    """What :func:`_lengths` and the joined blobs say, cell by cell (None where it is -1)."""
+    out: list[bytes | None] = []
+    offset = 0
+    for length in np.frombuffer(lengths, dtype="<i4").tolist():
+        if length < 0:
+            out.append(None)
+        else:
+            out.append(data[offset : offset + length])
+            offset += length
+    return object_array(out)

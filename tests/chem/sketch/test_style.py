@@ -273,18 +273,6 @@ def test_files_that_cannot_hold_them_say_so(suffix):
     assert files.file_data(convert.from_text("CC"), suffix)[1] == []
 
 
-def test_the_clipboards_note_fits_the_molfile_and_damage_is_passed_over():
-    sketch = styled("CCCC(=O)Nc1ccccc1")
-    back = convert.from_text(convert.to_molblock(sketch))
-    style.unpack(back, style.pack(sketch))
-    assert looks(back) == looks(sketch)
-    for bad in (b"1", b"{}", b'{"atoms": [[99, "#ff0000"]], "bonds": []}', b"\xff",
-                b'{"atoms": [[0, "red"]], "bonds": [[0, 1, "", "zigzag"]]}'):  # fmt: skip
-        plain = convert.from_text("CC")
-        style.unpack(plain, bad)
-        assert looks(plain) == ([], [])
-
-
 # -- lining up -------------------------------------------------------------------------------------
 
 

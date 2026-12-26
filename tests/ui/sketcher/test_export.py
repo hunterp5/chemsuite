@@ -22,14 +22,15 @@ import json
 import math
 import re
 import zlib
+from dataclasses import replace
 from xml.etree import ElementTree as ET
 
 import pytest
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 
-from chemsuite.chem.sketch import edits, style
+from chemsuite.chem.sketch import edits, reaction, style
 from chemsuite.chem.sketch.convert import from_text, to_smiles
-from chemsuite.chem.sketch.model import Look, Order, Stereo
+from chemsuite.chem.sketch.model import ArrowKind, Look, Order, Sketch, Stereo
 from chemsuite.chem.sketch.style import ACS, STYLES, Style
 from chemsuite.ui.sketcher import SketcherDialog, clipboard, export, image_dialog, menus
 
@@ -327,6 +328,22 @@ def test_copy_and_paste_in_the_sketcher_keeps_colors_and_styles(dialog):
     assert {b.look for b in canvas.sketch.bonds.values()} == {Look.DASHED}
     note = QGuiApplication.clipboard().mimeData().data(clipboard.OWN_FORMAT).data()
     assert len(json.loads(note)["atoms"]) == 3
+
+
+def test_copy_and_paste_in_the_sketcher_keeps_a_reaction_as_drawn(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(reaction.from_text("CCO>>CC=O"))
+    ((rid, arrow),) = canvas.sketch.arrows.items()
+    failed = replace(arrow, kind=ArrowKind.FAILED)
+    canvas.edit("x", lambda ch: ch.set_arrow(rid, failed))
+    canvas.edit("x", lambda ch: ch.add_arrow(arrow.moved(0, -3)))  # not one reaction any more
+    canvas.edit("x", lambda ch: style.set_color(ch, ch.sketch.atoms, [], RED))
+    assert canvas.copy()
+    canvas.set_sketch(Sketch())
+    assert canvas.paste()
+    assert {a.color for a in canvas.sketch.atoms.values()} == {RED}
+    kinds = [a.kind for a in canvas.sketch.arrows.values()]
+    assert kinds == [ArrowKind.FAILED, ArrowKind.PLAIN]
 
 
 def test_align_is_offered_for_two_molecules_and_distribute_for_three(dialog):

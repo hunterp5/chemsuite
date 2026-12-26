@@ -25,10 +25,12 @@ from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 def _open(ctx: ToolContext):
     from chemsuite.ui.sketcher import SketcherDialog
 
-    dialog = SketcherDialog("", "Sketcher", ctx.parent, ok_text="Add to Table", keep_open=True)
+    dialog = SketcherDialog(
+        "", "Sketcher", ctx.parent, ok_text="Add to Table", keep_open=True, keeps_drawing=True
+    )
 
     def added() -> None:
-        if dialog.molblock and ctx.add_compound(dialog.molblock) is not None:
+        if dialog.molblock and ctx.add_compound(dialog.molblock, dialog.drawing) is not None:
             ctx.show_message("Added the drawing as a new row")
 
     dialog.submitted.connect(added)

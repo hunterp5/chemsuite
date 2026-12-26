@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QMimeData, QPointF
 from PySide6.QtGui import QGuiApplication, QImage
 
-from chemsuite.chem.sketch import chemdraw, convert, edits, losses, reaction, style
+from chemsuite.chem.sketch import chemdraw, convert, drawing_data, edits, losses, reaction
 from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.widgets.structure_clipboard import (
     CHEMDRAW_FORMAT,
@@ -60,6 +60,7 @@ def copy(canvas: SketchCanvas) -> bool:
     mime.setData(CHEMDRAW_FORMAT, written.cdx())
     if written.lost:
         canvas.notify(f"Copied. ChemDraw does not get: {', '.join(written.lost)}.")
+    mime.setData(OWN_FORMAT, drawing_data.write(part))
     if part.is_reaction:
         try:
             block = reaction.to_rxn_block(part)
@@ -70,11 +71,10 @@ def copy(canvas: SketchCanvas) -> bool:
         except (reaction.ReactionError, convert.SketchError):
             pass  # not one reaction (two arrows): copy the molecules alone
     if not part.atoms:
-        return False
+        QGuiApplication.clipboard().setMimeData(mime)
+        return True
     block = convert.to_molblock(part)
     mime.setData("chemical/x-mdl-molfile", block.encode())
-    if not part.arrows and not part.pluses:
-        mime.setData(OWN_FORMAT, style.pack(part))
     try:
         mime.setText(convert.to_smiles(part))
     except convert.SketchError:
@@ -113,16 +113,17 @@ def _incoming() -> tuple[Sketch | None, list[str]]:
     mime = QGuiApplication.clipboard().mimeData()
     if mime is None:
         return None, []
-    if not mime.hasFormat(OWN_FORMAT):
-        found = chemdraw_from_mime(mime)
-        if found is not None:
-            return found.sketch, found.lost
+    if mime.hasFormat(OWN_FORMAT):
+        try:
+            return drawing_data.read(mime.data(OWN_FORMAT).data()), []
+        except drawing_data.DrawingError:
+            pass  # another version's: read what other programs would
+    copied = chemdraw_from_mime(mime)
+    if copied is not None:
+        return copied.sketch, copied.lost
     text = structure_text_from_mime(mime)
     drawn = reaction.from_text(text) if reaction.looks_like_reaction(text) else None
-    found = drawn or convert.from_text(text)
-    if found is not None and mime.hasFormat(OWN_FORMAT):
-        style.unpack(found, mime.data(OWN_FORMAT).data())
-    return found, losses.of_text(text)
+    return drawn or convert.from_text(text), losses.of_text(text)
 
 
 def paste(canvas: SketchCanvas) -> bool:

@@ -221,6 +221,14 @@ The sketcher is original code that uses Ketcher (Apache-2.0) only as a reference
 rules. Never use MolManager's `iupac_*` modules. Every rule reused from MolManager needs a
 cited source and tests.
 
+**Where a drawing is kept** (decided by the user, 2026-12-26). A cell holds chemistry only. Its full
+drawing (colors, bond styles, layout, annotations) is saved beside it in the `.csd`, as JSON of the
+drawing model (`chem/sketch/drawing_data.py`), and is used only while it is still the cell's own
+structure. An edit that does not come from the sketcher drops it. What is not one compound or
+reaction, such as a multi-step scheme, is a CDXML file: the sketcher has no file format of its own.
+Annotations never go in a molfile, where other programs would drop or misread them, and the cell is
+not CDXML, so that no tool needs the CDXML reader to get a molecule.
+
 ### QSAR
 
 Auto QSAR/QSPR is chemsuite's own engine on numpy, scipy and scikit-learn
