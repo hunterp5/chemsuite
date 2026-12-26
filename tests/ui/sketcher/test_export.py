@@ -45,7 +45,7 @@ def dialog(qapp):
 
 
 def options(sizes: Style = ACS, **more) -> export.Options:
-    return export.Options(style=export.CUSTOM, sizes=sizes, **more)
+    return export.Options(style=export.CUSTOM, custom=sizes, **more)
 
 
 def picture(dialog, smiles_or_sketch, sizes: Style = ACS, **more) -> export.Picture:
@@ -152,6 +152,28 @@ def test_bold_bonds_wedges_and_double_bonds_measure_right(dialog, sizes):
     assert apart == pytest.approx(sizes.bond * sizes.spacing / 100, rel=2e-3)
 
 
+@pytest.mark.parametrize("sizes", [ACS, STYLES["RSC"], WIDE], ids=["acs", "rsc", "custom"])
+@pytest.mark.parametrize("wedge", [True, False], ids=["wedge", "even"])
+def test_hashes_are_as_far_apart_as_the_style_says_with_square_ends(dialog, sizes, wedge):
+    sketch = from_text("CC")
+    bid = min(sketch.bonds)
+    change = edits.Change(sketch, "x")
+    if wedge:
+        edits.click_bond(change, bid, Order.SINGLE, Stereo.HASH)
+    else:
+        style.set_look(change, [bid], Look.HASHED)
+    data = export.file_bytes(picture(dialog, sketch, sizes), "svg")
+    lines, _, _ = svg_strokes(data)
+    middles = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for _width, (a, b) in lines]
+    gaps = [math.dist(p, q) for p, q in zip(middles, middles[1:], strict=False)]
+    assert len(gaps) >= 3 and gaps == pytest.approx([sizes.hash] * len(gaps), rel=5e-3)
+    widest = 1.5 * sizes.bold if wedge else sizes.bold
+    assert max(map(length, lines)) == pytest.approx(widest, rel=5e-3)
+    drawn = [g for g in ET.fromstring(data).iter("{http://www.w3.org/2000/svg}g")
+             if g.find("{http://www.w3.org/2000/svg}polyline") is not None]  # fmt: skip
+    assert {g.get("stroke-linecap") for g in drawn} == {"butt"}
+
+
 def test_a_png_prints_at_its_size(dialog, tmp_path):
     shown = picture(dialog, "CCCC")
     path = tmp_path / "a.png"
@@ -212,6 +234,21 @@ def test_options_are_remembered_and_damaged_ones_are_not_used(dialog):
     for bad in ({"style": "Nature"}, {"style": "Custom", "bond": 0}, {"dpi": "many", "format": 3}):
         settings_hub().user.tool_options["sketcher-image"] = bad
         assert export.Options.load() == export.Options()
+
+
+def test_custom_sizes_outlive_an_export_in_a_journals_style(dialog, tmp_path):
+    dialog.canvas.set_sketch(from_text("CC"))
+    options(WIDE).save()
+    window = image_dialog.ImageDialog(dialog, dialog.canvas)
+    window.fields["bold"].setValue(0.5)  # thinner than the line: not worth remembering
+    window.style_box.setCurrentText("RSC")
+    window.path = str(tmp_path / "a.svg")
+    window.accept()
+    kept = export.Options.load()
+    assert (kept.style, kept.sizes, kept.custom) == ("RSC", STYLES["RSC"], WIDE)
+    again = image_dialog.ImageDialog(dialog, dialog.canvas)
+    again.style_box.setCurrentText(export.CUSTOM)
+    assert again.options().sizes == WIDE
 
 
 def test_the_dialog_exports_the_selection_in_the_chosen_style(dialog, tmp_path):

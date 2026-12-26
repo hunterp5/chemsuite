@@ -81,6 +81,7 @@ class Line:
     bond: int
     dashed: bool = False
     bold: bool = False
+    hash: bool = False  # one of the short lines across a hashed bond
 
 
 @dataclass(frozen=True)
@@ -554,12 +555,19 @@ def _wedge(tip: Point, end: Point, bid: int, width: float) -> Wedge:
 def _hashes(
     tip: Point, end: Point, bid: int, width: float, step: float, even: bool = False
 ) -> list[Line]:
-    """Hashes across a bond, widening from *tip* unless *even*."""
+    """Hashes across a bond, exactly *step* apart (closer only where three would not fit).
+    They widen from *tip* and the widest is at *end*; *even* ones are centered on the bond."""
     length = math.dist(tip, end)
-    count = max(3, int(length / step))
+    step = min(step, length / 3)
+    if even:
+        gaps = int(length / step + 1e-9)
+        first = (length - gaps * step) / 2
+    else:  # none so near the tip that it would be a dot
+        gaps = int(length / step - 0.5)
+        first = length - gaps * step
     lines = []
-    for i in range(1, count + 1):
-        t = i / count
+    for i in range(gaps + 1):
+        t = (first + i * step) / length
         center = (tip[0] + (end[0] - tip[0]) * t, tip[1] + (end[1] - tip[1]) * t)
         half = width / 2 * (1 if even else t)
         a, b = _offset(tip, end, half), _offset(tip, end, -half)
@@ -567,7 +575,10 @@ def _hashes(
         db = (b[0][0] - tip[0], b[0][1] - tip[1])
         lines.append(
             Line(
-                (center[0] + da[0], center[1] + da[1]), (center[0] + db[0], center[1] + db[1]), bid
+                (center[0] + da[0], center[1] + da[1]),
+                (center[0] + db[0], center[1] + db[1]),
+                bid,
+                hash=True,
             )
         )
     return lines

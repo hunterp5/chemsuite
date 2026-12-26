@@ -78,6 +78,7 @@ class ImageDialog(ToolDialog):
         self.part = clipboard.chosen(canvas)
         self.path = ""
         options = export.Options.load()
+        self.custom = options.custom  # the last sizes typed that can be drawn
 
         look = self.section("Style")
         self.preview = _Preview()
@@ -139,22 +140,26 @@ class ImageDialog(ToolDialog):
             box.blockSignals(False)
 
     def _style_chosen(self, name: str) -> None:
-        if name in STYLES:
-            self._show_sizes(STYLES[name])
+        self._show_sizes(STYLES.get(name, self.custom))
         self.refresh()
 
     def _size_typed(self) -> None:
         self.style_box.blockSignals(True)
         self.style_box.setCurrentText(export.CUSTOM)
         self.style_box.blockSignals(False)
+        typed = self._typed()
+        if not typed.problem():
+            self.custom = typed
         self.refresh()
+
+    def _typed(self) -> Style:
+        return Style(**{key: box.value() for key, box in self.fields.items()})
 
     def options(self) -> export.Options:
         name = self.style_box.currentText()
-        typed = Style(**{key: box.value() for key, box in self.fields.items()})
         return export.Options(
             style=name,
-            sizes=STYLES.get(name, typed),
+            custom=self._typed() if name == export.CUSTOM else self.custom,
             by_element=self.color_box.currentData(),
             format=self.format_box.currentData(),
             dpi=self.dpi_box.currentData(),

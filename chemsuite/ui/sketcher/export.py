@@ -53,11 +53,17 @@ class Options:
     """What the Export Image dialog last used; Copy as Image follows it too."""
 
     style: str = "ACS 1996"
-    sizes: Style = field(default_factory=lambda: ACS)
+    #: the user's own sizes, kept while a journal's style is in use
+    custom: Style = field(default_factory=lambda: ACS)
     by_element: bool = False  # atoms in their elements' colors rather than black
     format: str = "svg"
     dpi: int = 600
     transparent: bool = False
+
+    @property
+    def sizes(self) -> Style:
+        """What the picture is drawn with."""
+        return STYLES.get(self.style, self.custom)
 
     @classmethod
     def load(cls) -> Options:
@@ -68,14 +74,16 @@ class Options:
         sizes = {f.name: kept[f.name] for f in fields(Style)
                  if isinstance(kept.get(f.name), (int, float))}  # fmt: skip
         plain = cls()
-        name = kept.get("style")
-        style = STYLES.get(name) if name != CUSTOM else Style(**sizes)
-        if style is None or style.problem():
-            name, style = plain.style, plain.sizes
+        name, custom = kept.get("style"), Style(**sizes)
+        damaged = bool(custom.problem())
+        if damaged:
+            custom = plain.custom
+        if name not in STYLES and (name != CUSTOM or damaged):
+            name = plain.style
         kind, dpi = kept.get("format"), kept.get("dpi")
         return cls(
             style=name,
-            sizes=style,
+            custom=custom,
             by_element=kept.get("by_element") is True,
             format=kind if kind in FORMATS else plain.format,
             dpi=dpi if isinstance(dpi, int) and 72 <= dpi <= 2400 else plain.dpi,
@@ -85,8 +93,8 @@ class Options:
     def save(self) -> None:
         from chemsuite.ui.shell.settings_hub import settings_hub
 
-        values = {**asdict(self), **self.sizes.sizes()}
-        del values["sizes"]
+        values = {**asdict(self), **self.custom.sizes()}
+        del values["custom"]
         settings_hub().update_quietly(lambda s: s.tool_options.update({_MEMORY: values}))
 
 

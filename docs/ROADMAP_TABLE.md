@@ -117,9 +117,7 @@ and a command line, which needs each tool's work separated from its dialog — s
   checker, formula and mass, periodic table, user templates, reaction clean-up. **K6** — text,
   conditions, curved arrows, brackets, shapes, multi-step schemes — waits on the user for where
   annotations are saved. **K2 is built and not signed off**: nothing chemsuite writes has been
-  opened in a real ChemDraw yet (`samples/chemdraw-check`, on the PC). Two defects from K4: hashes
-  in pictures are spaced by whole gaps and have round ends, and exporting in a journal's style
-  forgets the Custom sizes. Later: HELM, R-group logic.
+  opened in a real ChemDraw yet (`samples/chemdraw-check`, on the PC). Later: HELM, R-group logic.
 - **Found, not fixed** (the current list is in `HANDOFF.md`): Select All after a column header stays
   in column mode; `scripts/screenshot.py` calls `window.edit_current_structure()`, which no longer
   exists; scrolling with ~50,000 scattered rows selected takes ~110 ms a page.

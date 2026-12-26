@@ -136,7 +136,8 @@ def draw(p: QPainter, page: Page) -> None:
     """Draw the scene: bonds, arrows, brackets, then the text over them."""
     scene = page.scene
     for line in scene.lines:
-        _stroke(p, page, line.a, line.b, _bond_color(page, line.bond), line.bold, line.dashed)
+        color = _bond_color(page, line.bond)
+        _stroke(p, page, line.a, line.b, color, line.bold, line.dashed, flat=line.hash)
     for wedge in scene.wedges:
         color = _bond_color(page, wedge.bond)
         corners = [page.at(wedge.tip), *map(page.at, wedge.base)]
@@ -190,9 +191,10 @@ def _stroke(
     color: QColor,
     bold: bool = False,
     dashed: bool = False,
+    flat: bool = False,
 ) -> None:
     pen = _pen(page, color, page.bold if bold else page.line)
-    if bold:
+    if bold or flat:
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
     if dashed and page.dash:
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
