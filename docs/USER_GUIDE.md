@@ -2586,7 +2586,9 @@ is no gap to add.
   - **Within:** only conformers this far above the ensemble's lowest force-field energy are
     relaxed (10 kcal/mol by default); the rest are left out of the ranked column and counted. An
     ensemble that carries no energies — an imported SD file of conformers — has **every**
-    conformer relaxed, and the message says so.
+    conformer relaxed, and the message says so. **Raise it when the ensemble is small enough to
+    relax whole**: CONFORGE's conformers are not relaxed, so their ΔE is partly atoms sitting too
+    close, and the conformer GFN2 likes best can start well above 10.
   - **Geometries:** **Relaxed** (the default) writes the GFN2 minima themselves, so each energy
     belongs to the geometry it is reported for. **As Generated** keeps the coordinates and
     changes only the order.
@@ -2599,7 +2601,7 @@ is no gap to add.
 - The ranked conformers carry their GFN2 energy, ΔE and Boltzmann population, and the
   [Browser](#browser)'s conformer list shows them with **GFN2-xTB** named in its header tooltips
   in place of the force field.
-- **Cost.** Each conformer is a relaxation of about a second and a half, several at a time, and
+- **Cost.** Each conformer is a relaxation of a few seconds, several at a time, and
   the energy window does not by itself bound how many there are — a rigid molecule has one
   conformer inside 10 kcal/mol and a floppy one can have fifty. **The button states the real
   total before anything starts** (*Rank 847 Conformers*). **Canceling** keeps the rows already

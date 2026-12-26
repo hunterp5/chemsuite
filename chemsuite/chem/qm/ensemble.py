@@ -192,16 +192,16 @@ def global_strain(local_kcal: float, own_minimum: float, ensemble_minimum: float
 
     *own_minimum* is where the geometry's own relaxation ended and *ensemble_minimum* the lowest
     the ensemble reached, both in Hartree. NaN in gives NaN out, which is how a row that has one
-    number and not the other is reported. Never negative: a geometry cannot relax below the best
-    minimum found, and a gap inside arithmetic's own noise is reported as zero, exactly as
-    :data:`.strain.NOISE_KCAL` does for the local number.
-    """
-    from .strain import NOISE_KCAL
+    number and not the other is reported.
 
+    **Never below the local strain.** An ensemble is a sample, and a pose sometimes relaxes into a
+    minimum lower than any conformer's (``docs/qm/x3-review.md`` counts how often). That minimum
+    is then the best one known, so there is no gap to add; taking the difference as it came would
+    credit the pose for what the generator missed.
+    """
     if math.isnan(local_kcal) or math.isnan(own_minimum) or math.isnan(ensemble_minimum):
         return math.nan
-    found = local_kcal + (own_minimum - ensemble_minimum) * run.HARTREE_KCAL
-    return found if found > NOISE_KCAL else max(0.0, found)
+    return local_kcal + max(0.0, (own_minimum - ensemble_minimum) * run.HARTREE_KCAL)
 
 
 @dataclass

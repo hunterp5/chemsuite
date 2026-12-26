@@ -265,6 +265,34 @@ def test_the_conformer_list_follows_the_view_both_ways(chem, qtbot) -> None:
     qtbot.waitUntil(lambda: panel.oid == 2 and not listing.isVisible(), timeout=5_000)
 
 
+def test_a_column_of_the_conformer_list_can_be_hidden_and_stays_hidden(
+    chem, qtbot, tmp_path
+) -> None:
+    from chemsuite.apps.table.browser.conformer_list import HEADERS
+    from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
+
+    _with_energies(chem)
+    panel = _open(chem, qtbot, 1)
+    listing = panel.conformers.list
+    energy = HEADERS.index("Energy (kcal/mol)")
+    assert not any(listing.isColumnHidden(at) for at in range(len(HEADERS)))  # all, at first
+    actions = {action.text(): action for action in listing.columns_menu().actions()}
+    assert list(actions) == list(HEADERS[1:]), "the number is what a line is known by"
+    actions["Energy (kcal/mol)"].trigger()
+    assert listing.isColumnHidden(energy)
+    path = tmp_path / "hidden.csd"
+    assert chem._save_to(path)
+    chem._install(Workspace(Table()))
+    chem.open_path(path)
+    qtbot.waitUntil(lambda: chem.workspace.path == path, timeout=10_000)
+    (reopened,) = [p for p in chem.panels if getattr(p, "tool_id", None) == "viewer"]
+    listing = reopened.conformers.list
+    assert [at for at in range(len(HEADERS)) if listing.isColumnHidden(at)] == [energy]
+    {a.text(): a for a in listing.columns_menu().actions()}["Energy (kcal/mol)"].trigger()
+    assert not listing.isColumnHidden(energy)
+
+
 def test_the_browser_s_own_quick_conformer_has_no_energies() -> None:
     from chemsuite.apps.table.browser.scene3d import make_3d
     from chemsuite.chem.conformers import energies

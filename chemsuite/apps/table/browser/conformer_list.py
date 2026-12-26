@@ -19,7 +19,8 @@ One line per conformer: its number, ΔE above the lowest, Boltzmann population a
 (:mod:`chemsuite.chem.conformers.energies`), and its statistical torsion strain
 (:mod:`chemsuite.chem.torsions`). It is linked to the 3D view both ways: picking a line
 shows that conformer, picking several overlays just those, and stepping through conformers
-moves the highlight. Sorting a column changes only the order of the lines.
+moves the highlight. Sorting a column changes only the order of the lines, and a right-click on
+the header hides or shows a column (a GFN2 total energy is a number few want to read).
 """
 
 from __future__ import annotations
@@ -27,12 +28,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from PySide6.QtCore import QItemSelectionModel, Qt, Signal
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QLabel,
+    QMenu,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -47,6 +49,8 @@ from chemsuite.chem.torsions.score import conformer_strains
 from chemsuite.ui.shell.metrics import splitter as make_splitter
 
 HEADERS = ("#", "ΔE (kcal/mol)", "Population (%)", "Energy (kcal/mol)", "Torsion Strain")
+#: the columns that can be hidden, as documents store them: every one but the number
+_KEYS = {"delta": 1, "population": 2, "energy": 3, "strain": 4}
 _POSITION = Qt.ItemDataRole.UserRole  # the conformer's position in the molecule (0 first)
 _VALUE = Qt.ItemDataRole.UserRole + 1  # the number a column sorts by
 
@@ -89,11 +93,36 @@ class ConformerList(QTableWidget):
         header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         header.setHighlightSections(False)
         header.setSortIndicator(0, Qt.SortOrder.AscendingOrder)  # as stored, lowest first
+        header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        header.customContextMenuRequested.connect(self._header_menu)
         self.verticalHeader().setDefaultSectionSize(self.fontMetrics().height() + 6)
         self.setMinimumHeight(4 * (self.fontMetrics().height() + 6))
         self._key: object = None
         self._filling = False
         self.itemSelectionChanged.connect(self._selection_changed)
+
+    def columns_menu(self) -> QMenu:
+        """Which columns are shown, each to tick or untick."""
+        menu = QMenu(self)
+        for column in _KEYS.values():
+            action = menu.addAction(HEADERS[column])
+            action.setCheckable(True)
+            action.setChecked(not self.isColumnHidden(column))
+            action.toggled.connect(lambda on, at=column: self.setColumnHidden(at, not on))
+        return menu
+
+    def _header_menu(self, position: QPoint) -> None:
+        menu = self.columns_menu()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.popup(self.horizontalHeader().mapToGlobal(position))
+
+    def hidden(self) -> list[str]:
+        """The columns hidden, by the names documents store."""
+        return [key for key, column in _KEYS.items() if self.isColumnHidden(column)]
+
+    def set_hidden(self, keys: list[str]) -> None:
+        for key, column in _KEYS.items():
+            self.setColumnHidden(column, key in keys)
 
     def has_energies(self) -> bool:
         return self.rowCount() > 0
@@ -232,9 +261,12 @@ class ConformerBar:
         self.next.setEnabled(stepping and conformer < total - 1)
 
     def state(self) -> dict:
-        return {"chosen": list(self.chosen), "energies": self.energies.isChecked()}
+        return {"chosen": list(self.chosen), "energies": self.energies.isChecked(),
+                "conformer_columns_hidden": self.list.hidden()}  # fmt: skip
 
     def set_state(self, state: dict) -> None:
         chosen = state.get("chosen")
         self.chosen = tuple(int(i) for i in chosen) if isinstance(chosen, list) else ()
         self.energies.setChecked(bool(state.get("energies", True)))
+        hidden = state.get("conformer_columns_hidden")
+        self.list.set_hidden(hidden if isinstance(hidden, list) else [])

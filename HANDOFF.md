@@ -28,8 +28,9 @@ Water** menu on that button — with the reaction check under it (`chem/qm/intac
 reacts most zwitterions and exits 0 with another molecule's energy. X0's gates were all rerun
 with it (no reported number moved; **gate 5 reworded with the user**). **X5a is measured and
 ships nothing** ([docs/qm/x5-review.md](docs/qm/x5-review.md)); X5b, protomer energies, is closed
-with it, so nothing of the layer is left to build. Neither X2 nor X3 is **measured in the app yet**
-(`docs/qm/x2-review.md` and `docs/qm/x3-review.md` are owed; see "Owed by hand").
+with it, so nothing of the layer is left to build. X2 and X3 are measured
+([docs/qm/x2-review.md](docs/qm/x2-review.md), [docs/qm/x3-review.md](docs/qm/x3-review.md)); what is left
+to look at by hand is under "Owed by hand".
 
 - **Built and green:** `chemsuite/chem/qm/` (the Qt-free driver, `config.py` and `batch.py`),
   `chemsuite/apps/viewer/commands/qm/` (the viewer's dialog and job), the Strain column in
@@ -140,26 +141,16 @@ with it, so nothing of the layer is left to build. Neither X2 nor X3 is **measur
   the clipboard, a cancel partway (the finished poses stay), and save/reopen. Then Settings ▸
   External: Test with no path, with one, and Download… while nothing is pinned (it must report
   "not published yet" and fetch nothing). Only the tests have seen these so far.
-- **Ligand Strain in the table (X2), and `docs/qm/x2-review.md` with it:** Generate Conformers on a
-  few rows, then Chemistry ▸ 3D ▸ Ligand Strain… — the column, the optional Moved/Settled columns,
-  the message's counts, a cancel partway (the finished rows stay), and the dialog's refusal with
-  xtb's path cleared. What the review has to measure: the seconds for ~20 rows against gate 2's
-  1.6 s a ligand, that **a hydrogen-less SD column gives the same strains as the same ligands with
-  hydrogens already on them** (the one thing X2 adds that no review has measured), and that the
-  table's number equals the viewer's for the same pose.
-- **Rank Conformers (X3), and `docs/qm/x3-review.md` with it:** Generate Conformers, then
-  Chemistry ▸ 3D ▸ Rank Conformers (GFN2)… with and without a Measure column — the ranked
-  order against the Browser's conformer list (its tooltips must now say GFN2-xTB), the button's
-  conformer count, a cancel partway, and save/reopen with the order and energies intact. What
-  the review has to measure: **how often GFN2 puts a different conformer first than MMFF94**
-  over ~30 LigBoundConf ligands (the number that says whether the tool earns its cost), the
-  seconds a conformer against gate 2's 1.6 s, what a 10 kcal/mol window actually selects on a
-  floppy ligand, and that global strain equals local plus the gap on real molecules.
-  **One thing to look at with your own eyes while you are there:** a GFN2 *total* energy in
-  kcal/mol is a large negative number, so the Browser's conformer list shows Energy as about
-  −26,355.4 where MMFF94 shows tens. ΔE and Population are unaffected and are what the column
-  is read for, and the number is true, so nothing was invented to hide it — but say if that
-  column should show ΔE from the global minimum instead on a GFN2 column.
+- **Ligand Strain in the table (X2):** measured ([docs/qm/x2-review.md](docs/qm/x2-review.md)) and run
+  offscreen with the real xtb. Left to look at: the optional Moved/Settled columns, a cancel by hand,
+  and the dialog's refusal with xtb's path cleared.
+- **Rank Conformers (X3):** measured ([docs/qm/x3-review.md](docs/qm/x3-review.md)) and run offscreen with
+  the real xtb. Left: look at the ranked column in the Browser (the tooltips must say GFN2-xTB; a
+  right-click on the list's header hides a column), and **time a conformer on an idle machine**.
+- **Rank Conformers' window drops the best conformer** (found 2026-12-26, not fixed): on 12 of 29 ligands
+  the default 10 kcal/mol loses GFN2's lowest, because CONFORGE's conformers are never relaxed and
+  their ΔE is mostly clashes. Proposed: clean up with MMFF94s before the window is applied, measured
+  first.
 - **Trajectory Analysis on 4UJ1:** Ligand Interactions, the Stability preset, PCA and DCCM, play PC1,
   two runs ticked, a count of waters near the ligand.
 - **System Builder:** each new box shape built, drawn and simulated for a few ps.

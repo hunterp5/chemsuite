@@ -190,6 +190,12 @@ def test_global_strain_of_the_best_conformer_is_its_local_strain() -> None:
     assert ensemble.global_strain(5.0, -42.0, -42.0) == pytest.approx(5.0)
 
 
+def test_a_pose_that_relaxes_below_the_ensemble_has_no_gap_to_add() -> None:
+    """The ensemble can miss the best minimum, and the pose can be the one that finds it. Its own
+    minimum is then the lowest known, so global strain is local strain and never less."""
+    assert ensemble.global_strain(5.0, -42.01, -42.0) == pytest.approx(5.0)
+
+
 def test_global_strain_is_never_negative_and_passes_nan_through() -> None:
     assert ensemble.global_strain(0.0, -42.000001, -42.0) == 0.0
     assert math.isnan(ensemble.global_strain(math.nan, -42.0, -42.0))

@@ -12,7 +12,8 @@ MMFF94, and **X4b is built**: **Scan with GFN2** on a picked bond in both torsio
 over the force field's own curve, and **X4c** scans it in ALPB water as well. **X5a-0 is
 built**: `chem/qm/tautomers.py` ranks a molecule's tautomers by GFN2 in water, with nothing a
 chemist can click. Owed by hand and holding nothing up: the PC's half
-of gate 4 and of X4a's scan, and the reviews for X2 and X3. **X5a is measured**
+of gate 4 and of X4a's scan, and a clean timing for X3 ([qm/x2-review.md](qm/x2-review.md),
+[qm/x3-review.md](qm/x3-review.md)). **X5a is measured**
 ([qm/x5-review.md](qm/x5-review.md)): RDKit's canonical tautomer beats it, so there is no tautomer
 column, and X5b was closed with it: nothing of the layer is left to build.
 
