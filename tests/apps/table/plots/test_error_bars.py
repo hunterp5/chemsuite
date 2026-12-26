@@ -163,7 +163,7 @@ def test_the_rows_shown_and_what_is_saved(panel) -> None:
     form, series = panel.controls.form, panel.controls.series
 
     def shown() -> list[bool]:
-        return [form.isRowVisible(w) for w in series.combos[1:]]
+        return [form.isRowVisible(w) for w in series.combos[1:4]]
 
     assert shown() == [True, False, False]
     panel.set_spec(error_bars="sd", replicates="ID")

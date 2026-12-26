@@ -21,13 +21,14 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from PySide6.QtWidgets import QComboBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QWidget
 
 from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.plotdata.replicates import ERROR_BARS
 from chemsuite.ui.widgets.flow_layout import compact
 
 from .columns_picker import ColumnsPicker
+from .scale_controls import side_by_side
 from .spec import BARRED, SEVERAL_Y, SHAPED
 
 SAME_X = "Same X"
@@ -45,10 +46,13 @@ class SeriesControls:
     error_bars: QComboBox
     error_column: QComboBox
     replicates: QComboBox
+    label: QComboBox  # the column naming the points
+    selected_only: QCheckBox
+    label_row: QWidget
 
     @property
     def combos(self) -> tuple[QComboBox, ...]:
-        return (self.shape, self.error_bars, self.error_column, self.replicates)
+        return (self.shape, self.error_bars, self.error_column, self.replicates, self.label)
 
     def several(self, kind: str) -> bool:
         """Whether more than one Y column is asked for."""
@@ -56,7 +60,7 @@ class SeriesControls:
 
     def rows(self, kind: str) -> tuple[QWidget, ...]:
         """The form rows *kind* shows."""
-        rows: tuple[QWidget, ...] = (self.shape,) if can_shape(kind) else ()
+        rows: tuple[QWidget, ...] = (self.shape, self.label_row) if can_shape(kind) else ()
         if kind not in BARRED:
             return rows
         rows += (self.more_y, self.right_y, self.error_bars)
@@ -115,5 +119,21 @@ def make_series_controls(numbers: Callable[[], list[str]], y: QComboBox) -> Seri
         "column, such as the compound's ID (X then has an error bar too). Points of different "
         "colors or shapes are never averaged together."
     )
-    compact(shape, error_column, replicates, chars=16)
-    return SeriesControls(more_y, right_y, shape, error_bars, error_column, replicates)
+    label, selected_only = QComboBox(), QCheckBox("Selected only")
+    label.setToolTip(
+        "Write this column's value beside each point that has room for it, the selected points "
+        "first; zoom in to see more"
+    )
+    selected_only.setToolTip("Label the selected points and no others")
+    compact(shape, error_column, replicates, label, chars=16)
+    return SeriesControls(
+        more_y,
+        right_y,
+        shape,
+        error_bars,
+        error_column,
+        replicates,
+        label,
+        selected_only,
+        side_by_side(label, selected_only),
+    )

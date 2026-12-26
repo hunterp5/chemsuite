@@ -511,6 +511,8 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "right_y": [],
         "right_label": "",
         "shape": None,
+        "label_column": None,
+        "labels_selected": False,
         "error_bars": None,
         "error_column": None,
         "replicates": None,

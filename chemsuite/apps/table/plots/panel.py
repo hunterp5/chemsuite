@@ -81,6 +81,7 @@ from .heatmap import HeatmapRenderer
 from .live_resize import LivePlotWidget
 from .log_axis import PlotAxis
 from .obspred import ObsPredRenderer
+from .point_labels import PointLabels
 from .radar import RadarRenderer
 from .references import ReferenceLines
 from .renderers import RENDERERS
@@ -248,6 +249,7 @@ class PlotPanel(ToolPanel):
 
         self.renderer = None
         self.references = ReferenceLines(self.plot)
+        self.labels = PointLabels(self.plot, self)
         self._rebuild_timer = QTimer(self)
         self._rebuild_timer.setSingleShot(True)
         self._rebuild_timer.setInterval(REBUILD_DELAY_MS)
@@ -331,6 +333,8 @@ class PlotPanel(ToolPanel):
         self._show_page(self.view3d if three else self._ensure_trellis() if split else None)
         if self.trellis is not None and not split:
             self.trellis.clear()
+        if split or three:
+            self.labels.clear()
         if split:
             if self.renderer is not None:
                 self.renderer.clear()
@@ -383,6 +387,7 @@ class PlotPanel(ToolPanel):
         self.plot.getAxis("left").setLogMode(spec.log_y)
         dress_axes(self.plot, spec)
         self.references.draw(spec, self.renderer)
+        self.labels.follow(self.table, spec, self.renderer)
         color = QColor(*ink().text)
         self.plot.setTitle(spec.plot_title or None, color=color, size=TITLE_SIZE)
         for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):
@@ -644,6 +649,7 @@ class PlotPanel(ToolPanel):
         drawn since."""
         plot_ink(self, self.controls.background.value())
         self._active().show_selection(oids)
+        self.labels.select(oids)
 
     # -- selecting ------------------------------------------------------------------------------
     def _select(self, oids: np.ndarray, modifiers) -> None:
@@ -743,6 +749,7 @@ class PlotPanel(ToolPanel):
                 spec.color,
                 spec.size,
                 spec.shape,
+                spec.label_column,
             )
             shown = [n for n in plotted if n and n in table]
         for name in options.columns:
@@ -830,6 +837,8 @@ class PlotPanel(ToolPanel):
 
     def _save(self, path: Path) -> None:
         cards = self.shown_cards()
+        for labels in [p.labels for p in self.trellis.panes] if self.is_split() else [self.labels]:
+            labels.place()  # they wait for a moment of quiet otherwise
         if self.is_3d() and self.view3d is not None:
             self.view3d.export(path.with_suffix(".png"), cards)
             return

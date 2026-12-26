@@ -85,6 +85,8 @@ class PlotSpec:
     color: str | None = None
     size: str | None = None
     shape: str | None = None  # a text column: a marker shape per value (a SHAPED kind)
+    label_column: str | None = None  # a column naming the points (a SHAPED kind)
+    labels_selected: bool = False  # only those of the selected rows
     error_bars: str | None = None  # scatter, line: a key of plotdata.replicates.ERROR_BARS
     error_column: str | None = None  # error bars "column": each row's own ± value
     replicates: str | None = None  # scatter error bars: rows sharing a value here (None: X)

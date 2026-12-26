@@ -45,6 +45,7 @@ from .dose import points_column
 from .legend import ColorScale, PlotLegend, Section
 from .live_resize import LiveView
 from .log_axis import PlotAxis
+from .point_labels import PointLabels
 from .references import ReferenceLines
 from .renderers import BoxRenderer, DensityRenderer, HistogramRenderer
 from .right_axis import RightAxis
@@ -124,6 +125,7 @@ class Pane:
     box: SelectViewBox
     header: Caption
     references: ReferenceLines
+    labels: PointLabels
     renderer: object | None = None
     facet: Facet = NOTHING
 
@@ -202,6 +204,7 @@ class Trellis(LiveView):
                 axis.setTextPen(pg.mkPen(colors.text))
             dress_axes(pane.plot, spec)
             pane.references.draw(spec, pane.renderer)
+            pane.labels.follow(table, spec, pane.renderer)
         self._shade()
         self._show_titles(spec)
         self._show_legend(spec)
@@ -229,6 +232,8 @@ class Trellis(LiveView):
                     pane.renderer.clear()
                 pane.renderer = renderer(pane.plot) if used else None
             pane.facet = found[i] if used else NOTHING
+            if not used:
+                pane.labels.clear()
             pane.plot.setVisible(used)
             pane.header.setVisible(used)
         self.panes = self._made[: len(found)]
@@ -248,7 +253,7 @@ class Trellis(LiveView):
         header.setCursor(Qt.CursorShape.PointingHandCursor)
         box.disableAutoRange()  # the panes are fitted together
         box.set_mode(self.mode)
-        pane = Pane(plot, box, header, ReferenceLines(plot))
+        pane = Pane(plot, box, header, ReferenceLines(plot), PointLabels(plot, self))
         self._connect(pane)
         return pane
 
@@ -485,6 +490,7 @@ class Trellis(LiveView):
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
         for pane in self.panes:
             pane.renderer.show_selection(selected)
+            pane.labels.select(selected)
         if self.spec.kind == DOSE and self._following:
             self.fit()  # its curves are drawn only now
 

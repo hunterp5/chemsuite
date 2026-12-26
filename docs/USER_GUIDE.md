@@ -1409,6 +1409,7 @@ takes Color, Shape, More Y and Right Y, Density also takes Bins).
 | Color | Number (gradient) or text (one color per category) | — | — |
 | Size | Number column | — | — |
 | Shape | Text column (a marker shape for each value) | — | — |
+| Labels | Number or text column, written beside the points | — | — |
 | Bins | — | Number of bins, or Auto | — |
 | Curve | — | Overlay a Normal or Log-normal fit | — |
 | Fit | A least-squares curve: Polynomial (pick its **Degree**; 1 is a straight line), Exponential, Logarithmic or Power. One per category when colored by text. **95% band** shades where the curve itself lies with 95% confidence; it says nothing of where a new point would fall | — | — |
@@ -1483,6 +1484,17 @@ Auto. These settings are saved with the plot.
 **Shape**, on Scatter, the MedChem plots, Line and Observed vs Predicted, gives the seven most
 frequent values of a text column a marker shape each. The other values share a hexagon, and blank
 cells are drawn as ×. A selected point keeps its shape.
+
+**Labels**, on Scatter, the MedChem plots, Line and Observed vs Predicted, writes a column's value,
+such as the compound's ID, beside the points.
+
+- A label never covers another label, a point or the legend. A point with no room beside it goes
+  without, and at most 300 are drawn: zoom in to see more. They are placed again a moment after you
+  pan, zoom, resize or select.
+- Selected points get their labels first, and while any are selected the other labels are fainter.
+  **Selected only** labels no others.
+- With **SD**, **SEM** or **95% CI** error bars, a mean is labeled when all its rows have the same
+  value in the column, and its replicates are not labeled.
 
 **Several Y columns**, on Scatter and Line:
 
@@ -2627,6 +2639,26 @@ away until one is drawn again.
   flexible one, since the rest of the molecule is relaxed at every angle. It is worked out once
   per conformer and bond, so picking that bond again is immediate while the same conformer is
   shown; stepping to another conformer or row scans afresh. The table is never changed.
+- **Scan with GFN2**, on the total strain's line while a bond is picked, works that same
+  profile out again with **GFN2-xTB** instead of MMFF94 and draws it solid over the force
+  field's, which stays as the faint dashed line. Point at the plot to read which curve is
+  which. The question is the same one and the circle is the same circle; what changes is the
+  method, and it changes the answer often enough to be worth asking: measured over thirty
+  drug-sized ligands the two curves sit about 4 kcal/mol apart and GFN2 puts the lowest point
+  more than 30° from MMFF94's on about half the bonds. A force field's torsion term is a
+  fitted parameter for a *kind* of bond, so a conjugation or hyperconjugation it has no
+  parameter for is missing from its curve; GFN2 works the barrier out from the electrons of
+  the molecule in front of it.
+
+  It costs what it costs: **about half a minute for a bond in a drug-sized molecule, and up to
+  about four minutes** for a big one, against a second or two for MMFF94. So it is asked for
+  one bond at a time rather than set as the pane's method, and it runs as a job in the queue —
+  the status bar counts its points, the Log lists it, and Cancel stops it, leaving the force
+  field's curve where it was. It is kept per conformer and bond, like the other, and dropped
+  on another conformer or row for the same reason: the geometry it was scanned on is gone.
+  The button is there only when xtb is set up (**Settings ▸ External**, where it can also be
+  downloaded) and goes once that bond has its curve. Gas phase, one thread, no solvent, as
+  every GFN2 number in chemsuite is, so a curve reads the same on either machine.
 - **What if:** drag across the histogram to turn the picked bond to the angle under the
   pointer. The structure turns as you drag, moving the smaller side of the bond, and its
   collar, grade and strain follow. The turned structure is a copy drawn in place of the row's;
@@ -3151,6 +3183,16 @@ aligned.
   angles the ligand itself can reach cheaply, against which angles crystals of that kind of bond
   actually show. Playing a trajectory regrades each frame, so the curve goes with it: pick the
   bond again on the frame you want.
+- **Scan with GFN2**, on the pane's top line while a bond is picked, works that profile out
+  again with **GFN2-xTB** instead of MMFF94 and draws it solid over the force field's, which
+  stays as the faint dashed line; point at the plot to read which is which. It is the same
+  question on the same circle with a different method, and the method changes the answer often
+  enough to be worth asking — see
+  [Torsions in the Browser](#torsions-in-the-browser) for what that was measured to be, and for
+  the rest of how it behaves. Here too it is **the ligand on its own**, lifted out of the
+  pocket: GFN2 does not make the number a strain in the site. About half a minute a bond and up
+  to about four minutes, run as a job in the queue that Cancel stops, leaving the force field's
+  curve where it was; the button is there only while xtb is set up (**Settings ▸ External**).
 - **Water bridges** need a water with a hydrogen bond to both the query and a partner that is not
   a water or an additive (2.5–3.5 Å each). Each bond must point the right way, judged as for hydrogen bonds below: a
   donor's hydrogen at a D–H···O angle of at least 100° where it has one, otherwise the donor's

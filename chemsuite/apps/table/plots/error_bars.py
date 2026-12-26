@@ -44,7 +44,7 @@ class ErrorBars:
         self._markers: list[ScatterItem] = []
         self._chosen: ScatterItem | None = None
         self._shapes = np.empty(0, dtype=object)
-        self._sizes = np.empty(0)
+        self.sizes = np.empty(0)  # of the means' markers
 
     def clear(self) -> None:
         for item in (*self._bars, *self._markers, self._chosen):
@@ -103,7 +103,7 @@ class ErrorBars:
         """A marker on each mean, larger than the replicates behind it."""
         self.means = means
         self._shapes = shapes
-        self._sizes = np.full(len(means.n), MEAN_SIZE) if sizes is None else sizes
+        self.sizes = np.full(len(means.n), MEAN_SIZE) if sizes is None else sizes
         palette = np.array([pg.mkBrush(*rgb) for rgb in colors], dtype=object)
         for shape in dict.fromkeys(shapes.tolist()):
             mask = shapes == shape
@@ -136,7 +136,7 @@ class ErrorBars:
         self._chosen.setData(
             x=means.x[whole],
             y=means.y[whole],
-            size=self._sizes[whole] + 2,
+            size=self.sizes[whole] + 2,
             symbol=self._shapes[whole],
         )
 
@@ -153,4 +153,4 @@ class ErrorBars:
         if i is None or means.n[i] < 2:
             return None  # a mean of one is that row's own point
         away = hypot((means.x[i] - x) / sx, (means.y[i] - y) / sy)
-        return i if away <= max(self._sizes[i] / 2, other) else None
+        return i if away <= max(self.sizes[i] / 2, other) else None

@@ -156,6 +156,8 @@ STATE_KEYS = (
     "row_labels",
     "bands",
     "shape",
+    "label_column",
+    "labels_selected",
     "error_bars",
     "error_column",
     "replicates",
@@ -256,6 +258,7 @@ class PlotControls(QObject):
             ("Color", self.color),
             ("Size", self.size),
             ("Shape", self.series.shape),
+            ("Labels", self.series.label_row),
             ("Error bars", self.series.error_bars),
             ("± column", self.series.error_column),
             ("Replicates", self.series.replicates),
@@ -342,6 +345,7 @@ class PlotControls(QObject):
         self.split.column.currentIndexChanged.connect(self._column_changed)  # its rows show
         self.split.panes.valueChanged.connect(self.changed)
         self.split.free_y.toggled.connect(self.changed)
+        self.series.selected_only.toggled.connect(self.changed)
         self.fits.changed.connect(self.changed)
         self.series.more_y.changed.connect(self._column_changed)  # Color hides
         self.series.right_y.changed.connect(self._column_changed)
@@ -481,6 +485,7 @@ class PlotControls(QObject):
             *self.series.combos,
             self.series.more_y,
             self.series.right_y,
+            self.series.selected_only,
             self.split.column,
             self.split.panes,
             self.split.free_y,
@@ -563,6 +568,8 @@ class PlotControls(QObject):
             row_labels=chosen(self.row_labels),
             bands=self.bands.isChecked(),
             shape=chosen(self.series.shape) if can_shape(kind) else None,
+            label_column=chosen(self.series.label) if can_shape(kind) else None,
+            labels_selected=self.series.selected_only.isChecked(),
             error_bars=errors,
             error_column=chosen(self.series.error_column) if errors == "column" else None,
             replicates=replicates,
@@ -646,6 +653,8 @@ class PlotControls(QObject):
             "row_labels": spec.row_labels,
             "bands": self.bands.isChecked(),
             "shape": chosen(self.series.shape),
+            "label_column": chosen(self.series.label),
+            "labels_selected": self.series.selected_only.isChecked(),
             "error_bars": self.series.error_bars.currentData(),
             "error_column": chosen(self.series.error_column),
             "replicates": self.series.replicates.currentData(),
@@ -667,6 +676,7 @@ class PlotControls(QObject):
             combos["edge_groups"], combos["row_labels"] = self.edge_groups, self.row_labels
             combos["split"], combos["shape"] = self.split.column, self.series.shape
             combos["error_column"] = self.series.error_column
+            combos["label_column"] = self.series.label
             pick = {"curve": self.curve, "aggregate": self.aggregate}
             pick["fit_model"], pick["error_bars"] = self.fit_model, self.series.error_bars
             pick["replicates"] = self.series.replicates
@@ -677,6 +687,7 @@ class PlotControls(QObject):
             pick["heat_cluster"], pick["heat_linkage"] = self.heat_cluster, self.heat_linkage
             pick["heat_scaling"] = self.heat_scaling
             checks = {"fit_band": self.fits.band}
+            checks["labels_selected"] = self.series.selected_only
             checks |= {"fit": self.fit, "errors": self.errors, "drop": self.drop}
             checks["log_x"], checks["log_y"] = self.log_x, self.log_y
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
@@ -780,6 +791,7 @@ class PlotControls(QObject):
             self.row_labels: [NONE, *texts],
             self.split.column: [NONE, *texts],
             self.series.shape: [NONE, *texts],
+            self.series.label: [NONE, *groupable],
             self.series.error_column: [NONE, *numbers],
         }
         self.series.fill_replicates(texts)

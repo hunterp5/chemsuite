@@ -132,6 +132,11 @@ class ScatterRenderer:
         self.whole: np.ndarray | None = None
 
     @property
+    def legend(self) -> PlotLegend | None:
+        """The legend drawn in the plot's corner, if any."""
+        return self._legend
+
+    @property
     def sections(self) -> list[Section]:
         """What a legend says of the colors and sizes drawn."""
         return self._legend_sections
