@@ -224,6 +224,85 @@ the real binary**: the engine was stood in for, as every test of it is. That run
 PC together with G3's `--flex` and multi-ligand runs (`HANDOFF.md`). `dock_dialog.py` is at 943
 lines of a 1,000-line budget; G5 should split it rather than raise the budget.
 
+## G5a, built 2026-12-25 — covalent docking, measured nowhere yet
+
+**Built on this Mac, where gnina does not run: every number below is still owed.** What is
+here is the Qt-free covalent run (`dock/gnina.py`) and the bench that drives it
+(`scripts/review/gnina_bench.py covalent`); nothing in the app can ask for it, which is G5b.
+
+### The options, from primary sources
+
+Read from gnina's README at the `v1.3` tag and its source — `gninasrc/lib/covinfo.{h,cpp}`,
+`molgetter.cpp`, `main.cpp`, `result_info.cpp` — and from McNutt, Li, Meli, Aggarwal & Koes,
+"GNINA 1.3: the next increment in molecular docking with deep learning", *J. Cheminform.*
+**17**, 28 (2025), doi:10.1186/s13321-025-00973-x. **Not** re-read from this build's own
+`--help`; `samples/dock/gnina-help.txt` on the PC is the check still owed.
+
+| Option | Value | Default |
+|---|---|---|
+| `--covalent_rec_atom` | `chain:resnum[icode]:atom_name`, `chain:resnum:resname:atom_name`, or `x,y,z` | — (the master switch: every other covalent flag is ignored without it) |
+| `--covalent_lig_atom_pattern` | SMARTS; the **first atom of the match** is the one that bonds | — |
+| `--covalent_lig_atom_position` | `x,y,z`; otherwise OpenBabel's `GetNewBondVector` places the ligand | optional |
+| `--covalent_fix_lig_atom_position` | flag; pins that atom instead of only starting from it | off |
+| `--covalent_bond_order` | 1, 2 or 3 | 1 |
+| `--covalent_optimize_lig` | flag; UFF over the merged residue and ligand | off |
+
+**What gnina does with them.** The named atom's whole residue is cut out of the rigid
+receptor and its atoms widen the search box; a hydrogen comes off each attachment atom; the
+ligand is moved so its matched atom sits at bonding distance; residue and ligand are then
+**merged and docked as one flexible residue** — torsions are searched, the ligand is never
+moved as a body. The attached side chain itself stays rigid unless it is also named to
+`--flexres`/`--flexdist`. What is written to `--out` is the **ligand alone**, with the usual SD
+tags.
+
+### The four facts that shaped the code
+
+- **`--flex` is a hard error** with covalent docking ("Cannot mix -flex option with covalent
+  docking"), and `_gnina` sends `--flex` for any receptor with flexible side chains. A covalent
+  run with one is refused by name — "Gnina cannot dock covalently with flexible side chains" —
+  rather than quietly docking a rigid receptor. `--flexres`/`--flexdist`, which gnina does
+  allow, is G5b's business at the earliest; nothing drives it today.
+- **The network is out of its domain.** Gnina warns "CNN scoring not yet calibrated for
+  covalent docking. Recommend running with `--cnn_scoring none`", and the paper says it was
+  trained on no covalent complexes and that Vina scoring does better here. The engine does not
+  override what it is asked for; the bench measures `rescore` against `none` so that G5b's
+  default rests on a number.
+- **A ligand matching no pattern is skipped and gnina exits 0**, writing nothing — which would
+  reach the chemist as "Gnina wrote no poses". `dock_one` matches the SMARTS with RDKit first
+  and refuses by name, before a process is started.
+- **The receptor is read through OpenBabel** once covalent flags are present, not by gnina's
+  fast PDBQT path. Whether Meeko's PDBQT keeps its chains, residue numbers and atom names
+  through that reader is **the risk this gate exists to settle** (C1). If it does not, the
+  fallback is handing gnina a PDB receptor for covalent runs.
+
+### The gates, all open, owed on the PC
+
+`python scripts/review/gnina_bench.py covalent samples/dock/out [--position] [--optimize-lig]`.
+It reuses the same fixture every other gate used — the EGFR pocket of 5GNK, prepared as the
+tests prepare it — and reads the covalent bond **out of the crystal itself**: the structure's
+own `struct_conn` link is `A/CYS 797/SG — A/80U 1001/CAO`, which gives `--covalent_rec_atom
+A:797:SG` and the ligand atom, so no gate can be measured against the wrong atom. The warhead
+SMARTS is grown from that atom's surroundings until it matches **one** atom of 80U and is
+rooted there (`[$(C=CC)]` as deposited).
+
+**80U is cut out of the crystal as the unreacted acrylamide**, not as the adduct: gnina applies
+no reaction chemistry and wants the bound form with a hydrogen where the receptor will bond, so
+the bench runs **both** forms — "deposited" and "adduct", the C=C reduced to C–C
+(`[$(CCC(N)=O)]`, three hydrogens on the attachment carbon). Which form a chemist must supply
+is C2's to answer, and it decides what G5b asks of them.
+
+- **C1** — the run starts at all: the Meeko PDBQT survives OpenBabel's reader and `A:797:SG` is
+  found.
+- **C2** — where the pose lands: RMSD against the crystal pose, per ligand form, against
+  gate 1's **0.66 Å** non-covalent redocking of the same ligand. Under 2 Å is the line.
+- **C3** — what comes back: poses written, heavy atoms out against heavy atoms in (the output
+  should be the ligand alone), whether RDKit reads them without complaint, which SD tags.
+- **C4** — what it costs, against the non-covalent **70.2 s**, and `--cnn_scoring rescore`
+  against `none`.
+
+`tests/apps/viewer/dock/test_gnina.py` (30) stands gnina in for itself as always: the flags and
+their spelling, both refusals, and that an ordinary run's command is unchanged.
+
 ## Notes for G1
 
 - **The ligand goes in as SDF and comes back as SDF.** Gnina writes the scores as the SD tags

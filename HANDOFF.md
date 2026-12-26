@@ -161,8 +161,10 @@ energies — is what is left of the layer.** Neither X2 nor X3 is **measured in 
   entry in the Log, a cancel partway (MMFF94's curve must stay and the button come back), and
   one let finish: the two curves together and the tooltip naming which is which. Then the same
   on a docked ligand in the viewer's pane. Then clear xtb's path in Settings ▸ External and
-  check the button is gone rather than offered and failing. Nothing of this has been seen in a
-  real window yet — the tests drive both panes against a stand-in.
+  check the button is gone rather than offered and failing. The button is a menu since X4c: scan
+  a charged or hydrogen-bonding ligand's bond In Gas Phase and In Water, and look at the two
+  curves together (water solid, gas dashed) and at the button going after both. Nothing of this
+  has been seen in a real window yet — the tests drive both panes against a stand-in.
 - **Surfaces pane** and **Open Recent** in the viewer: not tried yet. With the exact surface
   (2026-12-23), before/after screenshots of a pocket and a whole protein, in both themes, are owed:
   the shape is the same and the shading is not.
@@ -228,6 +230,16 @@ energies — is what is left of the layer.** Neither X2 nor X3 is **measured in 
   from the dialog, with a flexible side chain, and check the **CNNscore**/**CNNaffinity** columns
   in the Poses panel, the pose order the network gives, and a gnina **Rescore Poses…** of the poses
   Vina found.
+- **Owed on the PC:** **gnina's covalent gates C1 to C4** (G5a, 2026-12-25,
+  [docs/dock/g0-review.md](docs/dock/g0-review.md)). `python scripts/review/gnina_bench.py
+  covalent samples/dock/out`, then again with `--position` and with `--optimize-lig`. It reads
+  the covalent bond out of the crystal itself (`A/CYS 797/SG — A/80U 1001/CAO`) and runs 80U
+  both as deposited (the unreacted acrylamide) and as the adduct. **C1 is the one that matters
+  first:** covalent flags make gnina read the receptor through OpenBabel rather than its fast
+  PDBQT path, and whether Meeko's PDBQT keeps its chains, residue numbers and atom names
+  through that reader decides whether the app can go on handing both engines the same file. If
+  it cannot, a PDB receptor for covalent runs is the fallback and G5b has to carry it. Nothing
+  in the app can ask for a covalent run yet; the bench is the only way to start one.
 - **Owed on the PC:** **P0-d for the pocket finder** (`docs/pockets/p0-review.md`): the 48
   structures searched twice over give identical centers, volumes and lining atoms on the Mac, but
   the gate is machine to machine and the Monte Carlo volume is seeded while the tessellation is

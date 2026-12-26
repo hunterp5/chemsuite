@@ -38,8 +38,17 @@ what gate 3's 70.2 s was measured at, and one ligand at a time leaves the rest o
 whether that ligand's search should have more threads is unmeasured. Nothing of gnina has run from
 the dialog against the real binary: that is owed on the PC, with G3's `--flex` and library runs.
 
-- **G5**: covalent docking, which Vina 1.2.x cannot do at all and gnina 1.3 can
-  (`--covalent_*`). `dock_dialog.py` is at 943 lines of a 1,000-line budget, so G5 splits it.
+- **G5a (2026-12-25)**: covalent docking in the engine — `gnina.Covalent` drives
+  `--covalent_rec_atom`, `--covalent_lig_atom_pattern`, the bond order, the seeded or pinned
+  bonding atom and the UFF relaxation, refusing by name what gnina refuses (flexible side
+  chains) or passes over silently (a ligand with no warhead). `gnina_bench.py covalent` reads
+  the bond out of the crystal and runs 80U both as deposited and as the adduct. **Its four
+  gates are open and owed on the PC**, C1 above all: covalent flags make gnina read the
+  receptor through OpenBabel, not its PDBQT path.
+- **G5b**: the dialog — the receptor atom in a field holding the workbench's own label
+  (`A/CYS 797/SG`), filled by a Selection button; the warhead as named patterns beside a typed
+  one; and what C2 decides about the form a ligand must be supplied in. `dock_dialog.py` is at
+  943 lines of a 1,000-line budget, so G5b splits it.
 - **Pocket detection and druggability** ([POCKET_PLAN.md](POCKET_PLAN.md),
   [pockets/p0-review.md](pockets/p0-review.md)): the Qt-free engine is built and measured
   (P0, 2026-12-23, the second clustering pass 2026-12-24) and it is **in the app** since P1
@@ -202,7 +211,8 @@ layer is X5 ([QM_PLAN.md](QM_PLAN.md)).
   draws it solid over MMFF94's, which stays faint and dashed — the two disagree on about half
   the bonds, which is the reason to offer both. MMFF94 stays the default and stays automatic;
   GFN2 is asked for one bond at a time and runs as a queued, counted, cancellable job, since a
-  bond is 24 s at the median and up to nearly four minutes. What is left of the layer: tautomer
+  bond is 24 s at the median and up to nearly four minutes. Its menu also offers the scan in
+  implicit water (X4c, the same day). What is left of the layer: tautomer
   energies (X5).
 - Strain answers what nothing in the app answers today — whether a docked pose is physically
   reasonable or has been bent into the site — which is why it comes before the other two payoffs.

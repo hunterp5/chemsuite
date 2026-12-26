@@ -23,6 +23,7 @@ in ``docs/dock/g0-review.md``.
 
 from __future__ import annotations
 
+import dataclasses
 import subprocess
 from pathlib import Path
 
@@ -276,3 +277,154 @@ def test_what_gnina_printed_is_what_the_error_says(monkeypatch, pocket) -> None:
             pocket.box,
             program=gnina.Program("/usr/local/bin/gnina"),
         )
+
+
+# -- covalent docking (G5a) ---------------------------------------------------------------------
+#: 80U's own warhead: the acrylamide carbon the crystal bonds to Cys797's SG
+WARHEAD = "[$(C=CC)]"
+COVALENT = gnina.Covalent("A:797:SG", WARHEAD)
+
+
+def test_a_covalent_run_names_the_atom_the_pattern_and_the_bond_order(monkeypatch, pocket) -> None:
+    seen = _watched(monkeypatch, [(-11.0, 0.9, 8.0)])
+    gnina.dock_one(
+        pocket.receptor,
+        pocket.mol,
+        pocket.box,
+        gnina.Options(cnn_scoring=gnina.NO_CNN, covalent=COVALENT),
+        program=gnina.Program("/usr/local/bin/gnina"),
+    )
+    assert "--covalent_rec_atom=A:797:SG" in seen[0]
+    assert f"--covalent_lig_atom_pattern={WARHEAD}" in seen[0]
+    assert "--covalent_bond_order=1" in seen[0]
+    # the optional ones are sent only when they are asked for
+    assert not any(a.startswith("--covalent_lig_atom_position") for a in seen[0])
+    assert "--covalent_fix_lig_atom_position" not in seen[0]
+    assert "--covalent_optimize_lig" not in seen[0]
+
+
+def test_an_ordinary_run_sends_no_covalent_flag(monkeypatch, pocket) -> None:
+    seen = _watched(monkeypatch, [(-9.0, 0.5, 6.0)])
+    gnina.dock_one(
+        pocket.receptor, pocket.mol, pocket.box, program=gnina.Program("/usr/local/bin/gnina")
+    )
+    assert not any(argument.startswith("--covalent") for argument in seen[0])
+
+
+def test_the_bonding_atom_can_be_seeded_and_pinned(monkeypatch, pocket) -> None:
+    """A position only starts the ligand off; pinning it holds the atom there."""
+    seen = _watched(monkeypatch, [(-11.0, 0.9, 8.0)])
+    program = gnina.Program("/usr/local/bin/gnina")
+    seeded = gnina.Covalent("A:797:SG", WARHEAD, position=(24.22, 6.91, 34.87))
+    options = gnina.Options(cnn_scoring=gnina.NO_CNN, covalent=seeded)
+    gnina.dock_one(pocket.receptor, pocket.mol, pocket.box, options, program=program)
+    assert "--covalent_lig_atom_position=24.22,6.91,34.87" in seen[0]
+    assert "--covalent_fix_lig_atom_position" not in seen[0]
+
+    pinned = gnina.Options(
+        cnn_scoring=gnina.NO_CNN, covalent=dataclasses.replace(seeded, fix_position=True)
+    )
+    gnina.dock_one(pocket.receptor, pocket.mol, pocket.box, pinned, program=program)
+    assert "--covalent_fix_lig_atom_position" in seen[1]
+    # gnina ignores the flag without a position, so it is never sent alone
+    loose = gnina.Options(
+        cnn_scoring=gnina.NO_CNN, covalent=gnina.Covalent("A:797:SG", WARHEAD, fix_position=True)
+    )
+    gnina.dock_one(pocket.receptor, pocket.mol, pocket.box, loose, program=program)
+    assert "--covalent_fix_lig_atom_position" not in seen[2]
+
+
+def test_relaxing_the_covalent_complex_is_asked_for_or_not_done(monkeypatch, pocket) -> None:
+    """UFF over the merged residue and ligand changes the ligand's own bond lengths and
+    angles, so it is never on by itself."""
+    seen = _watched(monkeypatch, [(-11.0, 0.9, 8.0)])
+    options = gnina.Options(
+        cnn_scoring=gnina.NO_CNN,
+        covalent=dataclasses.replace(COVALENT, optimize_ligand=True),
+    )
+    gnina.dock_one(
+        pocket.receptor,
+        pocket.mol,
+        pocket.box,
+        options,
+        program=gnina.Program("/usr/local/bin/gnina"),
+    )
+    assert "--covalent_optimize_lig" in seen[0]
+
+
+def test_a_covalent_pose_is_scored_where_it_stands(monkeypatch, pocket) -> None:
+    """Under ``--score_only`` gnina bonds the ligand where it already is, so the covalent
+    flags go with it."""
+    seen = _watched(monkeypatch, [(-10.2, 0.8, 7.7)])
+    gnina.score_only(
+        pocket.receptor,
+        pocket.mol,
+        options=gnina.Options(cnn_scoring=gnina.NO_CNN, covalent=COVALENT),
+        program=gnina.Program("/usr/local/bin/gnina"),
+    )
+    assert "--score_only" in seen[0] and "--covalent_rec_atom=A:797:SG" in seen[0]
+
+
+def test_a_covalent_run_refuses_flexible_side_chains(monkeypatch, pocket) -> None:
+    """Gnina itself cannot mix ``--flex`` with covalent docking: it makes the bonded residue
+    flexible. Refused by name rather than by quietly docking a rigid receptor."""
+    _watched(monkeypatch, [(-11.0, 0.9, 8.0)])
+    flexible = dataclasses.replace(pocket.receptor, flexible="ATOM      1  N   MET A 790\n")
+    with pytest.raises(gnina.GninaError, match="flexible side chains"):
+        gnina.dock_one(
+            flexible,
+            pocket.mol,
+            pocket.box,
+            gnina.Options(cnn_scoring=gnina.NO_CNN, covalent=COVALENT),
+            program=gnina.Program("/usr/local/bin/gnina"),
+        )
+
+
+def test_an_ordinary_run_still_docks_with_flexible_side_chains(monkeypatch, pocket) -> None:
+    """The refusal above is the covalent one's alone: gnina's own ``--flex`` is untouched."""
+    seen = _watched(monkeypatch, [(-9.3, 0.6, 6.4)])
+    flexible = dataclasses.replace(pocket.receptor, flexible="ATOM      1  N   MET A 790\n")
+    gnina.dock_one(flexible, pocket.mol, pocket.box, program=gnina.Program("/usr/local/bin/gnina"))
+    assert any(argument.startswith("--flex=") for argument in seen[0])
+
+
+def test_a_ligand_without_the_warhead_is_refused_before_gnina_starts(monkeypatch, pocket) -> None:
+    """Gnina skips such a ligand, writes nothing and exits happily, which would reach the
+    chemist as "wrote no poses" with no hint of why."""
+    seen = _watched(monkeypatch, [(-11.0, 0.9, 8.0)])
+    with pytest.raises(gnina.GninaError, match="warhead pattern"):
+        gnina.dock_one(
+            pocket.receptor,
+            _mol(),  # ethanol: no acrylamide anywhere in it
+            pocket.box,
+            gnina.Options(cnn_scoring=gnina.NO_CNN, covalent=COVALENT),
+            program=gnina.Program("/usr/local/bin/gnina"),
+        )
+    assert not seen  # nothing was launched
+
+
+def test_a_receptor_atom_gnina_could_not_read_is_refused() -> None:
+    mol = _mol()
+    for bad, says in (
+        ("", "needs the receptor atom"),
+        ("Cys797", "not a receptor atom"),
+        ("AB:797:SG", "one-letter chain"),  # gnina takes a single character and nothing more
+    ):
+        with pytest.raises(gnina.GninaError, match=says):
+            gnina.dock_one(None, mol, None, gnina.Options(covalent=gnina.Covalent(bad, "[C]")))
+    # the coordinates gnina also takes are not a chain and are let through to the program
+    with pytest.raises(gnina.GninaError, match="No gnina program is configured"):
+        gnina.dock_one(
+            None, mol, None, gnina.Options(covalent=gnina.Covalent("1.0,2.0,3.0", "[C]"))
+        )
+
+
+def test_a_warhead_that_is_not_a_pattern_is_refused() -> None:
+    mol = _mol()
+    for covalent, says in (
+        (gnina.Covalent("A:797:SG", ""), "needs a SMARTS"),
+        (gnina.Covalent("A:797:SG", "not a pattern"), "not a SMARTS"),
+        (gnina.Covalent("A:797:SG", "[C]", bond_order=0), "order 0"),
+    ):
+        with pytest.raises(gnina.GninaError, match=says):
+            gnina.dock_one(None, mol, None, gnina.Options(covalent=covalent))

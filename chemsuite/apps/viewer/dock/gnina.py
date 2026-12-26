@@ -31,6 +31,11 @@ engines be compared; the ligand goes in as SDF and the poses come back as SDF, s
 bond orders are kept and nothing is read back through Meeko. Each pose carries gnina's three
 numbers: ``CNNscore`` and ``CNNaffinity`` (higher is better) and ``minimizedAffinity``, a Vina
 score (lower is better), which is the :attr:`~.vina.Pose.affinity` every engine reports.
+
+Gnina also docks a ligand that **bonds to the receptor**, which Vina 1.2.x cannot do at all
+(:class:`Covalent`): the chemist names the receptor atom and a SMARTS for the ligand atom that
+bonds to it, and gnina searches the merged residue-and-ligand's torsions. The network is out of
+its domain there — gnina itself recommends ``--cnn_scoring none`` for a covalent run.
 """
 
 from __future__ import annotations
@@ -67,6 +72,12 @@ CNN_SCORE_TAG, CNN_AFFINITY_TAG, AFFINITY_TAG = "CNNscore", "CNNaffinity", "mini
 #: GPU and 92 s without one, so this is generous on purpose.
 TIMEOUT_S = 1800
 _VERSION = re.compile(r"gnina\s+v?(\S+)")
+#: ``--covalent_rec_atom`` takes ``chain:resnum[icode]:atom_name`` (a residue name may sit
+#: before the atom name), or three coordinates. Gnina's own parser takes a **one-character
+#: chain** and nothing wider, so a label it would refuse is refused here instead.
+_REC_ATOM = re.compile(r"^(?P<chain>[^:]+):-?\d+\w?:[^:]+(?::[^:]+)?$")
+#: what a covalent bond may be worth (``--covalent_bond_order``)
+BOND_ORDERS = (1, 2, 3)
 
 
 class GninaError(Exception):
@@ -121,6 +132,48 @@ def _quote(value: str) -> str:
 
 
 @dataclass(frozen=True)
+class Covalent:
+    """Docking a ligand that bonds to the receptor (gnina's ``--covalent_*``).
+
+    Gnina cuts the named atom's **whole residue** out of the rigid receptor, takes a hydrogen
+    off each attachment atom, moves the ligand so its matched atom sits at bonding distance,
+    and then docks residue and ligand **merged, as one flexible residue**: torsions are
+    searched, the ligand is not moved as a body. The pose written back is the ligand alone.
+    The ligand must already be in its **bound form** — gnina applies no reaction chemistry,
+    so a warhead's leaving group is the chemist's to remove (``docs/dock/g0-review.md``).
+
+    *rec_atom* is ``chain:resnum:atom_name`` (``A:797:SG``), a residue name may sit before the
+    atom name, or three coordinates. *pattern* is a SMARTS whose **first atom** is the one that
+    bonds. *position* seeds that atom's place, and *fix_position* pins it there rather than
+    only starting from it. *optimize_ligand* runs UFF over the merged construct and so
+    **changes the ligand's bond lengths and angles**, which is why it is off.
+    """
+
+    rec_atom: str
+    pattern: str
+    position: tuple[float, float, float] | None = None
+    fix_position: bool = False
+    bond_order: int = 1
+    optimize_ligand: bool = False
+
+    def arguments(self) -> list[str]:
+        """These settings as gnina's own flags."""
+        found = [
+            f"--covalent_rec_atom={self.rec_atom}",
+            f"--covalent_lig_atom_pattern={self.pattern}",
+            f"--covalent_bond_order={self.bond_order}",
+        ]
+        if self.position is not None:
+            x, y, z = self.position
+            found.append(f"--covalent_lig_atom_position={x},{y},{z}")
+            if self.fix_position:
+                found.append("--covalent_fix_lig_atom_position")
+        if self.optimize_ligand:
+            found.append("--covalent_optimize_lig")
+        return found
+
+
+@dataclass(frozen=True)
 class Options:
     """What to ask of gnina. The search settings are Vina's, which gnina inherits."""
 
@@ -136,6 +189,10 @@ class Options:
     #: (``docs/dock/g0-review.md`` gate 3)
     gpu: bool = True
     device: int = 0
+    #: the ligand bonds to the receptor (:class:`Covalent`); None for an ordinary run. **The
+    #: network is out of its domain here**: gnina warns that CNN scoring is not calibrated for
+    #: covalent docking, so :data:`NO_CNN` is what such a run should ask for.
+    covalent: Covalent | None = None
 
 
 def version(program: Program, cancel: CancelToken | None = None) -> str:
@@ -173,7 +230,9 @@ def dock_one(
     settings = _checked(options)
     if program is None:
         raise GninaError("No gnina program is configured.")
+    _warhead(mol, settings.covalent)
     arguments = [
+        *(settings.covalent.arguments() if settings.covalent is not None else []),
         *box.arguments(),
         f"--cnn_scoring={settings.cnn_scoring}",
         f"--pose_sort_order={settings.pose_sort_order}",
@@ -203,7 +262,14 @@ def score_only(
     settings = _checked(options)
     if program is None:
         raise GninaError("No gnina program is configured.")
-    arguments = ["--score_only", f"--cnn_scoring={settings.cnn_scoring}"]
+    _warhead(mol, settings.covalent)
+    # under ``--score_only`` gnina bonds the ligand where it already stands and tries one
+    # orientation, so a covalent pose is scored where the chemist put it
+    arguments = [
+        *(settings.covalent.arguments() if settings.covalent is not None else []),
+        "--score_only",
+        f"--cnn_scoring={settings.cnn_scoring}",
+    ]
     poses = _gnina(program, receptor, mol, arguments, settings, cancel, files)
     if not poses:
         raise GninaError("Gnina reported no score for this pose.")
@@ -216,7 +282,56 @@ def _checked(options: Options | None) -> Options:
         raise GninaError(f"Unknown CNN scoring {settings.cnn_scoring!r}.")
     if settings.pose_sort_order not in SORT_ORDERS:
         raise GninaError(f"Unknown pose order {settings.pose_sort_order!r}.")
+    if settings.covalent is not None:
+        _checked_covalent(settings.covalent)
     return settings
+
+
+def _checked_covalent(covalent: Covalent) -> None:
+    """Refuse a covalent run gnina would refuse — by name, and before a process is started."""
+    if not covalent.rec_atom.strip():
+        raise GninaError("Covalent docking needs the receptor atom the ligand bonds to.")
+    if not covalent.pattern.strip():
+        raise GninaError("Covalent docking needs a SMARTS for the ligand atom that bonds.")
+    if covalent.bond_order not in BOND_ORDERS:
+        raise GninaError(f"A covalent bond cannot be of order {covalent.bond_order}.")
+    if Chem.MolFromSmarts(covalent.pattern) is None:
+        raise GninaError(f"{covalent.pattern!r} is not a SMARTS pattern.")
+    found = _REC_ATOM.match(covalent.rec_atom.strip())
+    if found is None:
+        if _coordinates(covalent.rec_atom) is None:
+            raise GninaError(
+                f"{covalent.rec_atom!r} is not a receptor atom: name it chain:resnum:atom "
+                "(A:797:SG) or as three coordinates."
+            )
+        return
+    if len(found.group("chain")) != 1:  # gnina's own limit, and it fails late and loudly
+        raise GninaError("Gnina takes a one-letter chain for the atom a ligand bonds to.")
+
+
+def _coordinates(text: str) -> tuple[float, float, float] | None:
+    """*text* as the ``x,y,z`` gnina also takes, or None when it is not three numbers."""
+    parts = text.split(",")
+    if len(parts) != 3:
+        return None
+    try:
+        x, y, z = (float(part) for part in parts)
+    except ValueError:
+        return None
+    return x, y, z
+
+
+def _warhead(mol: Chem.Mol, covalent: Covalent | None) -> None:
+    """Refuse a ligand with no atom for the warhead pattern to match.
+
+    Gnina skips such a ligand, writes nothing and **exits happily**, which would reach the
+    chemist as "Gnina wrote no poses" with no hint of why.
+    """
+    if covalent is None:
+        return
+    pattern = Chem.MolFromSmarts(covalent.pattern)
+    if pattern is not None and not mol.GetSubstructMatches(pattern):
+        raise GninaError("This ligand has no atom matching the warhead pattern.")
 
 
 # -- running the program ------------------------------------------------------------------------
@@ -229,7 +344,17 @@ def _gnina(
     cancel: CancelToken | None,
     files: Written | None,
 ) -> list[Pose]:
-    """Run gnina in a folder of its own and read the poses it wrote."""
+    """Run gnina in a folder of its own and read the poses it wrote.
+
+    A covalent run cannot carry flexible side chains: gnina refuses ``--flex`` outright
+    ("Cannot mix -flex option with covalent docking"), because the residue the ligand bonds to
+    is itself what it makes flexible. That is refused here by name rather than by quietly
+    dropping the side chains the chemist asked for.
+    """
+    if options.covalent is not None and _has_flexible(receptor, files):
+        raise GninaError(
+            "Gnina cannot dock covalently with flexible side chains: leave them rigid."
+        )
     with tempfile.TemporaryDirectory(prefix="chemsuite-gnina-") as folder:
         work = Path(folder)
         ligand = work / "ligand.sdf"
@@ -258,6 +383,14 @@ def _gnina(
         if not out.exists():  # it exited happily and wrote nothing: say that, not its code
             raise GninaError("Gnina wrote no poses.")
         return _poses(out)
+
+
+def _has_flexible(receptor: Receptor, files: Written | None) -> bool:
+    """Whether this run would send ``--flex``: the receptor a run already wrote, or the
+    flexible part of the receptor it is about to write for one ligand."""
+    if files is not None:
+        return files.flexible is not None
+    return bool(receptor.flexible.strip())
 
 
 def _write_ligand(mol: Chem.Mol, path: Path) -> None:
